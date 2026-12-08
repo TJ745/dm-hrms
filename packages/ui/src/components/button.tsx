@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "cn";
+import { cn } from "../lib/utils";
 import { Slot } from "radix-ui";
 
 // shadcn/ui (radix-nova) Button, restyled to DESIGN_SYSTEM §6:

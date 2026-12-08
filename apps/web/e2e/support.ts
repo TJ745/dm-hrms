@@ -15,7 +15,12 @@ export async function expectNoAxeViolations(page: Page) {
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
-  expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+  // Each violation names its elements, so a failure says where to look.
+  expect(
+    violations.map(
+      (v) => `${v.id}: ${v.help} (${v.nodes.length}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+    ),
+  ).toEqual([]);
 }
 
 export async function setLocaleCookie(context: BrowserContext, baseURL: string, locale: "ar" | "en") {

@@ -84,6 +84,16 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
 - Permission matrix for the Phase 5 operations (members, roles, invitations, workflow, notifications, audit, access history): `permissions.integration.test.ts`. Escalation, including the self and team grant rules (PERMISSIONS §7.1): `escalation.integration.test.ts`. Sessions (deactivation, revocation, suspended tenant, absolute limit): `session.integration.test.ts`.
 - Field-level and feature-gating suites start with the first sensitive fields (Phase 8) and with subscriptions (Phase 6). Support access starts in Phase 6.
 
+**Added in Phase 6 (approved 2026-12-08):**
+- `apps/web/test/integration/billing.integration.test.ts`:
+  - **Feature gating and limits:** a module outside the plan returns `FEATURE_DISABLED` and per-tenant overrides switch it back on; the admin-users limit blocks invite, role assignment, reactivation and invitation acceptance.
+  - **Support access:** nothing without the owner's approval; read-only; sensitive data only on opt-in; expiry (with a fake clock) and revocation end it; every page is audited as `support.view`; a decision on another tenant's grant gives `NOT_FOUND`.
+  - **Billing:** subscribing through the test checkout and its signed webhook; bad signatures (400) and the wrong provider (404); only billing holders see billing, and only their own tenant's invoices; a cancelled workspace keeps only billing and export for owners.
+  - **Export:** only datasets the member may read; tenant isolation; RTL workbook for Arabic; audited.
+  - **Platform console:** each platform role is limited to its permissions; creating a tenant ends with the owner joining through the invitation; the last super admin can't be removed.
+- `packages/billing/test/lifecycle.integration.test.ts`: trial reminders and suspension (D37); a webhook delivered twice handled once; nothing issued with no employees (D38); renewal and dunning (retries on days 1, 3 and 5, suspension on day 7, recovery); gapless numbering; prorated plan changes with credit notes; a downgrade blocked by limits; monthly → annual; cancel at period end and withdraw; platform suspension not lifted by paying; trial extension; feature overrides; usage snapshots (D39); ZATCA clearance against a fake API (counter order, hash chain, resubmission after an outage, frozen once cleared, rejection and retry).
+- Unit: `packages/zatca` (canonical XML, signing, UBL with the hash chain, QR fields, credit notes, CSR), `packages/billing/test/units.test.ts` (secret encryption, test-provider webhook signatures and cards, QR from cleared XML), `apps/worker/test/invoice-html.test.ts` (bilingual invoice layout).
+
 ---
 
 ## 5. Database integrity tests
@@ -123,6 +133,8 @@ Each journey runs in **Arabic (RTL) and English (LTR)**, and at desktop and mobi
 7. Loan: request → approve → disburse → deductions over the following runs.
 8. Documents: upload → expiry reminder (with a fake clock) → signed URL expires.
 9. Platform: suspend a tenant → access blocked → reactivate.
+
+Phase 6 adds `apps/web/e2e/billing.spec.ts`: an owner subscribes through the test checkout and sees the plan active; a non-staff user gets 404 at `/platform`; a staff member must turn on two-step sign-in first, then opens the dashboard, a tenant and the plans, with axe checks. Suspending and reactivating (journey 9) is covered at the integration level until Phase 7's onboarding gives the e2e a tenant with employees.
 
 Visual snapshots of key screens in RTL and LTR catch layout-direction regressions.
 

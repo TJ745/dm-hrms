@@ -12,6 +12,8 @@ export type Formatter = {
   dateTime(value: Date): string;
   date(value: Date): string;
   number(value: number): string;
+  /** An exact decimal amount ("1150.00") with two decimals and the currency: never via a float. */
+  money(value: string, currency?: string): string;
   /** "in 18 hours", "2 days ago": for SLAs and ages (DESIGN_SYSTEM §6 approval timeline). */
   relative(value: Date, now: Date): string;
 };
@@ -40,6 +42,15 @@ export const getFormatter = cache(async (): Promise<Formatter> => {
       })
     : null;
   const numberFmt = new Intl.NumberFormat(`${lang}-u-nu-${digits}`);
+  const moneyFmts = new Map<string, Intl.NumberFormat>();
+  const moneyFmt = (currency: string) => {
+    let f = moneyFmts.get(currency);
+    if (!f) {
+      f = new Intl.NumberFormat(`${lang}-u-nu-${digits}`, { style: "currency", currency, minimumFractionDigits: 2 });
+      moneyFmts.set(currency, f);
+    }
+    return f;
+  };
   const relativeFmt = new Intl.RelativeTimeFormat(`${lang}-u-nu-${digits}`, { numeric: "auto" });
   const date = (d: Date) => (hijriFmt ? `${dateFmt.format(d)} · ${hijriFmt.format(d)}` : dateFmt.format(d));
   return {
@@ -47,6 +58,8 @@ export const getFormatter = cache(async (): Promise<Formatter> => {
     date,
     dateTime: (d) => `${date(d)}${locale === "ar" ? "، " : ", "}${timeFmt.format(d)}`,
     number: (n) => numberFmt.format(n),
+    // Intl formats a decimal string exactly (ECMA-402 StringNumericLiteral).
+    money: (v, currency = "SAR") => moneyFmt(currency).format(v as Intl.StringNumericLiteral),
     relative: (d, now) => {
       const minutes = Math.round((d.getTime() - now.getTime()) / 60_000);
       if (Math.abs(minutes) < 60) return relativeFmt.format(minutes, "minute");

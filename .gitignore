@@ -29,5 +29,7 @@ apps/mobile/android/
 # misc
 .DS_Store
 *.pem
+# A self-signed key and certificate made only for the ZATCA signing tests (CN=DmHR-EGS-test).
+!packages/billing/test/fixtures/egs-test-*.pem
 npm-debug.log*
 .pnpm-debug.log*

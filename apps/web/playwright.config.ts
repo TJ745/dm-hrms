@@ -30,7 +30,8 @@ export default defineConfig({
   ],
   webServer: {
     command: "node scripts/start-standalone.mjs",
-    env: { PORT: String(PORT), HOSTNAME: "127.0.0.1" },
+    // APP_URL is this server, so absolute links it builds (the test checkout) come back here.
+    env: { PORT: String(PORT), HOSTNAME: "127.0.0.1", APP_URL: `http://127.0.0.1:${PORT}` },
     url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: !isCI,
     timeout: 60_000,

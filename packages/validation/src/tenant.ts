@@ -21,6 +21,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "account",
   "platform",
   "kiosk",
+  "test-gateway",
   "api",
   "auth",
   "_next",

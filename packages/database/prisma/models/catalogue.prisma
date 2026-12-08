@@ -1,0 +1,86 @@
+// Plan catalogue (DATABASE.md §3.2, class G): global, read-only to dmhr_app, edited by
+// super admins through the platform client. Plans are versioned: a subscription keeps the
+// version it signed up on, and editing a plan publishes a new version (D36).
+
+/// Feature flags: every plan module except core (`FEATURE_CODES` in @dmhr/permissions).
+model Feature {
+  code String @id
+  sort Int
+
+  planFeatures    PlanFeature[]
+  tenantOverrides TenantFeatureOverride[]
+
+  @@map("feature")
+}
+
+enum PlanStatus {
+  active
+  archived
+
+  @@map("plan_status")
+}
+
+model Plan {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  code        String     @unique
+  nameAr      String     @map("name_ar")
+  nameEn      String     @map("name_en")
+  status      PlanStatus @default(active)
+  sort        Int        @default(0)
+  /// The plan a trial runs on (every feature, D11). Exactly one plan may be the trial plan.
+  isTrialPlan Boolean    @default(false) @map("is_trial_plan")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  versions PlanVersion[]
+
+  @@unique([isTrialPlan], map: "plan_one_trial_plan_key", where: raw("is_trial_plan"))
+  @@map("plan")
+}
+
+/// One priced edition of a plan. Draft until published; published versions never change.
+model PlanVersion {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  planId       String    @map("plan_id") @db.Uuid
+  version      Int
+  /// Price per active employee for one month, before VAT.
+  monthlyPrice Decimal   @map("monthly_price") @db.Decimal(19, 4)
+  /// Price per active employee for one year, before VAT.
+  annualPrice  Decimal   @map("annual_price") @db.Decimal(19, 4)
+  currency     String    @default("SAR")
+  publishedAt  DateTime? @map("published_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  createdBy    String?   @map("created_by") @db.Uuid
+
+  plan          Plan           @relation(fields: [planId], references: [id], onDelete: Restrict)
+  features      PlanFeature[]
+  limits        PlanLimit[]
+  subscriptions Subscription[]
+
+  @@unique([planId, version])
+  @@map("plan_version")
+}
+
+model PlanFeature {
+  planVersionId String @map("plan_version_id") @db.Uuid
+  featureCode   String @map("feature_code")
+
+  planVersion PlanVersion @relation(fields: [planVersionId], references: [id], onDelete: Cascade)
+  feature     Feature     @relation(fields: [featureCode], references: [code], onDelete: Restrict)
+
+  @@id([planVersionId, featureCode])
+  @@map("plan_feature")
+}
+
+/// A missing row means unlimited.
+model PlanLimit {
+  planVersionId String @map("plan_version_id") @db.Uuid
+  /// active_employees, companies, branches, admin_users, storage_gb
+  limitCode     String @map("limit_code")
+  value         Int
+
+  planVersion PlanVersion @relation(fields: [planVersionId], references: [id], onDelete: Cascade)
+
+  @@id([planVersionId, limitCode])
+  @@map("plan_limit")
+}

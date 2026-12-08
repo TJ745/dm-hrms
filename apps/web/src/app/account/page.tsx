@@ -1,5 +1,7 @@
+import { Alert, AlertDescription } from "@dmhr/ui/components/alert";
 import { Badge } from "@dmhr/ui/components/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@dmhr/ui/components/card";
+import { ShieldAlertIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { DateTime } from "@/components/dates";
@@ -15,8 +17,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Preferences, password, two-factor, sessions and login history (API_AND_SERVER_ACTIONS §4 "Account"). */
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   const s = await requireSession("/account");
+  // Sent here by the platform console, which needs two-factor sign-in (MODULES A).
+  const needs2fa = (await searchParams).require === "2fa" && !s.user.twoFactorEnabled;
   const t = await getTranslations("account");
   const [prefs, sessions, events] = await Promise.all([
     getPreferences(appDb(), s.user.id),
@@ -26,6 +30,12 @@ export default async function AccountPage() {
   return (
     <>
       <PageHeader title={t("title")} description={<bdi>{s.user.email}</bdi>} />
+      {needs2fa ? (
+        <Alert variant="warning" role="alert">
+          <ShieldAlertIcon aria-hidden />
+          <AlertDescription>{t("twoFactor.requiredForPlatform")}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <Card>
         <CardHeader>

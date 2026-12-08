@@ -306,8 +306,8 @@ The owner approved every proposed default on 2026-12-08. For Q1–Q5 the default
 | # | Question | Approved default |
 |---|---|---|
 | Q1 | Plan names, prices per employee, tier limits and which modules each plan includes | Three tiers (Essentials / Professional / Enterprise), with payroll and loans in Professional and above. Pricing set by the owner. |
-| Q2 | How to meet ZATCA e-invoicing for Dm HR's own invoices | Use a payment/invoicing provider that is already ZATCA-compliant; decide in Phase 6 |
-| Q3 | Payment provider | Moyasar or Tap (mada, Apple Pay, recurring billing); decide before Phase 6 |
+| Q2 | How to meet ZATCA e-invoicing for Dm HR's own invoices | Use a payment/invoicing provider that is already ZATCA-compliant; decide in Phase 6. *Decided by D35: our own integration.* |
+| Q3 | Payment provider | Moyasar or Tap (mada, Apple Pay, recurring billing); decide before Phase 6. *D34: provider interface now, gateway chosen later.* |
 | Q4 | Data residency: is hosting outside Saudi Arabia acceptable for the target customers? | Check in Phase 2. Disclose the region to customers in the terms of service. |
 | Q5 | Which Saudi Labor Law preset values to confirm with a legal advisor | Everything marked "verify" in CALCULATIONS.md §10 |
 | Q6 | Transfer between companies in the same tenant: does service continue, or is a final settlement made? | Configurable per transfer, default **service continues** |
@@ -357,6 +357,13 @@ The owner approved every proposed default on 2026-12-08. For Q1–Q5 the default
 | D31 | Login is **email only** for now. Phone-number login and phone verification are postponed; every login has an email. Amends D7 (a login stays optional per employee). | 2026-12-08 |
 | D32 | One-time codes (email verification, password reset, email-based two-factor) are sent **by email**. No SMS provider is needed for now; D20 is deferred until phone login returns. | 2026-12-08 |
 | D33 | Self-service signup ships in Phase 5 in part: user, email verification, tenant (trialing) and the account-owner membership. Phase 6 adds the subscription and Phase 7 the first company and onboarding wizard to the same flow. | 2026-12-08 |
+| D34 | Payments go through a **payment-provider interface**. Phase 6 ships it with a test provider only; the gateway (Q3) is chosen later, so real payments can't be taken until one is added. Card data never touches Dm HR servers. Resolves the timing of Q3. | 2026-12-08 |
+| D35 | ZATCA e-invoicing for Dm HR's own invoices is our **own integration** with ZATCA's platform (UBL 2.1 XML, invoice hash chain, cryptographic stamp, QR code, compliance onboarding and clearance), built and tested against ZATCA's sandbox in Phase 6. Production onboarding needs the selling company's VAT registration. Resolves Q2 (replaces the provider default). | 2026-12-08 |
+| D36 | Plan prices and limits are **placeholders** seeded for the three tiers and edited by super admins in the console (plans are versioned). The owner sets the real numbers before launch. Applies Q1. | 2026-12-08 |
+| D37 | When a trial ends without a paid subscription, the tenant is **suspended**: members can't sign in, and the account owner can still open billing (to subscribe) and export. No data changes. Reminder emails go 3 days and 1 day before the trial ends. | 2026-12-08 |
+| D38 | The billable quantity is **active employees** on the billing date, with no minimum. Until employee records exist (Phase 8), subscriptions invoice SAR 0. | 2026-12-08 |
+| D39 | The **admin users** limit counts active members with at least one permission beyond self-service (`self.*`). *Clarification (approved 2026-12-08, Phase 6 build):* self-service also includes viewing the org chart (`org.chart.view`), which the Employee role gives everyone; otherwise every employee would count as an admin user. | 2026-12-08 |
+| D40 | Phase 6 platform settings cover seller details for invoices, ZATCA onboarding and the maintenance banner. Each **preset** (leave types, holidays, social insurance, end-of-service rules, document categories) is built with its module (Phases 7–12). **Editable email templates** come with the notification engine (Phase 14). | 2026-12-08 |
 
 ---
 

@@ -106,7 +106,7 @@ afterAll(async () => {
 describe("schema guard (TESTING §5)", () => {
   it("every tenant table has RLS enabled and forced, a policy and UNIQUE (tenant_id, id)", async () => {
     const tables = await tenantTables();
-    expect(tables.length).toBe(14);
+    expect(tables.length).toBe(25);
     const { rows } = await owner.query<{
       relname: string;
       relrowsecurity: boolean;
@@ -143,7 +143,7 @@ describe("schema guard (TESTING §5)", () => {
     const { rows } = await owner.query<{ tablename: string; qual: string; with_check: string }>(
       `SELECT tablename, qual, with_check FROM pg_policies WHERE policyname = 'tenant_isolation'`,
     );
-    expect(rows.length).toBeGreaterThanOrEqual(12);
+    expect(rows.length).toBeGreaterThanOrEqual(23);
     for (const r of rows) {
       expect(r.qual).toContain("app_tenant()");
       expect(r.with_check).toContain("app_tenant()");

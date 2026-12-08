@@ -16,8 +16,9 @@
 | 3 | UI/UX and design system | ✅ Approved 2026-12-08 |
 | 4 | Project setup and infrastructure | ✅ Approved 2026-12-08 |
 | 5 | Authentication, tenancy and permissions | ✅ Approved 2026-12-08 |
-| 6 | SaaS administration and subscriptions | ⏭ Next |
-| 7–18 | — | ⏳ Not started |
+| 6 | SaaS administration and subscriptions | ✅ Approved 2026-12-08 |
+| 7 | Company and organization management | ⏭ Next |
+| 8–18 | — | ⏳ Not started |
 
 ## Phases
 

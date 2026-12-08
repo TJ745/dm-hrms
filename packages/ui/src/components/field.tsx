@@ -1,4 +1,4 @@
-import { cn } from "cn";
+import { cn } from "../lib/utils";
 import { CircleAlertIcon } from "lucide-react";
 import type * as React from "react";
 import { Label } from "./label";

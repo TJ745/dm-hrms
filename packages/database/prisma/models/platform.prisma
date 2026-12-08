@@ -1,0 +1,119 @@
+// Platform tables (DATABASE.md §3.2, class P): no tenant, no RLS, and no grant to dmhr_app.
+// Read and written only through the platform client (dmhr_platform).
+
+enum PlatformRole {
+  super_admin
+  support
+  billing
+
+  @@map("platform_role")
+}
+
+/// Dm HR staff (PERMISSIONS §4.7). Separate from tenant roles: a tenant role never grants these.
+model PlatformAdmin {
+  userId    String       @id @map("user_id") @db.Uuid
+  role      PlatformRole
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  createdBy String?      @map("created_by") @db.Uuid
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("platform_admin")
+}
+
+/// Keys: seller (invoice seller details), maintenance (banner). Values are validated by Zod.
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  @@map("platform_setting")
+}
+
+/// Append-only (INSERT and SELECT only, by grant): every platform-staff action, tenant
+/// lifecycle event and support-access event (MODULES A).
+model PlatformAuditLog {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  occurredAt     DateTime @default(now()) @map("occurred_at") @db.Timestamptz
+  /// null for the system (billing jobs, webhooks).
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  action         String
+  targetTenantId String?  @map("target_tenant_id") @db.Uuid
+  details        Json     @default("{}")
+  ip             String?
+  requestId      String?  @map("request_id")
+
+  @@index([occurredAt(sort: Desc)])
+  @@index([targetTenantId, occurredAt(sort: Desc)])
+  @@map("platform_audit_log")
+}
+
+/// Idempotent webhook processing: an event is handled once, however often it is delivered.
+model PaymentWebhookEvent {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  provider    String
+  eventId     String    @map("event_id")
+  type        String
+  payload     Json
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz
+  processedAt DateTime? @map("processed_at") @db.Timestamptz
+  error       String?
+
+  @@unique([provider, eventId])
+  @@map("payment_webhook_event")
+}
+
+enum ZatcaEnvironment {
+  developer_portal
+  simulation
+  core
+
+  @@map("zatca_environment")
+}
+
+enum ZatcaEgsStatus {
+  /// Compliance CSID issued; compliance checks pending.
+  compliance
+  /// Production CSID issued; signs and clears invoices.
+  active
+  retired
+
+  @@map("zatca_egs_status")
+}
+
+/// The e-invoicing generation solution (D35) that signs Dm HR's own invoices. Secrets (the
+/// private key and CSID secrets) are encrypted with AES-256-GCM under BILLING_ENCRYPTION_KEY.
+model ZatcaEgs {
+  id                String           @id @default(uuid(7)) @db.Uuid
+  environment       ZatcaEnvironment
+  status            ZatcaEgsStatus   @default(compliance)
+  commonName        String           @map("common_name")
+  egsSerial         String           @map("egs_serial")
+  privateKeyEnc     String           @map("private_key_enc")
+  /// Compliance CSID: { requestId, binarySecurityToken, secret }, encrypted.
+  complianceCsidEnc String           @map("compliance_csid_enc")
+  /// Production CSID, encrypted, once issued.
+  productionCsidEnc String?          @map("production_csid_enc")
+  /// Last invoice counter value used (ICV); the next document gets icv + 1.
+  icv               BigInt           @default(0)
+  /// Hash of the last signed document (PIH of the next one).
+  lastHash          String?          @map("last_hash")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  activatedAt       DateTime?        @map("activated_at") @db.Timestamptz
+  createdBy         String?          @map("created_by") @db.Uuid
+
+  @@unique([status], map: "zatca_egs_one_active_key", where: raw("status = 'active'"))
+  @@map("zatca_egs")
+}
+
+/// Gapless document numbers across the platform: the row is locked and incremented in the
+/// transaction that issues the document. Key: invoice or credit_note.
+model DocumentCounter {
+  key   String @id
+  value BigInt @default(0)
+
+  @@map("document_counter")
+}

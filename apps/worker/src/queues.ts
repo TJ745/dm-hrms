@@ -6,6 +6,14 @@ export const QUEUES = {
   email: "notify.email",
   /** Outbox `notification.created` and `session.revoked` events: tell the realtime server. */
   realtime: "notify.realtime",
+  /** The hourly billing run: trials, renewals, cancellations, dunning (Phase 6). */
+  billingTick: "billing.tick",
+  /** Daily usage snapshots (PRD §4). */
+  billingUsage: "billing.usage",
+  /** Sign and clear pending documents with ZATCA, one at a time, in order (D35). */
+  zatca: "billing.zatca",
+  /** A cleared document: render its PDF and email it. */
+  billingDocument: "billing.document",
   /** Jobs that failed every retry, kept for inspection. */
   deadLetter: "system.dead-letter",
 } as const;
@@ -15,6 +23,8 @@ export const OUTBOX_ROUTES: Record<string, string> = {
   "email.send": QUEUES.email,
   "notification.created": QUEUES.realtime,
   "session.revoked": QUEUES.realtime,
+  "billing.zatca_submit": QUEUES.zatca,
+  "billing.document_cleared": QUEUES.billingDocument,
 };
 
 /** Tenant schedules are evaluated in each tenant's time zone; system jobs use Riyadh time (D3). */

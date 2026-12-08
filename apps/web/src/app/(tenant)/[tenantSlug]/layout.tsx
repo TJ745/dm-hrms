@@ -1,6 +1,7 @@
 import { Alert, AlertDescription } from "@dmhr/ui/components/alert";
-import { InfoIcon, TriangleAlertIcon } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { InfoIcon, LifeBuoyIcon, MegaphoneIcon, TriangleAlertIcon } from "lucide-react";
+import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import type { NavItem } from "@/components/shell/nav";
@@ -9,16 +10,27 @@ import { SidebarNav } from "@/components/shell/sidebar-nav";
 import { UserMenu } from "@/components/shell/user-menu";
 import { serverEnv } from "@/env";
 import { allows, type TenantContext } from "@/server/context";
+import { getMaintenanceBanner } from "@/server/dal/banners";
+import { isPlatformStaff } from "@/server/dal/platform/context";
 import { unreadCount } from "@/server/dal/notifications";
+import { countPendingSupportRequests } from "@/server/dal/support";
 import { countMyOpenTasks } from "@/server/dal/workflow";
 import { appDb } from "@/server/db";
+import { getFormatter } from "@/server/format";
 import { getSession } from "@/server/session";
 import { getTenantContext } from "@/server/tenant-context";
 
 const DAY_MS = 86_400_000;
 
-function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number): NavItem[] {
+function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number, supportRequests: number): NavItem[] {
   const base = `/${ctx.tenantSlug}`;
+  // A suspended or cancelled workspace: its owners reach billing and export only (PRD §3.3).
+  if (ctx.restricted) {
+    return [
+      { href: `${base}/billing`, label: t("billing"), icon: "billing" },
+      { href: `${base}/export`, label: t("export"), icon: "export" },
+    ];
+  }
   const items: NavItem[] = [
     { href: base, label: t("home"), icon: "home", exact: true },
     { href: `${base}/approvals`, label: t("approvals"), icon: "approvals", count: openTasks },
@@ -32,6 +44,12 @@ function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number)
   }
   if (allows(ctx, "audit.view")) items.push({ href: `${base}/audit`, label: t("audit"), icon: "audit" });
   if (allows(ctx, "audit.login.view")) items.push({ href: `${base}/access`, label: t("access"), icon: "access" });
+  if (allows(ctx, "tenant.billing.manage"))
+    items.push({ href: `${base}/billing`, label: t("billing"), icon: "billing" });
+  if (allows(ctx, "tenant.data.export")) items.push({ href: `${base}/export`, label: t("export"), icon: "export" });
+  if (ctx.isOwner && !ctx.isSupportGrant) {
+    items.push({ href: `${base}/support-access`, label: t("supportAccess"), icon: "support", count: supportRequests });
+  }
   return items;
 }
 
@@ -43,13 +61,20 @@ export default async function TenantLayout({ children, params }: LayoutProps<"/[
   const { tenantSlug } = await params;
   const ctx = await getTenantContext(tenantSlug);
   const session = (await getSession())!;
-  const [unread, openTasks, t, tShell] = await Promise.all([
+  const [unread, openTasks, supportRequests, maintenance, staff, t, tShell, f, locale] = await Promise.all([
     unreadCount(appDb(), ctx),
     ctx.restricted ? Promise.resolve(0) : countMyOpenTasks(appDb(), ctx),
+    countPendingSupportRequests(appDb(), ctx),
+    getMaintenanceBanner(),
+    isPlatformStaff(),
     getTranslations("nav"),
     getTranslations("shell"),
+    getFormatter(),
+    getLocale(),
   ]);
-  const items = navFor(ctx, t, openTasks);
+  const items = navFor(ctx, t, openTasks, supportRequests);
+  const billingHref = `/${ctx.tenantSlug}/billing`;
+  const pastDue = ctx.entitlements?.status === "past_due" && allows(ctx, "tenant.billing.manage");
   const daysLeft =
     ctx.tenantStatus === "trialing" && ctx.trialEndsAt
       ? Math.max(0, Math.ceil((ctx.trialEndsAt.getTime() - ctx.now().getTime()) / DAY_MS))
@@ -96,14 +121,44 @@ export default async function TenantLayout({ children, params }: LayoutProps<"/[
                 account: tShell("account"),
                 switchWorkspace: tShell("switchWorkspace"),
                 signOut: tShell("signOut"),
+                platform: staff ? tShell("platformConsole") : undefined,
               }}
             />
           </div>
         </header>
+        {maintenance ? (
+          <Alert variant="info" className="rounded-none border-x-0 border-t-0">
+            <MegaphoneIcon aria-hidden />
+            <AlertDescription>{locale === "ar" ? maintenance.messageAr : maintenance.messageEn}</AlertDescription>
+          </Alert>
+        ) : null}
+        {ctx.supportGrant ? (
+          <Alert variant="warning" className="rounded-none border-x-0 border-t-0">
+            <LifeBuoyIcon aria-hidden />
+            <AlertDescription>
+              {tShell("supportSession", { until: f.dateTime(ctx.supportGrant.endsAt) })}
+            </AlertDescription>
+          </Alert>
+        ) : null}
         {ctx.restricted ? (
           <Alert variant="warning" role="alert" className="rounded-none border-x-0 border-t-0">
             <TriangleAlertIcon aria-hidden />
-            <AlertDescription>{tShell("suspendedOwner")}</AlertDescription>
+            <AlertDescription>
+              {ctx.tenantStatus === "cancelled" ? tShell("cancelledOwner") : tShell("suspendedOwner")}
+            </AlertDescription>
+          </Alert>
+        ) : pastDue ? (
+          <Alert variant="warning" role="alert" className="rounded-none border-x-0 border-t-0">
+            <TriangleAlertIcon aria-hidden />
+            <AlertDescription>
+              {tShell.rich("pastDue", {
+                link: (chunks) => (
+                  <Link href={billingHref} className="underline">
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </AlertDescription>
           </Alert>
         ) : daysLeft !== null ? (
           <Alert variant="info" className="rounded-none border-x-0 border-t-0">

@@ -156,6 +156,24 @@ These permissions are **never** given out implicitly by `.manage` permissions ou
 | Support | `platform.tenant.view`, `platform.support.request` |
 | Billing | `platform.tenant.view`, `platform.billing.*`, `platform.plan.manage` |
 
+**As built in Phase 6 (approved 2026-12-08).** The roles live in `PLATFORM_ROLE_PERMISSIONS` in `@dmhr/permissions`; staff rows are in `platform_admin`.
+- **Getting in.** `/platform` needs an active `platform_admin` row **and** two-step sign-in. Anyone else gets a plain 404, so the console's existence isn't revealed; staff without two-step sign-in are sent to Account settings to turn it on. Every console action re-checks all three (active, two-step, permission) and is written to `platform_audit_log`.
+- **What each permission opens.**
+
+| Permission | Console |
+|---|---|
+| `platform.tenant.view` | Dashboard, tenant search and detail |
+| `platform.tenant.manage` | Create a tenant, feature and limit overrides |
+| `platform.tenant.suspend` | Suspend, reactivate, cancel |
+| `platform.billing.view` | Invoices list and the revenue tile |
+| `platform.billing.manage` | Extend a trial, retry ZATCA clearance |
+| `platform.plan.manage` | Plans and versions (create, edit drafts, publish, archive) |
+| `platform.settings.manage` | Seller details, maintenance banner, ZATCA onboarding, staff |
+| `platform.audit.view` | Platform activity log |
+| `platform.support.request` | Request support access; open an approved session |
+
+- **Staff.** The first super admin is made with `pnpm db:grant-admin`. After that, super admins manage staff in the console. The last active super admin can't be demoted or deactivated.
+
 ---
 
 ## 5. Approval rights
@@ -201,6 +219,13 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 \* **Auditor:** sensitive groups are **off by default**. The account owner can enable them per assignment (Q11).
 
 **Support access grants** (MODULES A) work like a temporary **read-only** role. Sensitive groups are **excluded** unless the account owner ticks "include sensitive data" when approving the grant.
+
+**As built in Phase 6 (approved 2026-12-08).**
+- **Support access.** Platform staff with `platform.support.request` ask for access with a reason and a length (1, 4, 24 or 72 hours). Account owners get an email and decide on the tenant's Support access page; they can revoke at any time. While approved, the staff member has a support membership holding every tenant-scoped `.view` permission (`SUPPORT_VIEW_PERMISSIONS`), the sensitive ones only on opt-in, and no `self.*` or `team.*`. Every page opened is written to the tenant's audit log as `support.view`, and the tenant shows a banner. The membership stops working the moment the grant ends or is revoked.
+- **Restricted workspaces.** When a tenant is suspended or cancelled, only account owners can enter, and they keep only `tenant.billing.manage` and `tenant.data.export` (pay, or take their data out). Everyone else gets the "no access" page.
+- **Plan features.** A permission whose module isn't in the plan is ignored (§1) and its action returns `FEATURE_DISABLED`.
+- **Admin users (D39).** An admin user is a member holding any permission other than `self.*` and `org.chart.view` (the extra permission in the Employee template). The plan's admin-user limit is checked when inviting, assigning a role, accepting an invitation and reactivating a member. *The `org.chart.view` exception is an approved clarification of PRD D39.*
+- **Data export.** Each export dataset needs the permission that reads it: members and roles `user.view`, invoices `tenant.billing.manage`, audit log `audit.view`; plus `tenant.data.export`. Every export is audited.
 
 ---
 

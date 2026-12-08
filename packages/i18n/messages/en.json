@@ -150,7 +150,10 @@
     "members": "Members",
     "roles": "Roles",
     "audit": "Audit log",
-    "access": "Access history"
+    "access": "Access history",
+    "billing": "Billing",
+    "export": "Export data",
+    "supportAccess": "Support access"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -165,7 +168,11 @@
     "switchWorkspace": "Switch workspace",
     "signOut": "Sign out",
     "trial": "{days, plural, =0 {Your trial ends today.} one {Your trial ends in # day.} other {Your trial ends in # days.}}",
-    "suspendedOwner": "This workspace is suspended. Members can't sign in until it's reactivated. Billing and data export open in a later release."
+    "suspendedOwner": "This workspace is suspended. Members can't sign in until it's reactivated. You can still open Billing and Export data.",
+    "cancelledOwner": "This workspace is cancelled. Members can't sign in. You can export its data until it's deleted.",
+    "pastDue": "Your last payment didn't go through. <link>Update your card or pay now</link> to keep your workspace open.",
+    "supportSession": "You're viewing this workspace as Dm HR support, read-only, until {until}.",
+    "platformConsole": "Platform console"
   },
   "home": {
     "greeting": "Welcome, {name}",
@@ -602,7 +609,8 @@
       "passwordToDisable": "Confirm your password to turn it off",
       "disable": "Turn off two-step verification",
       "disabling": "Turning off…",
-      "disabled": "Two-step verification is off."
+      "disabled": "Two-step verification is off.",
+      "requiredForPlatform": "The platform console needs two-factor sign-in. Turn it on below, then open the console again."
     },
     "sessions": {
       "title": "Where you're signed in",
@@ -651,7 +659,14 @@
       "slugFormat": "Use 3–40 lowercase letters, numbers and single dashes, starting and ending with a letter or number.",
       "slugReserved": "This address is reserved. Choose another.",
       "slugTaken": "This address is taken. Choose another.",
-      "invalid": "This value isn't valid."
+      "invalid": "This value isn't valid.",
+      "vatNumber": "Enter a 15-digit VAT number that starts and ends with 3.",
+      "crNumber": "Enter a 10-digit commercial registration number.",
+      "buildingNumber": "Enter a 4-digit building number.",
+      "postalCode": "Enter a 5-digit postal code.",
+      "buyerId": "Enter a VAT number or a commercial registration number.",
+      "money": "Enter an amount like 25 or 25.50.",
+      "reason": "Give a reason (at least 3 characters)."
     },
     "unauthenticated": "Your session ended. Sign in again.",
     "notFound": "We couldn't find that. It may have been removed, or you may not have access.",
@@ -699,6 +714,31 @@
       "taskClosed": "This was already decided. Refresh to see the result.",
       "selfApproval": "Nobody can approve their own request.",
       "sameAssignee": "Choose a different person."
+    },
+    "limits": {
+      "adminUsers": "Your plan allows {limit, plural, one {# admin user} other {# admin users}}. Upgrade or remove an admin role first."
+    },
+    "billing": {
+      "downgradeBlocked": "Your usage is above that plan's limits ({items}). Reduce it first.",
+      "profileRequired": "Add your billing details first.",
+      "planNotAvailable": "That plan isn't available any more. Choose another.",
+      "sellerNotConfigured": "Billing isn't set up yet. Contact Dm HR support.",
+      "invalidState": "That can't be done in the subscription's current state.",
+      "checkoutClosed": "This payment link has expired or was already used."
+    },
+    "support": {
+      "ownerOnly": "Only account owners can manage support access.",
+      "alreadyMember": "This person is already a member of the workspace."
+    },
+    "platform": {
+      "zatcaOnboardFailed": "ZATCA refused the request (status {status}). Check the one-time password and seller details, then try again.",
+      "planCodeTaken": "A plan with this code already exists.",
+      "versionPublished": "This version is already published and can't be changed.",
+      "trialPlanArchive": "The trial plan can't be archived.",
+      "noSuchUser": "No Dm HR account uses this email.",
+      "alreadyStaff": "This person is already staff.",
+      "lastSuperAdmin": "There must be at least one active super admin.",
+      "noActiveGrant": "No approved support access right now."
     }
   },
   "email": {
@@ -728,6 +768,597 @@
     "invitation": {
       "subject": "{inviterName} invited you to {tenantName} on Dm HR",
       "body": "{inviterName} invited you to join {tenantName} on Dm HR.\n\nAccept the invitation:\n{link}\n\nThe link works for {expiresInDays} days."
+    },
+    "trial_ending": {
+      "subject": "Your Dm HR trial for {tenantName} ends in {days} days",
+      "body": "The free trial of {tenantName} ends on {trialEndsAt}.\n\nTo keep using Dm HR without interruption, choose a plan and add a payment card:\n{link}\n\nIf the trial ends without a plan, members can't sign in until you subscribe. Your data is kept."
+    },
+    "trial_ended": {
+      "subject": "Your Dm HR trial for {tenantName} has ended",
+      "body": "The free trial of {tenantName} has ended, so members can't sign in for now. Your data is kept and nothing has been deleted.\n\nAs the account owner you can still choose a plan, or export your data:\n{link}"
+    },
+    "payment_failed": {
+      "subject": "Payment for {tenantName} on Dm HR didn't go through",
+      "body": "We couldn't charge the card on file for {tenantName}. We'll try again automatically over the next few days.\n\nTo avoid an interruption, update the payment card before {graceEndsAt}:\n{link}\n\nIf payment still fails by then, the workspace is suspended until it's paid."
+    },
+    "subscription_suspended": {
+      "subject": "{tenantName} is suspended on Dm HR",
+      "body": "The subscription for {tenantName} couldn't be paid, so the workspace is suspended: members can't sign in. Your data is kept and nothing has been deleted.\n\nAs the account owner you can pay the open invoice with another card to restore access straight away:\n{link}"
+    },
+    "subscription_cancelled": {
+      "subject": "The Dm HR subscription for {tenantName} has ended",
+      "body": "The subscription for {tenantName} was cancelled and has now ended.\n\nAs the account owner you can export your data until {purgeAfter}. After that date the workspace and its data are permanently deleted.\n{link}"
+    },
+    "invoice_issued": {
+      "subject": "Dm HR tax invoice {number} for {tenantName}",
+      "body": "Tax invoice {number} for {tenantName} is ready: SAR {total}, VAT included. It has been cleared by ZATCA.\n\nView and download it on the billing page:\n{link}"
+    },
+    "credit_note_issued": {
+      "subject": "Dm HR credit note {number} for {tenantName}",
+      "body": "Credit note {number} for {tenantName} is ready: SAR {total}, VAT included. It has been cleared by ZATCA.\n\nView and download it on the billing page:\n{link}"
+    },
+    "support_access_requested": {
+      "subject": "Dm HR support asks for access to {tenantName}",
+      "body": "{requesterName} from Dm HR support asks for temporary access to {tenantName} for {hours} hours.\n\nReason: {reason}\n\nNothing happens unless you approve. Support access is read-only, every page viewed is logged, and you can end it at any time:\n{link}"
+    }
+  },
+  "billing": {
+    "title": "Billing",
+    "description": "Your plan, usage, payment card and invoices.",
+    "testMode": "Test mode: no real payments are taken. Use the test cards on the payment page.",
+    "trialEnds": "Your trial ends on {date}.",
+    "renewsOn": "Renews on {date} ({interval}).",
+    "endsOn": "Ends on {date}. It won't renew.",
+    "unpaid": "{count, plural, one {# invoice is unpaid.} other {# invoices are unpaid.}}",
+    "status": {
+      "trialing": "Trial",
+      "active": "Active",
+      "past_due": "Payment overdue",
+      "suspended": "Suspended",
+      "cancelled": "Cancelled"
+    },
+    "alerts": {
+      "pastDue": "We couldn't charge your card. We'll try again over the next few days. Update your card or pay now to avoid suspension.",
+      "paymentSuspended": "This workspace is suspended because payment failed. Pay the open invoices to reopen it.",
+      "trialOver": "Your trial has ended. Choose a plan to reopen your workspace.",
+      "platformSuspended": "Dm HR suspended this workspace. Contact Dm HR support to reopen it.",
+      "cancelled": "This workspace is cancelled. You can export its data until {date}; after that it's deleted."
+    },
+    "card": {
+      "title": "Payment card",
+      "summary": "{brand} ending {last4}, expires {exp}",
+      "none": "No card saved.",
+      "add": "Add card",
+      "update": "Update card"
+    },
+    "payNow": {
+      "action": "Pay now",
+      "paid": "Payment received. Thank you.",
+      "declined": "Your card was declined. Update your card and try again.",
+      "noMethod": "Add a payment card first.",
+      "error": "We couldn't take the payment. Try again."
+    },
+    "cancel": {
+      "action": "Cancel subscription",
+      "title": "Cancel your subscription?",
+      "body": "Your workspace stays open until {date}, then it's cancelled. You can export your data for 90 days after that.",
+      "confirm": "Cancel at period end",
+      "cancelling": "Cancelling…",
+      "done": "Your subscription will end at the end of this period.",
+      "resume": "Keep subscription",
+      "resumeTitle": "Keep your subscription?",
+      "resumeBody": "Your subscription will renew as usual.",
+      "resumeConfirm": "Keep subscription",
+      "resuming": "Saving…",
+      "resumed": "Your subscription will renew."
+    },
+    "usage": {
+      "title": "Usage",
+      "description": "Against your plan's limits.",
+      "of": "{used} of {limit}",
+      "ofUnlimited": "{used} (no limit)",
+      "near": "Close to the limit.",
+      "reached": "Limit reached. Upgrade to add more."
+    },
+    "limits": {
+      "active_employees": "Active employees",
+      "companies": "Companies",
+      "branches": "Branches",
+      "admin_users": "Admin users",
+      "storage_gb": "Storage (GB)",
+      "upTo": "{item}: up to {value}",
+      "unlimited": "{item}: no limit"
+    },
+    "features": {
+      "organization": "Organization structure",
+      "employees": "Employee records",
+      "documents": "Documents",
+      "shifts": "Shifts",
+      "attendance": "Attendance",
+      "leave": "Leave",
+      "payroll": "Payroll",
+      "loans": "Loans and advances",
+      "settlements": "End of service",
+      "engagement": "Engagement",
+      "reports": "Reports"
+    },
+    "plans": {
+      "title": "Plans",
+      "description": "Prices are per active employee, before 15% VAT.",
+      "interval": "Billing period",
+      "monthly": "Monthly",
+      "annual": "Annual",
+      "current": "Current",
+      "perEmployeeMonth": "per employee a month",
+      "perEmployeeYear": "per employee a year",
+      "subscribe": "Choose this plan",
+      "switch": "Switch",
+      "switchTitle": "Switch to {plan}?",
+      "switchBody": "The change applies now. You get a credit for the unused part of your current plan and are charged for the rest of this period on the new one.",
+      "switchConfirm": "Switch plan",
+      "switching": "Switching…",
+      "switched": "Your plan was changed."
+    },
+    "profile": {
+      "title": "Billing details",
+      "description": "Printed on your tax invoices. ZATCA needs a VAT number, or a commercial registration number if you aren't VAT-registered, and your national address.",
+      "legalName": "Legal name",
+      "vatNumber": "VAT number",
+      "vatHint": "15 digits, starting and ending with 3.",
+      "crNumber": "Commercial registration number",
+      "crHint": "10 digits. Needed if you have no VAT number.",
+      "street": "Street",
+      "building": "Building number",
+      "buildingHint": "4 digits.",
+      "district": "District",
+      "city": "City",
+      "postalCode": "Postal code",
+      "billingEmail": "Billing email",
+      "billingEmailHint": "Invoices and payment notices are sent here and to account owners.",
+      "save": "Save details",
+      "saving": "Saving…",
+      "saved": "Billing details saved."
+    },
+    "invoices": {
+      "title": "Invoices",
+      "empty": "No invoices yet",
+      "emptyBody": "Invoices appear here once you subscribe to a paid plan.",
+      "number": "Number",
+      "date": "Date",
+      "kind": "Type",
+      "total": "Total incl. VAT",
+      "status": "Status",
+      "zatca": "ZATCA",
+      "download": "Downloads",
+      "pdf": "PDF",
+      "xml": "XML",
+      "kinds": {
+        "invoice": "Tax invoice",
+        "credit_note": "Credit note"
+      },
+      "statuses": {
+        "draft": "Draft",
+        "issued": "Unpaid",
+        "paid": "Paid",
+        "void": "Void"
+      },
+      "zatcaStatuses": {
+        "pending": "Pending",
+        "cleared": "Cleared",
+        "rejected": "Rejected"
+      }
+    }
+  },
+  "supportAccess": {
+    "title": "Support access",
+    "description": "Dm HR support can see your workspace only when you approve a request, read-only, for a limited time. Every page they open is recorded in the audit log.",
+    "empty": "No support requests",
+    "emptyBody": "When Dm HR support asks to look at your workspace, the request appears here.",
+    "requester": "Requested by",
+    "reason": "Reason",
+    "duration": "Duration",
+    "requestedAt": "Requested",
+    "status": "Status",
+    "actions": "Actions",
+    "hours": "{count, plural, one {# hour} other {# hours}}",
+    "until": "Until",
+    "sensitiveIncluded": "Includes sensitive data",
+    "statuses": {
+      "requested": "Waiting for you",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "revoked": "Revoked",
+      "expired": "Expired"
+    },
+    "review": "Review",
+    "reviewTitle": "Support request from {name}",
+    "reviewBody": "If you approve, they can view your workspace read-only until the time runs out. You can revoke access at any time.",
+    "includeSensitive": "Include sensitive data",
+    "includeSensitiveHint": "Salaries, payroll and personal documents. Leave this off unless the problem needs it.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approved": "Access approved.",
+    "rejected": "Request rejected.",
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke support access?",
+    "revokeBody": "Support is signed out of your workspace straight away.",
+    "revokeConfirm": "Revoke access",
+    "revoking": "Revoking…",
+    "revoked": "Access revoked."
+  },
+  "export": {
+    "title": "Export data",
+    "description": "Download your workspace's data as Excel files. Each file holds up to {max} rows, newest first. Downloads are recorded in the audit log.",
+    "empty": "Nothing you can export",
+    "download": "Download",
+    "datasets": {
+      "members": {
+        "title": "Members and roles",
+        "body": "Everyone with access to this workspace, their status and roles."
+      },
+      "invoices": {
+        "title": "Invoices",
+        "body": "Your Dm HR invoices and credit notes with amounts and VAT."
+      },
+      "audit_log": {
+        "title": "Audit log",
+        "body": "Who changed what, and when."
+      }
+    }
+  },
+  "testGateway": {
+    "title": "Test payment",
+    "notice": "Test payment page. No card is charged and no card details are collected. Choose a test card to continue.",
+    "closed": "This payment link has expired or was already used. Go back and try again.",
+    "purpose": {
+      "subscribe": "Subscribe",
+      "update_method": "Update payment card",
+      "pay_invoice": "Pay invoice"
+    },
+    "per": {
+      "monthly": "{price} per employee a month",
+      "annual": "{price} per employee a year"
+    },
+    "cards": {
+      "success": "Card that works",
+      "declineLater": "Card that's declined on renewal",
+      "refused": "Card that's refused now"
+    }
+  },
+  "platform": {
+    "nav": {
+      "title": "Platform console",
+      "dashboard": "Dashboard",
+      "tenants": "Tenants",
+      "plans": "Plans",
+      "invoices": "Invoices",
+      "settings": "Settings",
+      "staff": "Staff",
+      "activity": "Activity",
+      "roles": {
+        "super_admin": "Super admin",
+        "support": "Support",
+        "billing": "Billing"
+      }
+    },
+    "common": {
+      "reason": "Reason",
+      "reasonHint": "Recorded in the platform audit log."
+    },
+    "tenantStatus": {
+      "pending_verification": "Awaiting verification",
+      "trialing": "Trial",
+      "active": "Active",
+      "past_due": "Payment overdue",
+      "suspended": "Suspended",
+      "cancelled": "Cancelled",
+      "purged": "Deleted"
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "description": "Tenants, revenue and work waiting for staff.",
+      "mrr": "Monthly recurring revenue",
+      "mrrHint": "Before VAT.",
+      "signups": "New tenants",
+      "signupsHint": "Last 30 days.",
+      "zatcaPending": "ZATCA pending",
+      "zatcaRejected": "ZATCA rejected",
+      "byStatus": "Tenants by status",
+      "trialsEnding": "Trials ending in 7 days",
+      "pastDue": "Overdue payments",
+      "none": "None."
+    },
+    "tenants": {
+      "title": "Tenants",
+      "description": "{count, plural, one {# tenant} other {# tenants}}",
+      "create": "Create tenant",
+      "search": "Name or address",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "filter": "Filter",
+      "empty": "No tenants match",
+      "name": "Name",
+      "slug": "Address",
+      "plan": "Plan",
+      "created": "Created"
+    },
+    "createTenant": {
+      "title": "Create tenant",
+      "description": "The workspace starts a 14-day trial. Its owner gets an email invitation to join.",
+      "name": "Company name",
+      "slug": "Workspace address",
+      "slugHint": "Lowercase letters, digits and hyphens.",
+      "ownerEmail": "Owner's email",
+      "ownerEmailHint": "They become the account owner when they accept.",
+      "submit": "Create tenant",
+      "submitting": "Creating…",
+      "done": "Tenant created and invitation sent."
+    },
+    "tenant": {
+      "title": "Tenant",
+      "created": "Created",
+      "suspendedReason": "Suspension reason",
+      "subscription": "Subscription",
+      "plan": "Plan",
+      "billingStatus": "Billing status",
+      "causes": {
+        "trial_expired": "trial ended",
+        "payment_failed": "payment failed",
+        "platform": "by Dm HR"
+      },
+      "interval": "Billing period",
+      "trialEnds": "Trial ends",
+      "periodEnd": "Period ends",
+      "cancelling": "cancelling",
+      "pastDueSince": "Overdue since",
+      "card": "Card",
+      "purgeAfter": "Data deleted after",
+      "noSubscription": "No subscription.",
+      "people": "People",
+      "members": "{count, plural, one {# active member} other {# active members}}",
+      "owners": "Account owners",
+      "noOwners": "No owner has joined yet.",
+      "ownerInvited": "Owner invitation sent to {email}, expires",
+      "billingProfile": "Billing details",
+      "limits": "Limits",
+      "usageAsOf": "Usage on {date}.",
+      "noUsage": "No usage recorded yet.",
+      "limit": "Limit",
+      "used": "Used",
+      "planValue": "Plan",
+      "override": "Override",
+      "unlimited": "No limit",
+      "features": "Features",
+      "on": "On",
+      "off": "Off",
+      "overridden": "override",
+      "invoices": "Invoices",
+      "noInvoices": "No invoices.",
+      "supportGrants": "Support access",
+      "noGrants": "No requests.",
+      "grantStatus": {
+        "requested": "waiting for the owner",
+        "approved": "approved",
+        "rejected": "rejected",
+        "revoked": "revoked"
+      },
+      "history": "History",
+      "allHistory": "All history",
+      "actions": {
+        "working": "Saving…",
+        "suspend": "Suspend",
+        "suspendTitle": "Suspend this tenant?",
+        "suspendBody": "Members can't sign in until it's reactivated. Billing stops retrying. No data changes.",
+        "suspendConfirm": "Suspend",
+        "suspended": "Tenant suspended.",
+        "reactivate": "Reactivate",
+        "reactivateTitle": "Reactivate this tenant?",
+        "reactivateBody": "It goes back to the state its billing is in: trial, active or overdue.",
+        "reactivateConfirm": "Reactivate",
+        "reactivated": "Tenant reactivated.",
+        "extendTrial": "Extend trial",
+        "extendTrialTitle": "Extend the trial",
+        "extendTrialBody": "Adds days to the trial (from today if it has ended) and reopens the workspace.",
+        "extendTrialConfirm": "Extend",
+        "trialExtended": "Trial extended.",
+        "days": "Days (1–90)",
+        "requestSupport": "Request support access",
+        "requestSupportTitle": "Request support access",
+        "requestSupportBody": "The account owners get an email and decide. Access is read-only and ends on time.",
+        "requestSupportConfirm": "Send request",
+        "supportRequested": "Request sent to the account owners.",
+        "hours": "Duration",
+        "hoursOption": "{count, plural, one {# hour} other {# hours}}",
+        "openSupport": "Open workspace (support)",
+        "cancel": "Cancel now",
+        "cancelTitle": "Cancel this tenant now?",
+        "cancelBody": "Members lose access at once. Owners can export data for 90 days, then it's deleted. This can't be undone here.",
+        "cancelConfirm": "Cancel tenant",
+        "cancelled": "Tenant cancelled."
+      },
+      "overrides": {
+        "featureTrigger": "Change a feature",
+        "featureTitle": "Feature override",
+        "featureBody": "Turns a feature on or off for this tenant only, whatever its plan says.",
+        "feature": "Feature",
+        "state": "Setting",
+        "states": {
+          "on": "On",
+          "off": "Off",
+          "plan": "As the plan says"
+        },
+        "limitTrigger": "Change a limit",
+        "limitTitle": "Limit override",
+        "limitBody": "Sets a limit for this tenant only, whatever its plan says.",
+        "limit": "Limit",
+        "mode": "Setting",
+        "modes": {
+          "value": "A number",
+          "unlimited": "No limit",
+          "plan": "As the plan says"
+        },
+        "value": "Value",
+        "valueHint": "Only for \"A number\".",
+        "save": "Save override",
+        "saving": "Saving…",
+        "saved": "Override saved."
+      }
+    },
+    "invoices": {
+      "title": "Invoices",
+      "description": "Every tenant's invoices and credit notes, and their ZATCA clearance.",
+      "filter": "ZATCA status",
+      "all": "All",
+      "empty": "No invoices",
+      "tenant": "Tenant",
+      "actions": "Actions",
+      "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+      "messages": "ZATCA messages",
+      "retry": "Send again",
+      "retryTitle": "Send this document to ZATCA again?",
+      "retryBody": "Fix the cause first (seller or settings). It's signed again with the next counter and sent for clearance.",
+      "retryConfirm": "Send again",
+      "retrying": "Sending…",
+      "retried": "Queued for clearance."
+    },
+    "activity": {
+      "title": "Activity",
+      "description": "Every staff action, as recorded. Entries can't be changed or deleted.",
+      "empty": "No activity",
+      "when": "When",
+      "who": "Who",
+      "action": "Action",
+      "tenant": "Tenant",
+      "details": "Details",
+      "system": "Dm HR (automatic)"
+    },
+    "staff": {
+      "title": "Staff",
+      "description": "Dm HR people with console access. Everyone needs two-factor sign-in to open the console.",
+      "name": "Name",
+      "email": "Email of their Dm HR account",
+      "role": "Role",
+      "status": "Status",
+      "twoFactor": "Two-factor",
+      "twoFactorOn": "On",
+      "twoFactorOff": "Off",
+      "active": "Active",
+      "inactive": "Inactive",
+      "add": "Add staff",
+      "addTitle": "Add staff",
+      "addBody": "They need a Dm HR account first. They get console access with this role.",
+      "addConfirm": "Add",
+      "adding": "Adding…",
+      "added": "Staff added.",
+      "saved": "Saved.",
+      "activate": "Activate",
+      "deactivate": "Deactivate"
+    },
+    "settings": {
+      "title": "Settings",
+      "description": "Seller details, ZATCA e-invoicing and the maintenance notice.",
+      "seller": {
+        "title": "Seller",
+        "description": "The company selling Dm HR, printed on every invoice. Changes apply to new invoices only.",
+        "nameAr": "Name in Arabic",
+        "nameEn": "Name in English",
+        "save": "Save seller",
+        "saving": "Saving…",
+        "saved": "Seller details saved."
+      },
+      "zatca": {
+        "title": "ZATCA e-invoicing",
+        "description": "Invoices are signed and cleared with ZATCA before they're sent. Onboarding registers a new unit and retires the old one.",
+        "none": "No unit registered. Invoices wait until one is.",
+        "unit": "Unit",
+        "environment": "Environment",
+        "status": "Status",
+        "counter": "Invoice counter",
+        "activated": "Activated",
+        "otp": "One-time password",
+        "otpHint": "6 digits, from the Fatoora portal. Valid for one hour.",
+        "onboard": "Register unit",
+        "onboarding": "Registering…",
+        "onboarded": "Unit registered and active.",
+        "environments": {
+          "developer_portal": "Developer portal (testing)",
+          "simulation": "Simulation",
+          "core": "Production"
+        },
+        "statuses": {
+          "compliance": "Checking",
+          "active": "Active",
+          "retired": "Retired"
+        }
+      },
+      "maintenance": {
+        "title": "Maintenance notice",
+        "description": "A banner every signed-in user sees, for planned work or incidents.",
+        "enabled": "Show the notice",
+        "messageAr": "Message in Arabic",
+        "messageEn": "Message in English",
+        "save": "Save notice",
+        "saving": "Saving…",
+        "saved": "Notice saved."
+      }
+    },
+    "plans": {
+      "title": "Plans",
+      "description": "Published versions never change. New prices, features or limits go in a new version: new subscribers get it, existing ones keep theirs.",
+      "create": "Create plan",
+      "createTitle": "Create plan",
+      "createBody": "It starts with a free draft version and no features. Fill it in, then publish.",
+      "createConfirm": "Create",
+      "creating": "Creating…",
+      "created": "Plan created.",
+      "code": "Code",
+      "codeHint": "Lowercase letters, digits and underscores. Can't be changed.",
+      "nameAr": "Name in Arabic",
+      "nameEn": "Name in English",
+      "trialPlan": "Trial plan",
+      "trialPlanHint": "New workspaces use this plan during their trial.",
+      "archivedBadge": "Archived",
+      "editDraft": "Edit draft",
+      "newVersion": "New version",
+      "version": "Version",
+      "monthly": "Monthly",
+      "annual": "Annual",
+      "features": "Features",
+      "subscribers": "Subscribers",
+      "publishedAt": "Published",
+      "actions": "Actions",
+      "draft": "Draft",
+      "publish": "Publish",
+      "publishTitle": "Publish this version?",
+      "publishBody": "New subscribers get it from now on. Once published it can't be edited.",
+      "publishConfirm": "Publish",
+      "publishing": "Publishing…",
+      "published": "Version published.",
+      "archive": "Archive",
+      "archiveTitle": "Archive this plan?",
+      "archiveBody": "New customers can't choose it. Current subscribers keep it.",
+      "archiveConfirm": "Archive",
+      "archived": "Plan archived.",
+      "restore": "Restore",
+      "restoreTitle": "Restore this plan?",
+      "restoreBody": "New customers can choose it again.",
+      "restoreConfirm": "Restore",
+      "restored": "Plan restored.",
+      "saving": "Saving…",
+      "draftTitle": "{plan}: version {version} (draft)",
+      "draftDescription": "Edit, save, then publish when it's ready.",
+      "draftForm": {
+        "monthly": "Monthly price (SAR)",
+        "annual": "Annual price (SAR)",
+        "priceHint": "Per active employee, before VAT.",
+        "features": "Features",
+        "featuresHint": "Core features (members, roles, approvals, audit) are in every plan.",
+        "limits": "Limits",
+        "limitsHint": "Leave empty for no limit.",
+        "save": "Save draft",
+        "saving": "Saving…",
+        "saved": "Draft saved."
+      }
     }
   }
 }

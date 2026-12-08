@@ -12,6 +12,7 @@
     "migrate:deploy": "prisma migrate deploy",
     "migrate:status": "prisma migrate status",
     "bootstrap": "tsx scripts/bootstrap-roles.ts",
+    "grant-admin": "tsx scripts/grant-admin.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

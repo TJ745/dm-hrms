@@ -1,4 +1,5 @@
 import "server-only";
+import { getSetting } from "@dmhr/billing";
 import type { DbClient } from "@dmhr/database";
 import { platformDb } from "./db";
 
@@ -26,4 +27,12 @@ export async function invitationTenant(
     select: { id: true, tenantId: true },
   });
   return found ? { invitationId: found.id, tenantId: found.tenantId } : null;
+}
+
+/** The maintenance banner, when a super admin has turned it on (D40). Shown to everyone signed in. */
+export async function maintenanceBanner(
+  db: DbClient = platformDb(),
+): Promise<{ messageAr: string; messageEn: string } | null> {
+  const m = await getSetting(db, "maintenance");
+  return m?.enabled ? { messageAr: m.messageAr, messageEn: m.messageEn } : null;
 }

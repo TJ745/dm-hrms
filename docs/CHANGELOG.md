@@ -5,6 +5,15 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-08 — Phase 6: SaaS administration and subscriptions (approved):
+  - **Plans and entitlements.** Versioned plans with monthly and annual prices per active employee, features and limits; per-tenant overrides. Modules outside the plan are refused on the server (`FEATURE_DISABLED`), and the admin-users limit is enforced on invite, assign, accept and reactivate.
+  - **Billing.** Trial with reminders 3 and 1 days before the end, then suspension (D37). Subscribe, change plan with prorated credit notes and charges, monthly ↔ annual, cancel at period end, pay now, update card. Dunning: retries after 1, 3 and 5 days, suspension after 7. Hourly billing run and daily usage snapshots in the worker.
+  - **Payments.** A payment-provider interface with a test provider: hosted test checkout, signed idempotent webhooks (D34).
+  - **Invoices with VAT and ZATCA.** Gapless tax invoices and credit notes at 15% VAT, immutable once issued; our own ZATCA integration (UBL 2.1, signing, QR, onboarding, clearance with retries and a hash chain; D35). Bilingual PDFs after clearance, and the cleared XML for download.
+  - **Support access.** Platform staff request; the account owner approves for 1–72 hours, read-only, with sensitive data only on opt-in; every page viewed is audited; owners can revoke.
+  - **Platform console** (`/platform`, staff with two-step sign-in): dashboard, tenants (search, detail, create, suspend, reactivate, cancel, extend trial, overrides, support requests), plans and versions, invoices with ZATCA status and retry, seller and maintenance settings, ZATCA onboarding, staff, activity log. `pnpm db:grant-admin` for the first super admin.
+  - **Tenant pages.** Billing, support access, data export (Excel: members and roles, invoices, audit log), banners for overdue payment, maintenance, support sessions and cancelled workspaces.
+  - **Tests.** Billing lifecycle, feature restriction, limits, support access, export, console permissions and isolation suites; e2e for subscribing through the test checkout and the console.
 - 2026-12-08 — Phase 5: authentication, tenancy and permissions:
   - **Sign-in.** Email and password with Argon2id (m = 64 MiB, t = 3). Signup with a 6-digit emailed code, which creates a trialing workspace and its account owner (D31–D33). Password reset by emailed code. Two-step verification with an authenticator app, an emailed code or backup codes. Session list and revocation, password change, sign-in history, new-device notices.
   - **Tenancy.** Workspace routing (`/{slug}`), workspace selection and creation, tenant context resolved on every request, suspended-tenant and suspended-member handling, RLS on every tenant table.
@@ -37,3 +46,7 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ### Changed
 - 2026-12-08 — The scaffold README is replaced with a project overview that points to `SETUP.md`. The scaffold's sample SVGs are removed from `apps/web/public`.
 - 2026-12-08 — Default git branch renamed from `master` to `main` (D1).
+
+### Fixed
+- 2026-12-08 — Small primary buttons showed dark text on teal (WCAG AA contrast failure). Class merging treated the design system's font sizes (`text-table` and the other `--text-*` sizes) as text colours and dropped the button's white text. `@dmhr/ui/lib/utils` now registers them as font sizes, and the UI components import `cn` from there. Found by the axe checks on the Phase 6 billing page.
+- 2026-12-08 — End-to-end runs now give the server its own address as `APP_URL`, so links it builds (the test checkout) come back to the server under test.

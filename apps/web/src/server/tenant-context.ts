@@ -1,4 +1,5 @@
 import "server-only";
+import { headers } from "next/headers";
 import { forbidden, notFound } from "next/navigation";
 import { cache } from "react";
 import { type ForbiddenReason, type TenantContext, resolveTenantContext } from "./context";
@@ -6,15 +7,21 @@ import { appDb } from "./db";
 import { DomainError } from "./result";
 import { getSession, requestMeta, requireSession } from "./session";
 
+/** The page path, passed on by proxy.ts for the audit trail of support sessions. */
+export const PATH_HEADER = "x-dmhr-path";
+
 const resolve = cache(async (slug: string) => {
   const s = await getSession();
   if (!s) return { kind: "unauthenticated" } as const;
   const meta = await requestMeta();
+  // Set by proxy.ts on every page request (a client-sent value is overwritten there).
+  const path = (await headers()).get(PATH_HEADER);
   return resolveTenantContext(appDb(), {
     userId: s.user.id,
     session: s.session,
     slug,
     ...meta,
+    path,
   });
 });
 
@@ -47,7 +54,7 @@ export async function actionContext(slug: unknown): Promise<TenantContext> {
   if (r.kind === "unauthenticated") throw new DomainError("UNAUTHENTICATED");
   if (r.kind === "ok") return r.ctx;
   if (r.kind === "forbidden") {
-    throw new DomainError(r.reason === "suspended" ? "TENANT_SUSPENDED" : "FORBIDDEN");
+    throw new DomainError(r.reason === "suspended" || r.reason === "cancelled" ? "TENANT_SUSPENDED" : "FORBIDDEN");
   }
   throw new DomainError("NOT_FOUND");
 }

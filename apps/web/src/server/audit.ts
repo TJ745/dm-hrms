@@ -7,6 +7,8 @@ export type AuditActor = {
   userId: string | null;
   membershipId: string | null;
   isSupportGrant?: boolean;
+  /** Platform staff acting on a tenant (a super admin creating it, MODULES A). */
+  isPlatform?: boolean;
   ip: string | null;
   userAgent: string | null;
   requestId: string | null;
@@ -29,7 +31,7 @@ export async function audit(tx: Tx, ctx: AuditActor, entry: AuditEntry): Promise
   await tx.auditLog.create({
     data: {
       tenantId: ctx.tenantId,
-      actorType: ctx.isSupportGrant ? "support" : "user",
+      actorType: ctx.isPlatform ? "platform" : ctx.isSupportGrant ? "support" : "user",
       actorUserId: ctx.userId,
       actorMembershipId: ctx.membershipId,
       action: entry.action,

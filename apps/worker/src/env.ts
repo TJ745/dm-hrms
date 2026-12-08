@@ -23,6 +23,26 @@ const schema = z.object({
     .optional()
     .transform((v) => v || undefined),
   EMAIL_FROM: z.string().min(3),
+  /** Links in emails point here. */
+  APP_URL: z.url(),
+  // Billing (Phase 6). The test provider is the only one until a gateway is chosen (D34).
+  PAYMENT_PROVIDER: z.enum(["test"]).default("test"),
+  PAYMENT_WEBHOOK_SECRET: z.string().min(32, "must be at least 32 characters"),
+  /** AES-256-GCM key for the ZATCA signing key and CSID secrets: 32 bytes, base64. */
+  BILLING_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64"),
+  // Generated PDFs (ADR-0011).
+  S3_ENDPOINT: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  S3_REGION: z.string().min(1),
+  S3_BUCKET: z.string().min(1),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  S3_FORCE_PATH_STYLE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 });
 
 export type WorkerEnv = z.infer<typeof schema>;

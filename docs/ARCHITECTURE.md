@@ -97,7 +97,9 @@ All three server units ship as Docker images to **one container platform** (D10)
 │  ├─ auth/                BetterAuth config, Argon2id hasher, session helpers
 │  ├─ permissions/         permission catalogue, roles, scope evaluation (pure)
 │  ├─ validation/          Zod schemas shared by web, mobile and worker
-│  ├─ business-logic/      pure calculations (attendance, leave, payroll, SI, loans, EOS)
+│  ├─ business-logic/      pure calculations (money, VAT, billing periods and proration; attendance, leave, payroll, SI, loans, EOS)
+│  ├─ billing/             subscriptions, invoices, dunning, payment-provider interface, ZATCA orchestration (platform role)
+│  ├─ zatca/               ZATCA e-invoicing: UBL 2.1 XML, signing (XAdES, secp256k1), QR, Fatoora API client
 │  ├─ workflows/           approval engine (state machine + resolvers)
 │  ├─ notifications/       templates, channel adapters (email, SMS, push, in-app)
 │  ├─ storage/             S3 client, signed URLs, content-type checks
@@ -113,7 +115,8 @@ All three server units ship as Docker images to **one container platform** (D10)
 ```mermaid
 flowchart TB
   apps[apps/*] --> dal[apps/*/server DAL]
-  dal --> database & auth & permissions & workflows & notifications & storage & businesslogic[business-logic] & validation
+  dal --> database & auth & permissions & workflows & notifications & storage & businesslogic[business-logic] & validation & billing
+  billing --> database & permissions & businesslogic & zatca
   workflows --> permissions & validation
   notifications --> i18n
   businesslogic --> types
@@ -205,6 +208,8 @@ export async function withTenant<T>(ctx: TenantScope, fn: (tx: Tx) => Promise<T>
 
 ### 6.3 Subscription feature gating
 The tenant context includes the effective **features and limits** (plan defaults plus overrides). The DAL calls `requireFeature(ctx, 'payroll')` and `checkLimit(ctx, 'activeEmployees')` before acting. The UI hides disabled modules using the same context. The server check is what enforces it.
+
+As built in Phase 6: `loadEntitlements` reads the subscription's plan version with the tenant's overrides while the context is resolved. A module outside the plan is removed from the member's access, so `requirePermission` refuses it with `FEATURE_DISABLED`, even for owners. Limits are checked in the transaction that adds the thing being counted (admin users: `assertAdminCapacity`, which locks the tenant row).
 
 ---
 
@@ -480,7 +485,33 @@ Technical choices made while building Phase 5. None changes the approved stack o
 
 ---
 
-## 20. Architecture decision records
+## 20. Phase 6 implementation decisions (approved 2026-12-08)
+
+Technical choices made while building Phase 6 (SaaS administration and subscriptions). None changes the approved stack. Product decisions are D34–D40 in the PRD.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **Billing writes run on the platform role** in `@dmhr/billing`: document numbers, webhooks and the hourly billing run span tenants. The web app passes a tenant ID only from a resolved tenant context or a platform-admin check | Gapless numbering and webhooks can't be scoped by RLS to one tenant |
+| 2 | **Provider calls happen after the commit** that records what is owed. A pending `payment` row carries the idempotency key, so a retry after a crash reuses it | A charge is never made for something not recorded, and never made twice |
+| 3 | **Per-tenant serialisation** with `SELECT … FOR UPDATE` on the subscription row | Webhooks, the billing run and user actions can reach the same subscription at once |
+| 4 | **Gapless numbers** from `document_counter` (`INV-000001`, `CRN-000001`) in the issuing transaction | ZATCA and VAT rules need unbroken sequences |
+| 5 | **Issued invoices are immutable**, enforced by database triggers; a correction is a credit note | Tax documents can't change after issue |
+| 6 | **Proration per employee:** unit price × remaining fraction of the period, rounded half-up to 2 places; VAT computed once on the subtotal | ZATCA requires line total = quantity × unit price (BR-KSA-…), and VAT on the total (BR-S-09) |
+| 7 | **Billing periods are counted from the anchor date** (`anchor_at`), not from the previous period end | Short months never drift the renewal date |
+| 8 | **Dunning:** retries 1, 3 and 5 days after the failure; suspended after 7 days. Periods missed during a suspension aren't billed | PRD §4 (grace period); our schedule |
+| 9 | **ZATCA clearance outside the transaction:** the active signing unit's row is locked to assign the invoice counter and previous hash, the document is signed and stored, then sent. A transient failure resends the same signed XML; a rejection is kept in the hash chain and a retry signs a new document | The hash chain must stay unbroken, and network calls can't hold locks |
+| 10 | **ZATCA secrets encrypted at rest** with AES-256-GCM (`BILLING_ENCRYPTION_KEY`), bound to the row and field as associated data | A database dump alone doesn't reveal the signing key |
+| 11 | **PDFs only after clearance**, rendered by the worker with the cleared QR code, stored privately, downloaded through a 60-second signed link | The PDF must match the legal (cleared) document |
+| 12 | **Test payment provider** with a hosted page at `/test-gateway/{ref}` and signed webhooks through the same path a real gateway would use (D34) | The whole flow is testable before a gateway is chosen |
+| 13 | **Support access is a temporary membership** created when the owner approves, read-only (every tenant-scope `.view` permission; sensitive ones only when the owner opts in), ending at the grant's end or on revoke. Every page it opens writes `support.view` to the tenant's audit log | Uses the normal tenant path and its checks (§7.4) |
+| 14 | **Platform console at `/platform`:** active `platform_admin` row and two-step sign-in, else 404 (no 2FA: sent to Account settings). Each action re-checks the platform permission; every change writes the append-only platform audit log | MODULES A; the console's existence isn't advertised |
+| 15 | **Data export** as Excel (exceljs, D16) per dataset. Each dataset needs `tenant.data.export` and the permission guarding it in the app, is capped at 50,000 rows, and is audited. Formula-like cells are written as text | Q12 (export for 90 days after cancellation) without exposing more than the member can read |
+| 16 | **Self-service, for the admin-users limit (D39), is the Employee role's permissions:** `self.*` and viewing the org chart | Otherwise every employee would count as an admin user. Approved 2026-12-08 as a clarification of D39 |
+| 17 | **New packages:** `@dmhr/business-logic` (money, VAT, periods, proration, subscription state machine, dunning, entitlements; pure), `@dmhr/zatca`, `@dmhr/billing` | Keeps calculations pure and testable, and keeps platform-role code out of the apps |
+
+---
+
+## 21. Architecture decision records
 
 | ADR | Title |
 |---|---|

@@ -120,6 +120,17 @@ type ActionResult<T> =
 
 Reads use Server Components calling DAL functions directly. They are not actions.
 
+**As built in Phase 6 (approved 2026-12-08).** The billing and platform rows above were planned names; the built actions are below. Each one returns the result shape of §2.3.
+
+| Where | Actions |
+|---|---|
+| `/{tenantSlug}/billing` | `saveProfileAction` (billing contact and VAT details), `subscribeAction`, `changePlanAction`, `updateCardAction` (the last three open the provider's checkout), `setCancelAction` (cancel at period end, or undo), `payNowAction` (retry an overdue invoice) |
+| `/{tenantSlug}/support-access` | `decideSupportAction` (approve with or without sensitive data, or reject), `revokeSupportAction`. Account owners only |
+| `/platform` | `createTenantAction`, `suspendTenantAction`, `reactivateTenantAction`, `cancelTenantAction`, `extendTrialAction`, `featureOverrideAction`, `limitOverrideAction`, `requestSupportAction`, `openSupportSessionAction`, `retryZatcaAction`, `createPlanAction`, `createDraftAction`, `saveDraftAction`, `publishVersionAction`, `setPlanStatusAction`, `saveSellerAction`, `saveMaintenanceAction`, `onboardZatcaAction`, `addStaffAction`, `updateStaffAction`. Each re-checks platform staff, two-step sign-in and the permission (PERMISSIONS §4.7), and every change is written to `platform_audit_log` with its reason |
+| `/test-gateway/{ref}` | `payWithTestCard`: the test provider's hosted checkout (D34). Only the user who started the checkout can open it |
+
+Data export is not an action: it's a download route (§5.3), so the browser saves the file directly.
+
 ---
 
 ## 5. HTTP endpoints
@@ -150,7 +161,10 @@ Reads use Server Components calling DAL functions directly. They are not actions
 ### 5.3 Other endpoints
 | Endpoint | Purpose | Protection |
 |---|---|---|
-| `POST /api/webhooks/payments/{provider}` | Payment events | Signature check, idempotent through `payment_webhook_event.event_id`, raw body kept for verification |
+| `POST /api/webhooks/payments/{provider}` | Payment events | Signature check, idempotent through `payment_webhook_event.event_id`, raw body kept for verification. Built in Phase 6: 413 over 64 KB, 400 on a bad signature, 404 for a provider that isn't the configured one |
+| `GET /{tenantSlug}/billing/invoices/{invoiceId}/pdf` | Invoice or credit-note PDF | `tenant.billing.manage`; the document must belong to the tenant; redirects (303) to a short-lived pre-signed link. Exists only once ZATCA has cleared the document |
+| `GET /{tenantSlug}/billing/invoices/{invoiceId}/xml` | The cleared ZATCA XML | As above |
+| `GET /{tenantSlug}/export/{dataset}` | Excel export of one dataset | `tenant.data.export` plus the dataset's own permission (PERMISSIONS §6); audited; at most 50,000 rows |
 | `GET /api/kiosk/token` | The current rotating QR token for the kiosk display | Kiosk device credential; returns an HMAC token valid for the current window |
 | `GET /api/health`, `/api/health/ready` | Liveness and readiness | Public, no data |
 
@@ -192,6 +206,9 @@ Payloads never contain personal or financial data (ARCHITECTURE §13).
 | `pdf.render` | Payslips, statements, invoices, report PDFs | Headless Chromium |
 | `export.build` | Report exports | Excel or PDF to storage, then a notification |
 | `import.validate`, `import.commit` | Employee, balance and payroll-input imports | |
-| `billing.daily` | Daily (platform) | Usage snapshots, dunning, trial expiry, invoice issuing |
+| `billing.tick` | Hourly (platform) | Built in Phase 6. Trial reminders and expiry, renewals and invoice issuing, cancellations at period end, dunning retries and suspension |
+| `billing.usage` | Daily (platform) | Built in Phase 6. Usage snapshots per tenant (active employees, admin users) |
+| `billing.zatca` | Outbox: `billing.zatca_submit` | Built in Phase 6. Signs and clears pending documents with ZATCA one at a time, in order (hash chain). Retries with backoff |
+| `billing.document` | Outbox: `billing.document_cleared` | Built in Phase 6. Renders the cleared document's PDF and emails it to the billing contact |
 | `retention.purge` | Daily (platform) | Retention policy (DATABASE §7) |
 | `files.cleanup` | Daily | Abandoned pending uploads |

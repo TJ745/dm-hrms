@@ -50,6 +50,42 @@ describe("email templates", () => {
     }
   });
 
+  it("renders every billing email in both languages, with no placeholder left over", () => {
+    const params = {
+      tenantName: "Acme",
+      days: "3",
+      trialEndsAt: "2027-03-15T05:00:00.000Z",
+      graceEndsAt: "2027-03-15T05:00:00.000Z",
+      purgeAfter: "2027-03-15T05:00:00.000Z",
+      number: "INV-000001",
+      total: "345.00",
+      requesterName: "Sara",
+      reason: "Ticket 42",
+      hours: "4",
+      link: "https://app.example.com/acme/billing",
+    };
+    for (const template of [
+      "trial_ending",
+      "trial_ended",
+      "payment_failed",
+      "subscription_suspended",
+      "subscription_cancelled",
+      "invoice_issued",
+      "credit_note_issued",
+      "support_access_requested",
+    ] as const) {
+      for (const locale of ["ar", "en"] as const) {
+        const m = renderEmail({ to: "e@example.com", locale, template, params });
+        expect(m.subject).not.toMatch(/[{}]/);
+        expect(m.text).not.toMatch(/[{}]/);
+        expect(m.text).toContain("Acme");
+      }
+    }
+    const trial = renderEmail({ to: "e@example.com", locale: "en", template: "trial_ending", params });
+    expect(trial.text).toContain("15 Mar 2027, 08:00");
+    expect(trial.text).toContain("https://app.example.com/acme/billing");
+  });
+
   it("refuses unknown events instead of sending an empty notice", () => {
     expect(() =>
       renderEmail({ to: "d@example.com", locale: "en", template: "security_notice", params: { event: "nope" } }),

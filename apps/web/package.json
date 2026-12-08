@@ -32,7 +32,11 @@
     "socket.io-client": "4.8.4",
     "sonner": "2.0.8",
     "uqr": "0.1.3",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@dmhr/billing": "workspace:*",
+    "@dmhr/business-logic": "workspace:*",
+    "@dmhr/storage": "workspace:*",
+    "exceljs": "4.4.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

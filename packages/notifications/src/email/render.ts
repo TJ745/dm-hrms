@@ -13,6 +13,15 @@ export const EMAIL_TEMPLATES = [
   "two_factor_code",
   "security_notice",
   "invitation",
+  // Billing (Phase 6)
+  "trial_ending",
+  "trial_ended",
+  "payment_failed",
+  "subscription_suspended",
+  "subscription_cancelled",
+  "invoice_issued",
+  "credit_note_issued",
+  "support_access_requested",
 ] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 export type EmailLocale = "ar" | "en";
@@ -34,6 +43,9 @@ const SECURITY_EVENTS = [
   "two_factor_disabled",
   "existing_account_signup",
 ];
+
+/** Params holding an ISO instant, shown as a date and time in the reader's language. */
+const DATE_PARAMS = ["trialEndsAt", "graceEndsAt", "purgeAfter"];
 
 function interpolate(text: string, params: Record<string, string>): string {
   return text.replace(/\{(\w+)\}/g, (_, name: string) => params[name] ?? "");
@@ -61,7 +73,9 @@ export function renderEmail(input: RenderInput): EmailMessage {
   if (!section || typeof section === "string") throw new Error(`unknown email template ${input.template}`);
   const footer = typeof cat.footer === "string" ? cat.footer : "";
   const params: Record<string, string> = {};
-  for (const [k, v] of Object.entries(input.params)) params[k] = v ?? "";
+  for (const [k, v] of Object.entries(input.params)) {
+    params[k] = DATE_PARAMS.includes(k) ? formatWhen(v, input.locale) : (v ?? "");
+  }
 
   let subject: string;
   let paragraphs: string[];

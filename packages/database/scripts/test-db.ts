@@ -17,7 +17,7 @@ import { neonAdminUrl } from "./neon-admin-url";
 loadEnv({ path: path.resolve(import.meta.dirname, "../../../.env"), quiet: true });
 
 /** Packages with database-backed suites, in the order they run. */
-const SUITES = ["@dmhr/database", "@dmhr/auth", "@dmhr/web", "@dmhr/worker", "@dmhr/realtime"];
+const SUITES = ["@dmhr/database", "@dmhr/billing", "@dmhr/auth", "@dmhr/web", "@dmhr/worker", "@dmhr/realtime"];
 
 const need = (name: string): string => {
   const v = process.env[name];
@@ -78,7 +78,11 @@ try {
     failed = true;
   }
 
-  for (const pkg of SUITES) {
+  const only = process.argv
+    .find((a) => a.startsWith("--only="))
+    ?.slice("--only=".length)
+    .split(",");
+  for (const pkg of SUITES.filter((s) => !only || only.includes(s))) {
     console.log(`\n▶ ${pkg}: test:integration`);
     try {
       run(`pnpm --filter ${pkg} run test:integration`, repoRoot);

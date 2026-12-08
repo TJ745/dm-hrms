@@ -2,12 +2,21 @@
 
 import { cn } from "@dmhr/ui/lib/utils";
 import {
+  ActivityIcon,
   BellIcon,
+  Building2Icon,
   ClipboardCheckIcon,
+  CreditCardIcon,
+  DownloadIcon,
   HistoryIcon,
   HouseIcon,
   KeyRoundIcon,
+  LifeBuoyIcon,
+  PackageIcon,
+  ReceiptTextIcon,
   ScrollTextIcon,
+  SettingsIcon,
+  ShieldCheckIcon,
   UsersIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -22,6 +31,15 @@ const ICONS: Record<NavIcon, typeof HouseIcon> = {
   roles: KeyRoundIcon,
   audit: ScrollTextIcon,
   access: HistoryIcon,
+  billing: CreditCardIcon,
+  export: DownloadIcon,
+  support: LifeBuoyIcon,
+  tenants: Building2Icon,
+  plans: PackageIcon,
+  invoices: ReceiptTextIcon,
+  settings: SettingsIcon,
+  staff: ShieldCheckIcon,
+  activity: ActivityIcon,
 };
 
 /** Sidebar links. Active item: white text on teal-900 with a teal-300 start bar (DESIGN_SYSTEM §6). */

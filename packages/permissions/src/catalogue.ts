@@ -6,8 +6,8 @@
 
 /**
  * Plan modules (feature flags, PRD §4). Every permission belongs to one. `core` is never
- * switched off. Plans and per-tenant overrides arrive in Phase 6; until then every tenant
- * has every module.
+ * switched off; the others are enabled by the tenant's plan and per-tenant overrides
+ * (Phase 6, `FEATURE_CODES`).
  */
 export const MODULES = [
   "core",

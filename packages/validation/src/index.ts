@@ -4,3 +4,4 @@ export * from "./tenant";
 export * from "./auth";
 export * from "./access";
 export * from "./workflow";
+export * from "./billing";

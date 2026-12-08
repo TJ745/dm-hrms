@@ -122,6 +122,17 @@ Prisma schema files (`packages/database/prisma/models/`): `platform.prisma`, `au
 | `usage_snapshot` | T | date, active_employees, companies, branches, admin_users, storage_bytes | Daily; used for billing |
 | `support_access_grant` | T | platform_user_id, requested_at, reason, approved_by_membership_id, starts_at, ends_at, revoked_at | Every support session is audited |
 
+**As built in Phase 6** (migration `20261208200000_saas_billing`; differences from the tables above):
+
+- `plan_version` holds **`monthly_price` and `annual_price`** (per active employee, before VAT, `numeric(19,4)`) instead of one price with a billing interval; the interval is on the subscription. `plan.is_trial_plan` marks the plan new workspaces trial on (one at most, partial unique index). `feature` is `code` and `sort`; names live in the message catalogues. Seed: 11 features and three placeholder plans, Essentials, Professional and Enterprise (the trial plan), D36.
+- `subscription` adds `suspension_cause` (`trial_expired`, `payment_failed`, `platform`), `interval`, `anchor_at` (periods are counted from it), `payment_method_id`, `past_due_since`, `dunning_retries`, `trial_reminders_sent`, `cancelled_at` and `version`. Every existing tenant got a trial-plan subscription.
+- New tenant tables: **`payment_method`** (the provider's card token, brand, last 4, expiry; never card numbers), **`checkout_session`** (hosted checkout: purpose `subscribe`, `update_method`, `pay_invoice`), **`tenant_billing_profile`** (the buyer on invoices: legal name, VAT or CR number, national address, billing email).
+- `invoice` adds `kind` (`invoice`, `credit_note`), `reason`, `original_invoice_id` and `note_reason` for credit notes, `plan_version_id`, `interval`, and the ZATCA fields: `zatca_status` (`pending`, `cleared`, `rejected`), `zatca_uuid`, `zatca_icv`, `zatca_hash`, `zatca_previous_hash`, `zatca_xml`, `zatca_qr`, `zatca_messages`, `zatca_attempts`, `zatca_cleared_at`, and `pdf_key`. Numbers come from **`document_counter`** (P) in the issuing transaction, gapless per kind (`INV-`, `CRN-`).
+- New platform tables: **`zatca_egs`** (the e-invoicing unit: environment, status, serial, the encrypted private key and certificates, the invoice counter and last hash; one active unit) and **`document_counter`**.
+- `support_access_grant` adds `duration_minutes`, `status` (`requested`, `approved`, `rejected`, `revoked`), `include_sensitive`, `decided_by_membership_id` and `membership_id` (the temporary support membership).
+- `invitation.invited_by_membership_id` is nullable: a super admin's invitation to the owner of a tenant they created has no inviting member.
+- `tenant_feature_override` and `tenant_limit_override` are written through the platform role only; `tenant_limit_override.value` may be null (no limit).
+
 ### 3.4 Company and organization (class T)
 | Table | Key columns | Constraints and notes |
 |---|---|---|
@@ -350,7 +361,8 @@ Added as hand-written SQL inside Prisma migrations (ARCHITECTURE §10.1):
 | Partial unique indexes | Open employment period, open regular payroll run, active loan schedule version, pending workflow instance, identity numbers of active employees, membership–employee link, non-reversed settlement, one owner role per tenant, one open invitation per address, one role assignment per scope |
 | **Immutability triggers** (raise an error on `UPDATE`/`DELETE` when the parent is locked) | `payroll_run_employee`, `payslip_line`, `payslip` (run `locked`, `paid` or `reversed`); `settlement_line` (settlement locked); `loan_installment` (`deducted`); `attendance_day` (`payroll_locked`); `invoice` (issued); `attendance_event` (only the void columns, once) |
 | Status-transition trigger | `payroll_run`: only the allowed transitions (§7.2 of CALCULATIONS), e.g. `locked → paid` and `locked → reversed`; no edits to totals once locked |
-| Append-only through grants (`REVOKE UPDATE, DELETE`) | `audit_log`, `workflow_action`, `leave_ledger_entry`, `document_version` |
+| Append-only through grants (`REVOKE UPDATE, DELETE`) | `audit_log`, `workflow_action`, `leave_ledger_entry`, `document_version`, `platform_audit_log` |
+| Invoice guards (Phase 6) | `invoice_guard()`: after issue, amounts, parties, number and lines are frozen; status moves only `issued → paid` or `issued → void`; ZATCA fields are frozen once cleared. `invoice_line_guard()`: lines change only while the invoice is a draft |
 | CHECK constraints | `membership_role` scope columns, `document` owner, non-negative money where required, `effective_to > effective_from`, `delegation` not to oneself |
 
 ---

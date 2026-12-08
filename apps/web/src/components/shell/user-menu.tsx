@@ -20,7 +20,8 @@ export function UserMenu({
 }: {
   name: string;
   email: string;
-  labels: { menu: string; account: string; switchWorkspace: string; signOut: string };
+  /** `platform` only for platform staff: a link to the console. */
+  labels: { menu: string; account: string; switchWorkspace: string; signOut: string; platform?: string };
 }) {
   return (
     <DropdownMenu>
@@ -41,6 +42,11 @@ export function UserMenu({
         <DropdownMenuItem asChild>
           <Link href="/select-tenant">{labels.switchWorkspace}</Link>
         </DropdownMenuItem>
+        {labels.platform ? (
+          <DropdownMenuItem asChild>
+            <Link href="/platform">{labels.platform}</Link>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuSeparator />
         <form action={signOut}>
           <DropdownMenuItem asChild>

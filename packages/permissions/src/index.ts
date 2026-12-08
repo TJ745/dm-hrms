@@ -19,6 +19,7 @@ export {
   can,
   type Grant,
   hasPermission,
+  moduleEnabled,
   resolveAccess,
   type ResolvedGrant,
   type Scope,
@@ -29,3 +30,17 @@ export {
   ungrantable,
 } from "./authorize";
 export { ROLE_TEMPLATE_CODES, ROLE_TEMPLATES, type RoleTemplate, type RoleTemplateCode } from "./templates";
+export {
+  FEATURE_CODES,
+  type FeatureCode,
+  isFeatureCode,
+  isPlatformRole,
+  PLATFORM_PERMISSIONS,
+  PLATFORM_ROLE_PERMISSIONS,
+  PLATFORM_ROLES,
+  platformCan,
+  type PlatformPermission,
+  type PlatformRole,
+  SUPPORT_VIEW_PERMISSIONS,
+  supportGrant,
+} from "./platform";

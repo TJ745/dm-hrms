@@ -1,0 +1,402 @@
+// Subscriptions and billing (DATABASE.md §3.3, class T). Written by @dmhr/billing through the
+// platform client (billing runs, webhooks and document numbers span tenants); the app role
+// reads them under RLS. Money is numeric(19,4) (ADR-0010).
+
+enum SubscriptionStatus {
+  trialing
+  active
+  past_due
+  suspended
+  cancelled
+
+  @@map("subscription_status")
+}
+
+enum SuspensionCause {
+  trial_expired
+  payment_failed
+  platform
+
+  @@map("suspension_cause")
+}
+
+enum BillingInterval {
+  monthly
+  annual
+
+  @@map("billing_interval")
+}
+
+/// One per tenant. The tenant's status mirrors it (PRD §3.3).
+model Subscription {
+  tenantId            String             @map("tenant_id") @db.Uuid
+  id                  String             @id @default(uuid(7)) @db.Uuid
+  /// The trial plan while trialing; the chosen plan once subscribed.
+  planVersionId       String             @map("plan_version_id") @db.Uuid
+  status              SubscriptionStatus @default(trialing)
+  suspensionCause     SuspensionCause?   @map("suspension_cause")
+  /// Set once subscribed.
+  interval            BillingInterval?
+  /// Billing periods are computed from this instant so short months never drift.
+  anchorAt            DateTime?          @map("anchor_at") @db.Timestamptz
+  currentPeriodStart  DateTime?          @map("current_period_start") @db.Timestamptz
+  currentPeriodEnd    DateTime?          @map("current_period_end") @db.Timestamptz
+  cancelAtPeriodEnd   Boolean            @default(false) @map("cancel_at_period_end")
+  cancelledAt         DateTime?          @map("cancelled_at") @db.Timestamptz
+  provider            String?
+  providerCustomerRef String?            @map("provider_customer_ref")
+  paymentMethodId     String?            @map("payment_method_id") @db.Uuid
+  /// When the first renewal charge failed (dunning, Q12).
+  pastDueSince        DateTime?          @map("past_due_since") @db.Timestamptz
+  dunningRetries      Int                @default(0) @map("dunning_retries")
+  /// Trial reminders already sent, in days before the end (D37).
+  trialRemindersSent  Int[]              @default([]) @map("trial_reminders_sent")
+  version             Int                @default(1)
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  planVersion   PlanVersion    @relation(fields: [planVersionId], references: [id], onDelete: Restrict)
+  paymentMethod PaymentMethod? @relation(fields: [tenantId, paymentMethodId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId])
+  @@index([status])
+  @@map("subscription")
+}
+
+/// A saved card, as the provider's token only: card data never reaches Dm HR (D34).
+model PaymentMethod {
+  tenantId    String    @map("tenant_id") @db.Uuid
+  id          String    @id @default(uuid(7)) @db.Uuid
+  provider    String
+  providerRef String    @map("provider_ref")
+  brand       String
+  last4       String
+  expMonth    Int       @map("exp_month")
+  expYear     Int       @map("exp_year")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  removedAt   DateTime? @map("removed_at") @db.Timestamptz
+
+  tenant        Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  subscriptions Subscription[]
+  checkouts     CheckoutSession[]
+
+  @@unique([tenantId, id])
+  @@unique([provider, providerRef])
+  @@map("payment_method")
+}
+
+enum CheckoutPurpose {
+  subscribe
+  update_method
+  pay_invoice
+
+  @@map("checkout_purpose")
+}
+
+enum CheckoutStatus {
+  open
+  completed
+  failed
+  expired
+
+  @@map("checkout_status")
+}
+
+/// A hosted checkout at the provider (redirect), so card entry never touches Dm HR.
+model CheckoutSession {
+  tenantId              String           @map("tenant_id") @db.Uuid
+  id                    String           @id @default(uuid(7)) @db.Uuid
+  provider              String
+  providerRef           String           @map("provider_ref")
+  purpose               CheckoutPurpose
+  planVersionId         String?          @map("plan_version_id") @db.Uuid
+  interval              BillingInterval?
+  invoiceId             String?          @map("invoice_id") @db.Uuid
+  status                CheckoutStatus   @default(open)
+  paymentMethodId       String?          @map("payment_method_id") @db.Uuid
+  createdByMembershipId String           @map("created_by_membership_id") @db.Uuid
+  expiresAt             DateTime         @map("expires_at") @db.Timestamptz
+  completedAt           DateTime?        @map("completed_at") @db.Timestamptz
+  failureReason         String?          @map("failure_reason")
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant        Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invoice       Invoice?         @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict)
+  paymentMethod PaymentMethod?   @relation(fields: [tenantId, paymentMethodId], references: [tenantId, id], onDelete: Restrict)
+  createdBy     TenantMembership @relation(fields: [tenantId, createdByMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([provider, providerRef])
+  @@map("checkout_session")
+}
+
+enum InvoiceKind {
+  invoice
+  credit_note
+
+  @@map("invoice_kind")
+}
+
+enum InvoiceStatus {
+  draft
+  issued
+  /// Invoices: paid. Credit notes: refunded or applied.
+  paid
+  void
+
+  @@map("invoice_status")
+}
+
+enum InvoiceReason {
+  subscription_start
+  renewal
+  plan_change
+
+  @@map("invoice_reason")
+}
+
+enum ZatcaStatus {
+  /// Waiting to be signed and cleared by the worker.
+  pending
+  cleared
+  /// ZATCA refused it: shown to super admins with the errors, who can retry.
+  rejected
+
+  @@map("zatca_status")
+}
+
+/// Tax invoices and credit notes (PRD §4, D35). Immutable once issued (trigger): after
+/// issue only the status, payment and ZATCA fields may change, and ZATCA fields freeze once
+/// cleared.
+model Invoice {
+  tenantId          String           @map("tenant_id") @db.Uuid
+  id                String           @id @default(uuid(7)) @db.Uuid
+  kind              InvoiceKind      @default(invoice)
+  /// Unique across the platform and gapless per kind (document_counter).
+  number            String           @unique
+  status            InvoiceStatus    @default(draft)
+  reason            InvoiceReason
+  /// For a credit note: the invoice it corrects.
+  originalInvoiceId String?          @map("original_invoice_id") @db.Uuid
+  /// Credit note reason (ZATCA KSA-10).
+  noteReason        String?          @map("note_reason")
+  planVersionId     String?          @map("plan_version_id") @db.Uuid
+  interval          BillingInterval?
+  periodStart       DateTime         @map("period_start") @db.Timestamptz
+  periodEnd         DateTime         @map("period_end") @db.Timestamptz
+  subtotal          Decimal          @db.Decimal(19, 4)
+  vatRate           Decimal          @map("vat_rate") @db.Decimal(5, 2)
+  vatAmount         Decimal          @map("vat_amount") @db.Decimal(19, 4)
+  total             Decimal          @db.Decimal(19, 4)
+  currency          String           @default("SAR")
+  issuedAt          DateTime?        @map("issued_at") @db.Timestamptz
+  dueAt             DateTime?        @map("due_at") @db.Timestamptz
+  paidAt            DateTime?        @map("paid_at") @db.Timestamptz
+  /// Snapshots at issue: names, VAT and CR numbers, addresses.
+  seller            Json
+  buyer             Json
+  zatcaStatus       ZatcaStatus      @default(pending) @map("zatca_status")
+  zatcaUuid         String           @default(uuid(4)) @map("zatca_uuid") @db.Uuid
+  zatcaIcv          BigInt?          @map("zatca_icv")
+  zatcaHash         String?          @map("zatca_hash")
+  zatcaPreviousHash String?          @map("zatca_previous_hash")
+  /// The cleared XML returned by ZATCA (base64-decoded), which is the legal invoice.
+  zatcaXml          String?          @map("zatca_xml")
+  zatcaQr           String?          @map("zatca_qr")
+  zatcaMessages     Json?            @map("zatca_messages")
+  zatcaAttempts     Int              @default(0) @map("zatca_attempts")
+  zatcaClearedAt    DateTime?        @map("zatca_cleared_at") @db.Timestamptz
+  /// Storage key of the rendered PDF.
+  pdfKey            String?          @map("pdf_key")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  original    Invoice?          @relation("CreditNotes", fields: [tenantId, originalInvoiceId], references: [tenantId, id], onDelete: Restrict)
+  creditNotes Invoice[]         @relation("CreditNotes")
+  lines       InvoiceLine[]
+  payments    Payment[]
+  checkouts   CheckoutSession[]
+
+  @@unique([tenantId, id])
+  @@unique([zatcaUuid])
+  @@index([tenantId, issuedAt(sort: Desc)])
+  @@index([zatcaStatus, issuedAt], map: "invoice_zatca_pending_idx", where: raw("zatca_status = 'pending' AND status <> 'draft'"))
+  @@map("invoice")
+}
+
+model InvoiceLine {
+  tenantId      String  @map("tenant_id") @db.Uuid
+  id            String  @id @default(uuid(7)) @db.Uuid
+  invoiceId     String  @map("invoice_id") @db.Uuid
+  position      Int
+  descriptionAr String  @map("description_ar")
+  descriptionEn String  @map("description_en")
+  quantity      Decimal @db.Decimal(19, 4)
+  unitPrice     Decimal @map("unit_price") @db.Decimal(19, 4)
+  amount        Decimal @db.Decimal(19, 4)
+  vatAmount     Decimal @map("vat_amount") @db.Decimal(19, 4)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invoice Invoice @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([invoiceId, position])
+  @@map("invoice_line")
+}
+
+enum PaymentKind {
+  charge
+  refund
+
+  @@map("payment_kind")
+}
+
+enum PaymentStatus {
+  pending
+  succeeded
+  failed
+
+  @@map("payment_status")
+}
+
+model Payment {
+  tenantId      String        @map("tenant_id") @db.Uuid
+  id            String        @id @default(uuid(7)) @db.Uuid
+  invoiceId     String        @map("invoice_id") @db.Uuid
+  kind          PaymentKind   @default(charge)
+  provider      String
+  providerRef   String?       @map("provider_ref")
+  amount        Decimal       @db.Decimal(19, 4)
+  status        PaymentStatus @default(pending)
+  failureReason String?       @map("failure_reason")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  settledAt     DateTime?     @map("settled_at") @db.Timestamptz
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invoice Invoice @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([provider, providerRef])
+  @@index([tenantId, invoiceId])
+  @@map("payment")
+}
+
+/// Daily usage (PRD §4 limits), used for the dashboard and as the record of billed quantity.
+model UsageSnapshot {
+  tenantId        String   @map("tenant_id") @db.Uuid
+  id              String   @id @default(uuid(7)) @db.Uuid
+  date            DateTime @db.Date
+  activeEmployees Int      @map("active_employees")
+  companies       Int
+  branches        Int
+  adminUsers      Int      @map("admin_users")
+  storageBytes    BigInt   @map("storage_bytes")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, date])
+  @@map("usage_snapshot")
+}
+
+/// Per-tenant feature switch set by a super admin (PRD §4). Written by the platform only.
+model TenantFeatureOverride {
+  tenantId    String   @map("tenant_id") @db.Uuid
+  id          String   @id @default(uuid(7)) @db.Uuid
+  featureCode String   @map("feature_code")
+  enabled     Boolean
+  reason      String
+  setBy       String?  @map("set_by") @db.Uuid
+  setAt       DateTime @default(now()) @map("set_at") @db.Timestamptz
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  feature Feature @relation(fields: [featureCode], references: [code], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, featureCode])
+  @@map("tenant_feature_override")
+}
+
+/// Per-tenant limit set by a super admin. null value means unlimited.
+model TenantLimitOverride {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Uuid
+  limitCode String   @map("limit_code")
+  value     Int?
+  reason    String
+  setBy     String?  @map("set_by") @db.Uuid
+  setAt     DateTime @default(now()) @map("set_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, limitCode])
+  @@map("tenant_limit_override")
+}
+
+/// The buyer on the tenant's invoices (PRD §4: the customer's VAT number).
+model TenantBillingProfile {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  id           String   @id @default(uuid(7)) @db.Uuid
+  legalName    String   @map("legal_name")
+  /// 15 digits, starting and ending with 3, when VAT-registered.
+  vatNumber    String?  @map("vat_number")
+  /// Commercial registration number.
+  crNumber     String?  @map("cr_number")
+  street       String
+  building     String
+  district     String
+  city         String
+  postalCode   String   @map("postal_code")
+  country      String   @default("SA")
+  billingEmail String   @map("billing_email")
+  version      Int      @default(1)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  updatedBy    String?  @map("updated_by") @db.Uuid
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId])
+  @@map("tenant_billing_profile")
+}
+
+enum SupportGrantStatus {
+  requested
+  approved
+  rejected
+  revoked
+
+  @@map("support_grant_status")
+}
+
+/// Time-limited, owner-approved support access (MODULES A, D8). On approval a membership
+/// with is_support_grant is created; it expires at ends_at.
+model SupportAccessGrant {
+  tenantId              String             @map("tenant_id") @db.Uuid
+  id                    String             @id @default(uuid(7)) @db.Uuid
+  platformUserId        String             @map("platform_user_id") @db.Uuid
+  reason                String
+  durationMinutes       Int                @map("duration_minutes")
+  status                SupportGrantStatus @default(requested)
+  requestedAt           DateTime           @default(now()) @map("requested_at") @db.Timestamptz
+  decidedByMembershipId String?            @map("decided_by_membership_id") @db.Uuid
+  decidedAt             DateTime?          @map("decided_at") @db.Timestamptz
+  includeSensitive      Boolean            @default(false) @map("include_sensitive")
+  startsAt              DateTime?          @map("starts_at") @db.Timestamptz
+  endsAt                DateTime?          @map("ends_at") @db.Timestamptz
+  revokedAt             DateTime?          @map("revoked_at") @db.Timestamptz
+  membershipId          String?            @map("membership_id") @db.Uuid
+
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  platformUser User              @relation(fields: [platformUserId], references: [id], onDelete: Restrict)
+  decidedBy    TenantMembership? @relation("SupportGrantDecider", fields: [tenantId, decidedByMembershipId], references: [tenantId, id], onDelete: Restrict)
+  membership   TenantMembership? @relation("SupportGrantMembership", fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+  @@map("support_access_grant")
+}

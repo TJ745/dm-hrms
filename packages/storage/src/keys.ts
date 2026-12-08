@@ -10,6 +10,8 @@ export const AREAS = [
   "imports",
   "exports",
   "attachments",
+  /** Dm HR's own tax invoices and credit notes to the tenant (Phase 6). */
+  "invoices",
 ] as const;
 export type Area = (typeof AREAS)[number];
 

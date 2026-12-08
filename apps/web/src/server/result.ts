@@ -103,3 +103,25 @@ export async function run<S extends z.ZodType, T>(
     return toResult(error);
   }
 }
+
+/** For route handlers: the HTTP status of an expected refusal. */
+export function httpStatusOf(error: DomainError): number {
+  switch (error.code) {
+    case "UNAUTHENTICATED":
+      return 401;
+    case "FORBIDDEN":
+    case "TENANT_SUSPENDED":
+    case "FEATURE_DISABLED":
+      return 403;
+    case "RATE_LIMITED":
+      return 429;
+    case "VALIDATION":
+    case "BUSINESS_RULE":
+    case "LIMIT_REACHED":
+      return 400;
+    case "CONFLICT":
+      return 409;
+    default:
+      return 404;
+  }
+}

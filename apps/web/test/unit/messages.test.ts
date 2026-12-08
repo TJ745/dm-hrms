@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { MODULES, PERMISSION_CODES, SENSITIVE_GROUPS } from "@dmhr/permissions";
+import { FEATURE_CODES, MODULES, PERMISSION_CODES, PLATFORM_ROLES, SENSITIVE_GROUPS } from "@dmhr/permissions";
+import { LIMIT_CODES, ZATCA_ENVIRONMENTS } from "@dmhr/validation";
 import { describe, expect, it } from "vitest";
 import ar from "../../../../packages/i18n/messages/ar.json";
 import en from "../../../../packages/i18n/messages/en.json";
@@ -119,6 +120,43 @@ describe("message catalogues", () => {
       ].map((e) => `email.security_notice.${e}`),
       "email.invitation.subject",
       "email.invitation.body",
+    ];
+    expect(missingIn(keys)).toEqual([]);
+  });
+
+  it("cover the run-time keys of billing, support access, export and the platform console", () => {
+    const tenantStatuses = [
+      "pending_verification",
+      "trialing",
+      "active",
+      "past_due",
+      "suspended",
+      "cancelled",
+      "purged",
+    ];
+    const keys = [
+      ...["trialing", "active", "past_due", "suspended", "cancelled"].map((s) => `billing.status.${s}`),
+      ...LIMIT_CODES.map((c) => `billing.limits.${c}`),
+      ...FEATURE_CODES.map((c) => `billing.features.${c}`),
+      ...["monthly", "annual"].flatMap((i) => [`billing.plans.${i}`, `testGateway.per.${i}`]),
+      ...["invoice", "credit_note"].map((k) => `billing.invoices.kinds.${k}`),
+      ...["draft", "issued", "paid", "void"].map((s) => `billing.invoices.statuses.${s}`),
+      ...["pending", "cleared", "rejected"].map((s) => `billing.invoices.zatcaStatuses.${s}`),
+      ...["requested", "approved", "rejected", "revoked", "expired"].map((s) => `supportAccess.statuses.${s}`),
+      ...["members", "invoices", "audit_log"].flatMap((d) => [
+        `export.datasets.${d}.title`,
+        `export.datasets.${d}.body`,
+      ]),
+      ...["subscribe", "update_method", "pay_invoice"].map((p) => `testGateway.purpose.${p}`),
+      ...["success", "declineLater", "refused"].map((c) => `testGateway.cards.${c}`),
+      ...tenantStatuses.map((s) => `platform.tenantStatus.${s}`),
+      ...PLATFORM_ROLES.map((r) => `platform.nav.roles.${r}`),
+      ...["trial_expired", "payment_failed", "platform"].map((c) => `platform.tenant.causes.${c}`),
+      ...["requested", "approved", "rejected", "revoked"].map((s) => `platform.tenant.grantStatus.${s}`),
+      ...["on", "off", "plan"].map((s) => `platform.tenant.overrides.states.${s}`),
+      ...["value", "unlimited", "plan"].map((m) => `platform.tenant.overrides.modes.${m}`),
+      ...ZATCA_ENVIRONMENTS.map((e) => `platform.settings.zatca.environments.${e}`),
+      ...["compliance", "active", "retired"].map((s) => `platform.settings.zatca.statuses.${s}`),
     ];
     expect(missingIn(keys)).toEqual([]);
   });

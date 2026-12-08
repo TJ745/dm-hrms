@@ -85,7 +85,7 @@ jobs:
       - name: Prepare .env
         run: |
           cp .env.example .env
-          for key in BETTER_AUTH_SECRET REALTIME_TICKET_SECRET; do
+          for key in BETTER_AUTH_SECRET REALTIME_TICKET_SECRET PAYMENT_WEBHOOK_SECRET BILLING_ENCRYPTION_KEY; do
             secret="$(openssl rand -base64 32)"
             echo "::add-mask::$secret"
             sed -i "s|^$key=.*|$key=$secret|" .env

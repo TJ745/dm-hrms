@@ -76,7 +76,8 @@ export function scopeContains(scope: Scope, target: Target): boolean {
   }
 }
 
-function moduleEnabled(access: Access, code: PermissionCode): boolean {
+/** Is the permission's module enabled for the tenant (plan features plus overrides)? */
+export function moduleEnabled(access: Access, code: PermissionCode): boolean {
   const { module } = permissionDef(code);
   return module === "core" || access.enabledModules.has(module);
 }

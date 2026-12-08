@@ -1,15 +1,21 @@
 import "server-only";
 import { type DbClient, Prisma, type Tx, uuidv7, withTenant, withUser } from "@dmhr/database";
+import { trialPlanVersionId } from "@dmhr/billing";
 import { ROLE_TEMPLATES, ROLE_TEMPLATE_CODES, type RoleTemplateCode } from "@dmhr/permissions";
 import { type AuditActor, audit } from "../audit";
 import { slugTaken } from "../platform/lookups";
 import { DomainError } from "../result";
+import { createOwnerInvitation } from "./members";
 
 /** PRD §3.3, D11: a new workspace has full features for 14 days. */
 export const TRIAL_DAYS = 14;
 
 const SLUG_TAKEN = new DomainError("VALIDATION", "errors.validation.summary", undefined, {
   workspaceSlug: ["errors.validation.slugTaken"],
+});
+/** The console's create-tenant form names the field `slug`. */
+const SLUG_TAKEN_PLATFORM = new DomainError("VALIDATION", "errors.validation.summary", undefined, {
+  slug: ["errors.validation.slugTaken"],
 });
 
 /**
@@ -44,6 +50,8 @@ export async function createWorkspace(
           trialEndsAt: input.verified ? addDays(now, TRIAL_DAYS) : null,
         },
       });
+      // The trial subscription (D33, Phase 6): the trial plan, every feature, 14 days.
+      await tx.subscription.create({ data: { tenantId, planVersionId: await trialPlanVersionId(tx) } });
       await tx.tenantMembership.create({
         data: { id: membershipId, tenantId, userId: input.userId, status: "active", createdBy: input.userId },
       });
@@ -68,6 +76,67 @@ export async function createWorkspace(
   } catch (error) {
     // Two signups racing for the same slug: the unique index decides.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw SLUG_TAKEN;
+    throw error;
+  }
+  return { tenantId, slug: input.slug };
+}
+
+/**
+ * A tenant created by a super admin (MODULES A): trialing at once, with its default roles and
+ * no members. The owner joins through the emailed invitation. The caller (dal/platform) has
+ * checked platform.tenant.manage and writes the platform audit entry.
+ */
+export async function createTenantByPlatform(
+  db: DbClient,
+  input: {
+    actorUserId: string;
+    name: string;
+    slug: string;
+    ownerEmail: string;
+    appUrl: string;
+    meta: { ip: string | null; userAgent: string | null; requestId: string | null };
+    now?: Date;
+  },
+): Promise<{ tenantId: string; slug: string }> {
+  if (await slugTaken(input.slug)) throw SLUG_TAKEN_PLATFORM;
+  const now = input.now ?? new Date();
+  const tenantId = uuidv7(now.getTime());
+  try {
+    await withTenant(db, { tenantId, userId: input.actorUserId }, async (tx) => {
+      await tx.tenant.create({
+        data: {
+          id: tenantId,
+          slug: input.slug,
+          name: input.name,
+          status: "trialing",
+          trialEndsAt: addDays(now, TRIAL_DAYS),
+        },
+      });
+      await tx.subscription.create({ data: { tenantId, planVersionId: await trialPlanVersionId(tx) } });
+      const roles = await seedDefaultRoles(tx, tenantId, input.actorUserId);
+      const invitationId = await createOwnerInvitation(tx, {
+        tenantId,
+        ownerRoleId: roles.account_owner,
+        email: input.ownerEmail,
+        appUrl: input.appUrl,
+        now,
+      });
+      const actor: AuditActor = {
+        tenantId,
+        userId: input.actorUserId,
+        membershipId: null,
+        isPlatform: true,
+        ...input.meta,
+      };
+      await audit(tx, actor, {
+        action: "tenant.create",
+        entityType: "tenant",
+        entityId: tenantId,
+        changes: { slug: [null, input.slug], name: [null, input.name], ownerInvitationId: [null, invitationId] },
+      });
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw SLUG_TAKEN_PLATFORM;
     throw error;
   }
   return { tenantId, slug: input.slug };

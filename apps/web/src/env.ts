@@ -18,6 +18,25 @@ const serverSchema = z.object({
    * that many entries from the right, so a forged header can't dodge per-IP rate limits.
    */
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
+  // Billing (Phase 6). The test provider is the only one until a gateway is chosen (D34).
+  PAYMENT_PROVIDER: z.enum(["test"]).default("test"),
+  /** Verifies payment webhooks (the test provider signs its own with it). */
+  PAYMENT_WEBHOOK_SECRET: z.string().min(32, "must be at least 32 characters"),
+  /** AES-256-GCM key for the ZATCA signing key and CSID secrets: 32 bytes, base64. Shared with the worker. */
+  BILLING_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64"),
+  // Private object storage (ADR-0011): invoice PDFs are downloaded through short-lived signed URLs.
+  S3_ENDPOINT: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  S3_REGION: z.string().min(1),
+  S3_BUCKET: z.string().min(1),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  S3_FORCE_PATH_STYLE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;

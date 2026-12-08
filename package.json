@@ -14,6 +14,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:bootstrap": "pnpm --filter @dmhr/database bootstrap",
+    "db:grant-admin": "pnpm --filter @dmhr/database grant-admin",
     "db:migrate": "pnpm --filter @dmhr/database migrate:deploy",
     "db:generate": "pnpm --filter @dmhr/database generate",
     "test:integration": "pnpm --filter @dmhr/database test:db"

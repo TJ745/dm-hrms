@@ -55,6 +55,8 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("content-security-policy", csp);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("x-request-id", requestId);
+  // For the audit trail of support sessions (MODULES A); always overwritten, never trusted from the client.
+  requestHeaders.set("x-dmhr-path", pathname);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("content-security-policy", csp);

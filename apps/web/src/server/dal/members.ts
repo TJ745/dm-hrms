@@ -4,10 +4,12 @@ import { type DbClient, Prisma, type Tx, withTenant } from "@dmhr/database";
 import { isLocale } from "@dmhr/i18n";
 import {
   type Access,
+  MODULES,
   PERMISSION_CODES,
   type PermissionCode,
   isPermissionCode,
   permissionDef,
+  resolveAccess,
   ungrantable,
 } from "@dmhr/permissions";
 import {
@@ -18,8 +20,10 @@ import {
   type ScopeInput,
   invitationRoleGrants,
 } from "@dmhr/validation";
+import { loadEntitlements } from "@dmhr/billing";
 import { type AuditActor, audit } from "../audit";
 import { type TenantContext, allows, inTenant, loadAccess, requirePermission, toScope } from "../context";
+import { assertAdminCapacity, assertCanReactivate } from "../limits";
 import { enqueue } from "../outbox";
 import { invitationTenant } from "../platform/lookups";
 import { consume } from "../rate-limit";
@@ -152,7 +156,8 @@ export async function listOpenInvitations(db: DbClient, ctx: TenantContext): Pro
     email: r.email,
     expiresAt: r.expiresAt,
     createdAt: r.createdAt,
-    invitedBy: r.invitedBy.user.name,
+    // A super admin's invitation (platform-created tenant) has no inviting member.
+    invitedBy: r.invitedBy?.user.name ?? PLATFORM_NAME,
     expired: r.expiresAt <= now,
   }));
 }
@@ -219,6 +224,28 @@ async function assertOwnerRemains(
 // Invitations
 // ---------------------------------------------------------------------------------------
 
+/** Shown as the inviter of invitations a super admin sent: the product's name. */
+const PLATFORM_NAME = "Dm HR";
+
+/**
+ * The grantor of an invitation created by a super admin for a new tenant's owner (Phase 6):
+ * it may grant any role, like an account owner. Only platform code creates such invitations.
+ */
+const PLATFORM_INVITER = resolveAccess({
+  isOwner: true,
+  employeeId: null,
+  enabledModules: MODULES,
+  grants: [
+    {
+      roleId: "platform",
+      permissions: PERMISSION_CODES,
+      scope: { type: "tenant" },
+      sensitiveOptIn: false,
+      includeSensitive: true,
+    },
+  ],
+});
+
 function newToken(): { token: string; tokenHash: string } {
   const token = randomBytes(32).toString("base64url");
   return { token, tokenHash: hashToken(token) };
@@ -230,13 +257,17 @@ export function hashToken(token: string): string {
 
 async function sendInvitationEmail(
   tx: Tx,
-  ctx: TenantContext,
+  ctx: { tenantId: string; userId: string | null },
   input: { email: string; token: string; appUrl: string },
 ) {
-  const [tenant, inviter] = await Promise.all([
-    tx.tenant.findUniqueOrThrow({ where: { id: ctx.tenantId }, select: { name: true, defaultLocale: true } }),
-    tx.user.findUniqueOrThrow({ where: { id: ctx.userId }, select: { name: true, locale: true } }),
-  ]);
+  // One query at a time: a transaction runs on a single connection.
+  const tenant = await tx.tenant.findUniqueOrThrow({
+    where: { id: ctx.tenantId },
+    select: { name: true, defaultLocale: true },
+  });
+  const inviter = ctx.userId
+    ? await tx.user.findUniqueOrThrow({ where: { id: ctx.userId }, select: { name: true } })
+    : { name: PLATFORM_NAME };
   const invitee = await tx.user.findUnique({ where: { email: input.email }, select: { locale: true } });
   const locale = isLocale(invitee?.locale)
     ? invitee.locale
@@ -259,6 +290,36 @@ async function sendInvitationEmail(
   });
 }
 
+/**
+ * The owner invitation of a tenant a super admin created (MODULES A): the account owner role,
+ * granted on acceptance by PLATFORM_INVITER. The inviter shown is the product's name.
+ */
+export async function createOwnerInvitation(
+  tx: Tx,
+  input: { tenantId: string; ownerRoleId: string; email: string; appUrl: string; now: Date },
+): Promise<string> {
+  const { token, tokenHash } = newToken();
+  const grants = [{ roleId: input.ownerRoleId, scope: { type: "tenant" as const }, includeSensitive: false }];
+  const invitation = await tx.invitation.create({
+    data: {
+      tenantId: input.tenantId,
+      email: input.email,
+      tokenHash,
+      roleGrants: grants,
+      schemaVersion: INVITATION_GRANTS_SCHEMA_VERSION,
+      invitedByMembershipId: null,
+      expiresAt: new Date(input.now.getTime() + INVITATION_TTL_DAYS * 86_400_000),
+    },
+    select: { id: true },
+  });
+  await sendInvitationEmail(
+    tx,
+    { tenantId: input.tenantId, userId: null },
+    { email: input.email, token, appUrl: input.appUrl },
+  );
+  return invitation.id;
+}
+
 /** Invites someone by email (MODULES D) with the roles they get on accepting. */
 export async function inviteMember(
   db: DbClient,
@@ -277,6 +338,7 @@ export async function inviteMember(
         const valid = await validateGrant(tx, ctx.tenantId, ctx.access, grant);
         grants.push({ roleId: valid.roleId, scope: grant.scope, includeSensitive: valid.includeSensitive });
       }
+      await assertAdminCapacity(tx, ctx.tenantId, ctx.entitlements?.limits, { roleIds: grants.map((g) => g.roleId) });
 
       const existingUser = await tx.user.findUnique({ where: { email: input.email }, select: { id: true } });
       if (existingUser) {
@@ -380,11 +442,15 @@ export async function previewInvitation(
       },
     });
     if (!inv) return null;
-    const open = !inv.acceptedAt && !inv.revokedAt && inv.expiresAt > new Date() && inv.tenant.status !== "suspended";
+    const open =
+      !inv.acceptedAt &&
+      !inv.revokedAt &&
+      inv.expiresAt > new Date() &&
+      !["suspended", "cancelled", "purged"].includes(inv.tenant.status);
     return {
       tenantName: inv.tenant.name,
       email: inv.email,
-      inviterName: inv.invitedBy.user.name,
+      inviterName: inv.invitedBy?.user.name ?? PLATFORM_NAME,
       status: open ? "open" : "invalid",
     };
   });
@@ -420,17 +486,22 @@ export async function acceptInvitation(
         invitedBy: { select: { id: true, status: true, employeeId: true } },
       },
     });
-    if (!inv || inv.acceptedAt || inv.revokedAt || inv.expiresAt <= now || inv.tenant.status === "suspended") {
+    const closed = ["suspended", "cancelled", "purged"].includes(inv?.tenant.status ?? "");
+    if (!inv || inv.acceptedAt || inv.revokedAt || inv.expiresAt <= now || closed) {
       throw new DomainError("NOT_FOUND", "errors.invitations.invalid");
     }
     if (inv.email !== input.user.email.toLowerCase()) {
       throw new DomainError("FORBIDDEN", "errors.invitations.wrongAccount", { email: inv.email });
     }
-    if (inv.invitedBy.status !== "active") throw new DomainError("NOT_FOUND", "errors.invitations.invalid");
+    // No inviting member: a super admin invited the owner of a tenant they created (platform audit log).
+    if (inv.invitedBy && inv.invitedBy.status !== "active")
+      throw new DomainError("NOT_FOUND", "errors.invitations.invalid");
 
     const parsed = invitationRoleGrants.safeParse(inv.roleGrants);
     if (!parsed.success) throw new DomainError("NOT_FOUND", "errors.invitations.invalid");
-    const inviterAccess = await loadAccess(tx, inv.invitedBy.id, inv.invitedBy.employeeId);
+    const inviterAccess = inv.invitedBy
+      ? await loadAccess(tx, inv.invitedBy.id, inv.invitedBy.employeeId)
+      : PLATFORM_INVITER;
     const grants = [];
     for (const grant of parsed.data) {
       try {
@@ -443,6 +514,11 @@ export async function acceptInvitation(
     const existing = await tx.tenantMembership.findFirst({
       where: { tenantId: found.tenantId, userId: input.user.id },
       select: { id: true, status: true },
+    });
+    const entitlements = await loadEntitlements(tx, found.tenantId);
+    await assertAdminCapacity(tx, found.tenantId, entitlements?.limits, {
+      roleIds: grants.map((g) => g.roleId),
+      membershipId: existing?.id,
     });
     let membershipId: string;
     if (existing) {
@@ -535,6 +611,7 @@ export async function reactivateMember(db: DbClient, ctx: TenantContext, members
   await inTenant(db, ctx, async (tx) => {
     const target = await findTarget(tx, ctx, membershipId);
     if (target.status === "active") return;
+    await assertCanReactivate(tx, ctx.tenantId, ctx.entitlements?.limits, target.id);
     await tx.tenantMembership.update({
       where: { id: target.id },
       data: { status: "active", updatedBy: ctx.userId, version: { increment: 1 } },
@@ -580,6 +657,10 @@ export async function assignRole(
       if (!target) throw new DomainError("NOT_FOUND");
       if (target.status !== "active") throw new DomainError("BUSINESS_RULE", "errors.members.notActive");
       const grant = await validateGrant(tx, ctx.tenantId, ctx.access, input);
+      await assertAdminCapacity(tx, ctx.tenantId, ctx.entitlements?.limits, {
+        roleIds: [grant.roleId],
+        membershipId: target.id,
+      });
       const created = await tx.membershipRole.create({
         data: {
           tenantId: ctx.tenantId,

@@ -18,7 +18,7 @@
 ## 2. First-time setup
 
 1. **Install dependencies.** `pnpm install`. This also generates the Prisma clients. pnpm only runs the dependency build scripts approved in `pnpm-workspace.yaml` (`allowBuilds`).
-2. **Create `.env`.** Copy `.env.example` to `.env` at the repo root. One file serves every app. Set `BETTER_AUTH_SECRET` and `REALTIME_TICKET_SECRET` to two different random values, for example with `openssl rand -base64 32`. Leave `TRUSTED_PROXY_HOPS=1` locally. `.env` is git-ignored and never enters a Docker image.
+2. **Create `.env`.** Copy `.env.example` to `.env` at the repo root. One file serves every app. Set `BETTER_AUTH_SECRET`, `REALTIME_TICKET_SECRET`, `PAYMENT_WEBHOOK_SECRET` and `BILLING_ENCRYPTION_KEY` to four different random values, for example with `openssl rand -base64 32` (`BILLING_ENCRYPTION_KEY` must be exactly 32 bytes, which that command gives). Keep `PAYMENT_PROVIDER=test`: no real payments are taken until a gateway is chosen. Leave `TRUSTED_PROXY_HOPS=1` locally. `.env` is git-ignored and never enters a Docker image.
 3. **Start the local services.** Run `docker compose up -d`. This starts:
    - **RustFS** (S3-compatible storage): API at http://localhost:9000, console at http://localhost:9001 (`dmhr-dev` / `dmhr-dev-secret`). The storage integration test creates the `dmhr-dev` bucket on its first run.
    - **Mailpit**: SMTP on port 1025, inbox at http://localhost:8025.
@@ -37,6 +37,12 @@
 
 The web server, the worker and realtime stop at startup with a readable list if a required variable is missing.
 
+6. **Open the platform console (optional).** Sign up as yourself, then make that account platform staff:
+   ```bash
+   pnpm db:grant-admin you@example.com            # super_admin by default; or support / billing
+   ```
+   Turn on two-step verification in Account settings, then open http://localhost:3000/platform. Fill in the **seller** details under Settings before invoices can be issued. ZATCA onboarding needs a one-time password from the Fatoora portal (developer portal for testing); invoices wait as "pending" until a unit is registered.
+
 ## 3. Everyday commands
 
 | Command | What it does |
@@ -49,6 +55,7 @@ The web server, the worker and realtime stop at startup with a readable list if 
 | `pnpm format` / `pnpm format:check` | Prettier (approved docs and SQL migrations are excluded) |
 | `pnpm db:migrate` | Apply migrations (owner role) |
 | `pnpm db:generate` | Regenerate the Prisma clients |
+| `pnpm db:grant-admin <email> [role]` | Give an existing account platform-console access (`super_admin`, `support`, `billing`) |
 
 Tests that need services:
 
@@ -56,9 +63,11 @@ Tests that need services:
 |---|---|---|
 | `pnpm --filter @dmhr/storage test:integration` | Docker | Signed uploads (type and length enforced, expiry), downloads, magic bytes |
 | `pnpm --filter @dmhr/notifications test:integration` | Docker | SMTP delivery to Mailpit |
-| `pnpm test:integration` | Neon (`NEON_BOOTSTRAP_URL`) | **The Phase 5 exit suites.** Creates a throwaway database, migrates it, fails on schema drift, then runs every package's database suites as the production roles: RLS and schema guard, permission catalogue, tenant isolation (DAL and SQL), permissions and grants, workflow engine, auth, outbox relay and email, realtime `LISTEN`, pg-boss. Drops the database afterwards (`--keep` to inspect it) |
+| `pnpm test:integration` | Neon (`NEON_BOOTSTRAP_URL`) | **The Phase 5 and 6 exit suites.** Creates a throwaway database, migrates it, fails on schema drift, then runs every package's database suites as the production roles: RLS and schema guard, permission catalogue, tenant isolation (DAL and SQL), permissions and grants, workflow engine, auth, outbox relay and email, realtime `LISTEN`, pg-boss; billing lifecycle (trial, subscribe, dunning, plan changes, cancellation, ZATCA with a fake API) and feature restriction, limits, support access and the platform console. Drops the database afterwards (`--keep` to inspect it) |
+| `pnpm test:integration -- --only=@dmhr/web,@dmhr/billing` | Neon | The same, for the named suites only |
+| `pnpm --filter @dmhr/zatca sandbox` | Internet | Onboards a throwaway unit with ZATCA's developer portal and clears a made-up invoice. Sends only test data |
 | `pnpm --filter @dmhr/database spike` | Neon | Phase 4 spikes: RLS through the pooler, drift, composite FKs, BetterAuth. Uses a temporary `dmhr_spike` database |
-| `pnpm --filter @dmhr/web test:e2e` | Neon, Mailpit, the worker and a web build | Public pages in Arabic RTL and English LTR at desktop and mobile widths, with axe checks; plus the flows (signup with the emailed code, invitation and Arabic signup, two-step sign-in). Start the worker first (`pnpm --filter @dmhr/worker dev`); without Mailpit the flows are skipped locally and fail in CI. They create accounts in the database they run against |
+| `pnpm --filter @dmhr/web test:e2e` | Neon, Mailpit, the worker and a web build | Public pages in Arabic RTL and English LTR at desktop and mobile widths, with axe checks; plus the flows (signup with the emailed code, invitation and Arabic signup, two-step sign-in, subscribing through the test checkout, the platform console behind two-step sign-in). Start the worker first (`pnpm --filter @dmhr/worker dev`); without Mailpit the flows are skipped locally and fail in CI. They create accounts in the database they run against |
 | `pnpm --filter @dmhr/worker spike:pdf` | — | Renders a sample payslip in Arabic and English |
 
 Browsers for Playwright: `pnpm --filter @dmhr/web exec playwright install --only-shell chromium`.
@@ -111,4 +120,4 @@ How the images are built:
 | Variable | `NEON_PROJECT_ID` | The Dm HR Neon project |
 | Variable | `NEON_OWNER_ROLE` | Optional. The project's owner role (default `neondb_owner`). |
 
-Each run creates a temporary branch from the project's default branch and deletes it at the end, even when the run fails. The run generates its own `BETTER_AUTH_SECRET` and `REALTIME_TICKET_SECRET`, runs `pnpm test:integration`, and starts the worker and a Mailpit service for the e2e flows.
+Each run creates a temporary branch from the project's default branch and deletes it at the end, even when the run fails. The run generates its own `BETTER_AUTH_SECRET`, `REALTIME_TICKET_SECRET`, `PAYMENT_WEBHOOK_SECRET` and `BILLING_ENCRYPTION_KEY`, runs `pnpm test:integration`, and starts the worker and a Mailpit service for the e2e flows.

@@ -1,10 +1,14 @@
 import "server-only";
 import { pastAbsoluteLimit, revokedForTenant } from "@dmhr/auth";
+import { type Entitlements, loadEntitlements } from "@dmhr/billing";
 import { type DbClient, type TenantStatus, type Tx, setTenant, withTenant, withUser } from "@dmhr/database";
 import {
   type Access,
   type Grant,
+  type FeatureCode,
   MODULES,
+  type ModuleCode,
+  moduleEnabled,
   PERMISSION_CODES,
   type PermissionCode,
   type Scope,
@@ -13,6 +17,7 @@ import {
   hasPermission,
   isPermissionCode,
   resolveAccess,
+  supportGrant,
 } from "@dmhr/permissions";
 import { DomainError } from "./result";
 
@@ -33,8 +38,15 @@ export type TenantContext = {
   employeeId: string | null;
   isOwner: boolean;
   isSupportGrant: boolean;
+  /** The approved support-access grant behind a support membership (MODULES A). */
+  supportGrant: { id: string; endsAt: Date; includeSensitive: boolean } | null;
   access: Access;
-  /** Suspended tenant: account owners may reach billing and export only (PRD §3.3). */
+  /** Plan features and limits with overrides (ARCHITECTURE §6.3). */
+  entitlements: Entitlements | null;
+  /**
+   * Suspended or cancelled tenant: account owners may reach billing and export only
+   * (PRD §3.3; cancelled tenants keep a read-only export for 90 days).
+   */
   restricted: boolean;
   ip: string | null;
   userAgent: string | null;
@@ -50,10 +62,12 @@ export type ResolveInput = {
   ip: string | null;
   userAgent: string | null;
   requestId: string | null;
+  /** The page being opened, for the audit trail of support sessions. */
+  path?: string | null;
   now?: () => Date;
 };
 
-export type ForbiddenReason = "deactivated" | "session_revoked" | "suspended" | "pending" | "expired";
+export type ForbiddenReason = "deactivated" | "session_revoked" | "suspended" | "cancelled" | "pending" | "expired";
 export type Resolution =
   { kind: "ok"; ctx: TenantContext } | { kind: "not_found" } | { kind: "forbidden"; reason: ForbiddenReason };
 
@@ -76,7 +90,7 @@ export async function resolveTenantContext(db: DbClient, input: ResolveInput): P
     });
     if (!membership) return { kind: "not_found" } as const;
     const { tenant } = membership;
-    if (tenant.status === "purged" || tenant.status === "cancelled") return { kind: "not_found" } as const;
+    if (tenant.status === "purged") return { kind: "not_found" } as const;
     if (membership.status === "invited") return { kind: "not_found" } as const;
     if (membership.status === "deactivated") return { kind: "forbidden", reason: "deactivated" } as const;
     if (membership.expiresAt && membership.expiresAt <= now()) return { kind: "forbidden", reason: "expired" } as const;
@@ -86,8 +100,31 @@ export async function resolveTenantContext(db: DbClient, input: ResolveInput): P
     if (tenant.status === "pending_verification") return { kind: "forbidden", reason: "pending" } as const;
 
     await setTenant(tx, tenant.id);
-    const access = await loadAccess(tx, membership.id, membership.employeeId);
-    if (tenant.status === "suspended" && !access.isOwner) return { kind: "forbidden", reason: "suspended" } as const;
+    const entitlements = await loadEntitlements(tx, tenant.id);
+    const enabledModules = enabledModulesOf(entitlements);
+    let grant: TenantContext["supportGrant"] = null;
+    let access: Access;
+    if (membership.isSupportGrant) {
+      // Support access (MODULES A): read-only, time-limited, approved by an account owner.
+      const g = await tx.supportAccessGrant.findFirst({
+        where: { membershipId: membership.id, status: "approved", startsAt: { lte: now() }, endsAt: { gt: now() } },
+        select: { id: true, endsAt: true, includeSensitive: true },
+      });
+      if (!g) return { kind: "forbidden", reason: "expired" } as const;
+      grant = { id: g.id, endsAt: g.endsAt!, includeSensitive: g.includeSensitive };
+      access = resolveAccess({
+        isOwner: false,
+        employeeId: null,
+        enabledModules,
+        grants: [supportGrant(g.includeSensitive)],
+      });
+    } else {
+      access = await loadAccess(tx, membership.id, membership.employeeId, enabledModules);
+    }
+    const restricted = tenant.status === "suspended" || tenant.status === "cancelled";
+    if (restricted && !access.isOwner) {
+      return { kind: "forbidden", reason: tenant.status === "cancelled" ? "cancelled" : "suspended" } as const;
+    }
 
     // Tenant-visible access history: the first access per session (DATABASE.md §3.5).
     await tx.tenantAccessEvent.createMany({
@@ -102,6 +139,24 @@ export async function resolveTenantContext(db: DbClient, input: ResolveInput): P
       ],
       skipDuplicates: true,
     });
+    // Every page a support session opens is in the tenant's audit log (MODULES A AC5).
+    if (grant) {
+      await tx.auditLog.create({
+        data: {
+          tenantId: tenant.id,
+          actorType: "support",
+          actorUserId: input.userId,
+          actorMembershipId: membership.id,
+          action: "support.view",
+          entityType: "support_access_grant",
+          entityId: grant.id,
+          changes: { path: input.path?.slice(0, 300) ?? null },
+          ip: input.ip,
+          userAgent: input.userAgent?.slice(0, 500) ?? null,
+          requestId: input.requestId,
+        },
+      });
+    }
 
     const ctx: TenantContext = {
       userId: input.userId,
@@ -115,8 +170,10 @@ export async function resolveTenantContext(db: DbClient, input: ResolveInput): P
       employeeId: membership.employeeId,
       isOwner: access.isOwner,
       isSupportGrant: membership.isSupportGrant,
+      supportGrant: grant,
       access,
-      restricted: tenant.status === "suspended",
+      entitlements,
+      restricted,
       ip: input.ip,
       userAgent: input.userAgent,
       requestId: input.requestId,
@@ -126,12 +183,22 @@ export async function resolveTenantContext(db: DbClient, input: ResolveInput): P
   });
 }
 
+/** core plus the plan's features (with overrides). No subscription row: core only. */
+export function enabledModulesOf(entitlements: Entitlements | null): ModuleCode[] {
+  return ["core", ...(entitlements ? [...entitlements.features] : [])];
+}
+
 /**
  * The member's effective access (PERMISSIONS §1–2). The owner role holds every permission
- * in code: it has no role_permission rows and can't be edited. Every module is enabled
- * until plans and feature flags arrive in Phase 6.
+ * in code: it has no role_permission rows and can't be edited. Modules outside the plan are
+ * off for everyone, owners included (PRD §4).
  */
-export async function loadAccess(tx: Tx, membershipId: string, employeeId: string | null): Promise<Access> {
+export async function loadAccess(
+  tx: Tx,
+  membershipId: string,
+  employeeId: string | null,
+  enabledModules: Iterable<ModuleCode> = MODULES,
+): Promise<Access> {
   const assignments = await tx.membershipRole.findMany({
     where: { membershipId, role: { active: true } },
     select: {
@@ -160,7 +227,7 @@ export async function loadAccess(tx: Tx, membershipId: string, employeeId: strin
   return resolveAccess({
     isOwner: assignments.some((a) => a.role.isOwnerRole),
     employeeId,
-    enabledModules: MODULES,
+    enabledModules,
     grants,
   });
 }
@@ -184,14 +251,21 @@ export function toScope(a: {
 }
 
 /**
- * The DAL's permission gate (ARCHITECTURE §8.1 step 2). Without the permission: FORBIDDEN.
- * With it, but the target outside the member's scope: NOT_FOUND, so the record's existence
- * isn't revealed (PERMISSIONS §2).
+ * The DAL's permission gate (ARCHITECTURE §8.1 step 2). A module outside the plan:
+ * FEATURE_DISABLED, even for owners and even when called directly (MODULES A AC3). Without
+ * the permission: FORBIDDEN. With it, but the target outside the member's scope: NOT_FOUND,
+ * so the record's existence isn't revealed (PERMISSIONS §2).
  */
 export function requirePermission(ctx: TenantContext, code: PermissionCode, target?: Target): void {
   if (ctx.restricted && !RESTRICTED_ALLOWED.has(code)) throw new DomainError("TENANT_SUSPENDED");
+  if (!moduleEnabled(ctx.access, code)) throw new DomainError("FEATURE_DISABLED");
   if (!hasPermission(ctx.access, code)) throw new DomainError("FORBIDDEN");
   if (target && !can(ctx.access, code, target)) throw new DomainError("NOT_FOUND");
+}
+
+/** For module routes and API endpoints (MODULES A AC3): a feature outside the plan is refused. */
+export function requireFeature(ctx: TenantContext, feature: FeatureCode): void {
+  if (!ctx.access.enabledModules.has(feature)) throw new DomainError("FEATURE_DISABLED");
 }
 
 /** For navigation and buttons: actions the member can't take aren't rendered (DESIGN_SYSTEM §7.4). */
