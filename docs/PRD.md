@@ -207,13 +207,13 @@ Standard reports for employees, attendance, leave, payroll, departments, overtim
 | Languages | Arabic (default for new tenants) and English. Each user picks their own language. Every UI string, email, push message, PDF and export is translated. |
 | Direction | Full RTL for Arabic and LTR for English, using logical CSS properties. Mixed-direction text (Latin names inside Arabic text) displays correctly. |
 | Bilingual data | Organization names, leave types, salary components and document categories have Arabic and English names. Employees have Arabic and English full names (first, father, grandfather, family). |
-| Calendars | Dates are stored in Gregorian. The Hijri (Umm al-Qura) date can be shown alongside, as a per-user preference. Hijri date entry is supported for fields commonly recorded in Hijri, such as some Iqama and document expiry dates **(deferred: the exact fields are chosen in Phase 3)**. |
+| Calendars | Dates are stored in Gregorian. The Hijri (Umm al-Qura) date can be shown alongside, as a per-user preference. Hijri date entry is supported on identity-record and document expiry dates (D25, DESIGN_SYSTEM §3.3). |
 | Week | Configurable per company. Default work week Sunday–Thursday, rest days Friday–Saturday. |
 | Numbers | Western digits (0–9) by default, with an optional user preference for Eastern Arabic digits (٠–٩). |
 | Currency | SAR, displayed as "SAR" or "ر.س" according to language, with 2 decimal places. |
 | Phone | E.164 format with Saudi (+966) as the default. |
 | Time zone | Per branch (default Asia/Riyadh). Timestamps are stored in UTC. |
-| Fonts | A Latin font paired with an Arabic font such as IBM Plex Sans Arabic (finalized in Phase 3). |
+| Fonts | IBM Plex Sans with IBM Plex Sans Arabic, and IBM Plex Mono for codes (D23, DESIGN_SYSTEM §3.1). |
 
 ---
 
@@ -346,6 +346,9 @@ The owner approved every proposed default on 2026-12-08. For Q1–Q5 the default
 | D20 | A Saudi-licensed SMS provider for phone verification, OTP and reset, chosen in Phase 5 | 2026-12-08 |
 | D21 | Employee numbers unique **per tenant**, with a prefix per company; unchanged through transfers and rehires | 2026-12-08 |
 | D22 | Additional test tooling: fast-check, @axe-core/playwright, jest-expo + React Native Testing Library, k6 (Phase 17) | 2026-12-08 |
+| D23 | Fonts: IBM Plex Sans + IBM Plex Sans Arabic + IBM Plex Mono, self-hosted on the web, embedded in PDFs, bundled in the mobile apps (DESIGN_SYSTEM §3.1) | 2026-12-08 |
+| D24 | Visual direction: teal primary on slate neutrals; light theme only in v1 (DESIGN_SYSTEM §2) | 2026-12-08 |
+| D25 | Hijri date entry only on identity-record and document expiry dates; the picker opens in Hijri for Iqama, national ID and border number (DESIGN_SYSTEM §3.3) | 2026-12-08 |
 
 ---
 

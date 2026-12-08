@@ -13,8 +13,9 @@
 | 0 | Repository inspection and planning | ✅ Approved 2026-12-08 |
 | 1 | PRD and product requirements | ✅ Approved 2026-12-08 |
 | 2 | Architecture and database design | ✅ Approved 2026-12-08 |
-| 3 | UI/UX and design system | ⏭ Next |
-| 4–18 | — | ⏳ Not started |
+| 3 | UI/UX and design system | ✅ Approved 2026-12-08 |
+| 4 | Project setup and infrastructure | ⏭ Next |
+| 5–18 | — | ⏳ Not started |
 
 ## Phases
 
@@ -23,7 +24,7 @@
 | 0 | Repository inspection and planning | Inspection report, risks, decisions D1–D16 | Owner approval ✅ |
 | 1 | PRD | `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, this roadmap, `CHANGELOG.md` | PRD approved; open questions Q1–Q12 answered or deferred |
 | 2 | Architecture and database design | `ARCHITECTURE.md`, `DATABASE.md` (ERD, tenancy and RLS design), `PERMISSIONS.md`, `API_AND_SERVER_ACTIONS.md`, `TESTING.md` strategy, ADRs, data-residency check (Q4) | Schema and isolation design approved |
-| 3 | UI/UX and design system | Design tokens, typography (Latin + Arabic), component inventory, key screen designs in LTR and RTL, empty, loading and error states | Design system approved |
+| 3 | UI/UX and design system | `DESIGN_SYSTEM.md` and the design canvas: design tokens, typography (Latin + Arabic), component inventory, key screen designs in LTR and RTL, empty, loading and error states | Design system approved |
 | 4 | Project setup and infrastructure | pnpm and Turborepo monorepo (scaffold moved to `apps/web`, D2), shared configs, CI, environment handling, Prisma 7 + Neon, first migration, worker (pg-boss), realtime skeleton, storage and email adapters, Expo skeleton, test harness | A clean checkout installs, builds, migrates, lints and passes tests in CI |
 | 5 | Authentication, tenancy and permissions | BetterAuth + Argon2id, email verification and reset, 2FA, tenant context and routing, RBAC with scopes, RLS policies, audit log, rate limits, **core workflow engine and in-app notifications** (D15) | Isolation and permission test suites pass |
 | 6 | SaaS administration and subscriptions | Module A: plans, feature flags, limits, payment provider, invoices with VAT, dunning, support access | Feature-restriction and billing-lifecycle tests pass |
