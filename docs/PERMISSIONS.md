@@ -1,0 +1,222 @@
+# Dm HR — Permissions and Access Control
+
+| | |
+|---|---|
+| Version | 1.0 (approved 2026-12-08) |
+| Date | 2026-12-08 |
+| Related | [PRD.md](PRD.md) §2 and §13, [MODULES.md](MODULES.md) D, [ARCHITECTURE.md](ARCHITECTURE.md) §8, [DATABASE.md](DATABASE.md) §3.5 |
+
+---
+
+## 1. Model
+
+```
+User ──< TenantMembership ──< MembershipRole(scope) >── Role ──< RolePermission >── Permission
+```
+
+- A **permission** is a code in the form `module.resource.action`. The catalogue lives in `packages/permissions` (a single source of truth), is seeded into the `permission` table, and is checked by tests.
+- A **role** is a set of permissions owned by a tenant. Default roles are created from templates when a tenant is onboarded, and tenants can edit them or create their own.
+- A **role assignment** (`membership_role`) has a **scope**: `tenant`, `company`, `branch` or `department`.
+- **Implicit scopes** need no assignment row:
+  - **self:** the member's own employee record, for `self.*` permissions;
+  - **reporting line:** employees who report to the member, for `team.*` permissions.
+- **Effective access** is the union of all the member's assignments in the active tenant. Each assignment applies only within its own scope.
+- **Plan features gate permissions.** Every permission belongs to a module feature. If the tenant's plan doesn't include the feature, the permission is ignored, even if a role holds it.
+
+---
+
+## 2. Authorization algorithm (in the DAL)
+
+```
+can(ctx, permission, target?):
+  1. feature(permission.module) not enabled for the tenant         → deny
+  2. collect the assignments whose role holds the permission
+     (directly or through `implies`)
+  3. no target (e.g. "create in some scope") → allow if any assignment exists,
+     then check the chosen company/branch/department against those scopes
+  4. target given → resolve the target's org position:
+       employee-linked records → the employee's employment record
+       (current, or the last one if exited)
+     allow if any assignment's scope contains it:
+       tenant     → always
+       company    → target.company_id = scope.company_id
+       branch     → target.branch_id  = scope.branch_id
+       department → target.department_id is scope.department_id or a descendant
+       self       → target.employee_id = ctx.employeeId
+       reporting  → target.employee_id is in ctx's reporting line
+  5. otherwise deny
+```
+
+- **Lists** turn the same rules into a SQL `WHERE` clause: the OR of the scope filters of every assignment that grants the permission. Results are never fetched first and filtered afterwards.
+- **Denied by scope looks like not found.** A target outside the user's scope returns *not found* rather than *forbidden*, so the user can't learn that the record exists.
+- **Reporting line depth** is a company setting: direct reports only, or all levels (MODULES N). It is computed with a recursive CTE over the current `employment_record.manager_employee_id`.
+- **Request cache:** permissions and scopes are loaded once per request inside `getTenantContext()`, never cached across requests, so role changes take effect on the next request (MODULES D, AC3).
+
+---
+
+## 3. Sensitive permission groups
+
+These permissions are **never** given out implicitly by `.manage` permissions outside the group. They are off in custom roles until ticked, are shown with a warning in the role editor, and **every read** they allow is audited.
+
+| Group | Permissions | Protects |
+|---|---|---|
+| Salary | `employee.salary.view`, `employee.salary.manage` | Salary assignments and components |
+| Bank | `employee.bank.view`, `employee.bank.manage` | IBANs |
+| Identity | `employee.identity.view`, `employee.identity.manage`, `document.identity.view` | National ID, Iqama and passport numbers and documents |
+| Confidential documents | `document.confidential.view` | Categories marked confidential |
+| Payroll | `payroll.*`, `report.payroll.view` | Runs, payslips, inputs, social-insurance figures |
+| Loans and settlements | `loan.view`, `loan.manage`, `settlement.*` | Loan balances and exit settlements |
+| Audit | `audit.view` | The audit log (contains before and after values) |
+
+**Field-level enforcement:** DTO builders include sensitive fields only when the caller holds the group's permission **for that target**. Without it, the field isn't in the response at all. It isn't sent masked or hidden with CSS (MODULES E, AC1).
+
+---
+
+## 4. Permission catalogue (v1)
+
+`implies` links are shown as →. Every `.manage` implies the matching `.view`.
+
+### 4.1 Tenant administration
+| Permission | Meaning |
+|---|---|
+| `tenant.settings.manage` | Tenant-wide settings, slug, default language |
+| `tenant.billing.manage` | Subscription, invoices, payment methods (account owners by default) |
+| `tenant.data.export` | Full tenant data export |
+| `company.profile.manage` | Companies (legal entities) |
+| `company.settings.manage` | Company setting versions (payroll, attendance, leave, general) |
+| `branch.manage` | Branches, geofences |
+| `kiosk.manage` | QR stations and kiosk devices |
+| `org.structure.manage` | Departments, teams, positions, designations, grades, employee categories |
+| `org.calendar.manage` | Work calendars and holidays |
+| `org.chart.view` | The organizational chart |
+| `user.view` / `user.invite` / `user.manage` | Memberships, invitations, activation, session revocation |
+| `role.manage` / `role.assign` | Roles, and assigning roles to members |
+| `audit.login.view` | Tenant access history |
+| `audit.view` | The audit log (sensitive) |
+| `workflow.definition.manage` | Approval workflow definitions |
+| `workflow.admin` | Reassign tasks, view every instance, cancel stuck workflows |
+| `announcement.manage` | Announcements |
+| `hr_request.type.manage` / `hr_request.view` / `hr_request.fulfil` | HR request types and handling |
+
+### 4.2 Employees and documents
+| Permission | Meaning |
+|---|---|
+| `employee.view` | Employee profiles (non-sensitive fields) |
+| `employee.create` / `employee.update` | Create and edit non-sensitive data |
+| `employee.lifecycle.manage` | Start lifecycle events (promotion, transfer, termination, rehire…) |
+| `employee.import` | Excel import |
+| `employee.salary.view` / `.manage` | Sensitive: salary |
+| `employee.bank.view` / `.manage` | Sensitive: bank |
+| `employee.identity.view` / `.manage` | Sensitive: identity |
+| `document.view` / `document.upload` / `document.delete` | Documents in normal categories |
+| `document.identity.view` / `document.confidential.view` | Sensitive categories |
+| `document.category.manage` | Document categories and reminder offsets |
+
+### 4.3 Time: shifts, attendance, leave
+| Permission | Meaning |
+|---|---|
+| `shift.manage` / `schedule.assign` / `schedule.view` | Shifts, rotations, schedule assignment |
+| `attendance.view` | The attendance board and records |
+| `attendance.manual.create` | Manual attendance entries |
+| `attendance.recalculate` | Re-run attendance evaluation for a range |
+| `overtime.view` / `overtime.manage` | Overtime records, compensation choice |
+| `leave.view` / `leave.calendar.view` | Leave records and calendars |
+| `leave.request.onbehalf` | Submit leave for another employee |
+| `leave.type.manage` / `leave.policy.manage` | Leave configuration |
+| `leave.balance.adjust` | Manual ledger adjustments, opening balances |
+
+### 4.4 Money
+| Permission | Meaning |
+|---|---|
+| `payroll.view` | Runs and payslips within scope |
+| `payroll.setup.manage` | Components, structures, social-insurance schemes, periods |
+| `payroll.input.manage` | Variable inputs and imports |
+| `payroll.run.process` | Create, calculate and recalculate runs, and submit them for approval |
+| `payroll.run.lock` | Lock approved runs, mark them paid, start reversals |
+| `payroll.adjustment.manage` | Payroll adjustments |
+| `payroll.export.payment` | The net-pay register with IBANs (also needs `employee.bank.view`) |
+| `loan.view` / `loan.manage` / `loan.type.manage` | Loans and advances |
+| `settlement.view` / `settlement.calculate` / `settlement.override` | Final settlements (overriding a line requires a reason) |
+| `eos.ruleset.manage` | End-of-service rule sets |
+
+### 4.5 Reports
+`report.employee.view`, `report.attendance.view`, `report.leave.view`, `report.payroll.view` (sensitive), `report.loan.view` (sensitive), `report.turnover.view`, `report.analytics.view`, `report.export`. Report rows are always limited by the scope of the matching domain permission.
+
+### 4.6 Implicit-scope permissions
+| Scope | Permissions |
+|---|---|
+| **self** | `self.profile.view`, `self.profile.request_change`, `self.attendance.punch`, `self.attendance.view`, `self.attendance.correction`, `self.leave.view`, `self.leave.request`, `self.payslip.view`, `self.document.view`, `self.document.upload_requested`, `self.loan.view`, `self.loan.request`, `self.hr_request.submit`, `self.delegation.manage` |
+| **reporting line** | `team.dashboard.view`, `team.employee.view` (limited profile), `team.attendance.view`, `team.leave.view`, `team.schedule.view`, `team.report.view` |
+
+### 4.7 Platform permissions (platform staff only; never held by tenant roles)
+`platform.tenant.view`, `platform.tenant.manage`, `platform.tenant.suspend`, `platform.plan.manage`, `platform.billing.view`, `platform.billing.manage`, `platform.settings.manage`, `platform.audit.view`, `platform.support.request`.
+| Platform role | Holds |
+|---|---|
+| Super admin | Everything |
+| Support | `platform.tenant.view`, `platform.support.request` |
+| Billing | `platform.tenant.view`, `platform.billing.*`, `platform.plan.manage` |
+
+---
+
+## 5. Approval rights
+
+Approving a request **doesn't need a permission**. The right to approve comes from a **workflow task** assigned by the engine (MODULES O). Resolvers can target role holders. For example, "a holder of the Finance Approver role whose scope contains the subject" uses the role's scope to choose approvers. Separately:
+- `workflow.admin` lets a user reassign or cancel tasks, but **not** approve on someone else's behalf.
+- **Self-approval is impossible.** The engine skips the requester as an approver and moves to the next level or the fallback.
+
+---
+
+## 6. Default role templates
+
+Legend:
+- ✔ = full (view and manage)
+- V = view only
+- S = includes the sensitive group
+- — = none
+
+Default scope: **T** = tenant, **C** = company. Owners can change all of this.
+
+| Area | Account Owner (T) | HR Admin (T) | HR Officer (C) | Payroll Officer (C) | Finance Approver (C) | Manager | Employee | Auditor (T) |
+|---|---|---|---|---|---|---|---|---|
+| Tenant settings, billing, export | ✔ | settings only | — | — | — | — | — | — |
+| Companies, branches, kiosks | ✔ | ✔ | V | V | V | — | — | V |
+| Org structure, calendars | ✔ | ✔ | V | V | V | org chart | org chart | V |
+| Users and roles | ✔ | ✔ (no owner role) | — | — | — | — | — | V |
+| Audit log | ✔ S | ✔ S | — | — | — | — | — | V S* |
+| Workflow definitions / admin | ✔ | ✔ | — | — | — | — | — | V |
+| Employees (non-sensitive) | ✔ | ✔ | ✔ | V | V | team (limited) | self | V |
+| Salary / bank / identity | ✔ S | ✔ S | identity S | salary + bank S | salary V S | — | self | — * |
+| Documents | ✔ S | ✔ S | ✔ (identity S) | V | — | — | self | V |
+| Shifts and schedules | ✔ | ✔ | ✔ | V | — | team V | self V | V |
+| Attendance and overtime | ✔ | ✔ | ✔ | V | V | team V | self | V |
+| Leave configuration | ✔ | ✔ | V | V | — | — | — | V |
+| Leave records and balances | ✔ | ✔ | ✔ | V | — | team V | self | V |
+| Payroll setup, inputs, runs | ✔ S | V S | — | ✔ S | V S | — | own payslips | — * |
+| Lock and mark paid | ✔ | — | — | ✔ | — | — | — | — |
+| Loans | ✔ S | V S | — | ✔ S | V S | — | self | — * |
+| Settlements and EOS rules | ✔ S | V S | — | ✔ S | V S | — | own statement | — * |
+| Announcements, HR requests | ✔ | ✔ | ✔ | — | — | — | submit | V |
+| Reports | all | all (payroll V S) | employee, attendance, leave | payroll, loans, employee | payroll, loans | team | — | all non-sensitive* |
+
+\* **Auditor:** sensitive groups are **off by default**. The account owner can enable them per assignment (Q11).
+
+**Support access grants** (MODULES A) work like a temporary **read-only** role. Sensitive groups are **excluded** unless the account owner ticks "include sensitive data" when approving the grant.
+
+---
+
+## 7. Integrity rules
+
+1. **No privilege escalation:** a user can only grant permissions they hold, at a scope no wider than their own. Account owners are the exception.
+2. **At least one active account owner** per tenant (enforced in the transaction).
+3. **No owner-role edits by non-owners.** Only account owners can assign the owner role.
+4. **Deactivation is immediate:** deactivating a membership revokes its sessions in that tenant (ARCHITECTURE §7.2).
+5. **Every grant or revoke** of a role or assignment is audited with before and after values.
+6. **The permission catalogue only changes through migrations.** Unknown codes are rejected when roles are saved.
+
+---
+
+## 8. Tests (see TESTING.md §4)
+
+- A **permission matrix suite** runs every DAL operation against every default role at in-scope, out-of-scope and other-tenant targets, and compares the results with a checked-in expectation table.
+- **Field-level suite:** rendering DTOs without the sensitive permissions must not include the sensitive keys.
+- **Escalation suite:** attempts to grant permissions you don't hold, or a wider scope than yours, are rejected.

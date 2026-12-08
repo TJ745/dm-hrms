@@ -1,0 +1,176 @@
+# Dm HR — Testing Strategy
+
+| | |
+|---|---|
+| Version | 1.0 (approved 2026-12-08) |
+| Date | 2026-12-08 |
+| Related | [CALCULATIONS.md](CALCULATIONS.md) §12, [PERMISSIONS.md](PERMISSIONS.md) §8, [ARCHITECTURE.md](ARCHITECTURE.md) |
+
+---
+
+## 1. Principles
+
+1. **Financial calculations are tested against fixed, hand-verified expected results** (the golden cases in CALCULATIONS.md), never against the code's own output.
+2. **Every module ships with its isolation and permission tests.** A module isn't done until they pass.
+3. **Both success and failure paths** are tested for every rule (master prompt §12).
+4. **Real PostgreSQL in integration tests.** RLS, triggers, exclusion constraints and transactions can't be mocked meaningfully.
+5. **Tests are independent through tenant isolation:** each test creates its own tenant(s) with factories, so tests never collide and no cleanup is needed between them.
+
+---
+
+## 2. Test layers
+
+| Layer | Tool | Scope | Runs |
+|---|---|---|---|
+| Unit | Vitest | `business-logic`, `permissions`, `validation`, `workflows` (pure state machine), formatting and i18n helpers | Every commit |
+| Property-based | fast-check (with Vitest) (D22) | Calculation invariants (see §3.3) | Every commit |
+| Integration | Vitest + real Postgres (a Neon branch) | DAL functions, RLS, triggers and constraints, workflow engine with persistence, jobs | Every PR |
+| End-to-end (web) | Playwright | Critical user journeys in **Arabic RTL and English LTR** | Every PR (smoke); nightly (full) |
+| Accessibility | @axe-core/playwright (D22) | Core screens, both languages | Nightly |
+| Mobile | jest-expo + React Native Testing Library (D22); Maestro or Detox smoke later (Phase 15 decision) | Mobile components, API client | Every PR touching `apps/mobile` |
+| Load | k6 (D22) (Phase 17) | Payroll for 1,000 employees, punch bursts, list pages | Before launch, then monthly |
+| Security | Automated suites below + external penetration test (Phase 17) | | |
+
+---
+
+## 3. Calculation tests (`packages/business-logic`)
+
+### 3.1 Golden cases
+Every case in CALCULATIONS.md §12 is an executable test with the exact expected decimals:
+- `ATT-01..03`, `OT-01`, `LV-01`, `LV-02`, `LV-04`, `LV-05`
+- `PAY-01..03`, `SI-01..04`, `LN-01`, `LN-02`
+- `EOS-01..08`, `FS-01`
+
+A change to a golden expectation requires an approved change to CALCULATIONS.md in the same PR.
+
+### 3.2 Boundary and failure cases (minimum set)
+| Area | Cases |
+|---|---|
+| Service duration | Exactly 2, 5 and 10 years (resignation tier boundaries); leap years; unpaid leave at 20 and 21 days; rehire with and without service continuity |
+| EOS | Every exit type × service band; Art. 80 → 0; changing the rule-set version mid-service (the version on the last working day applies) |
+| Proration | Joiner and leaver in February under `THIRTY_DAY` and `CALENDAR_DAYS`; joining and leaving in the same month; salary change mid-month (segments) |
+| Payroll | Negative net is blocked; deduction cap exceeded is flagged; zero-salary edge cases; rounding where lines sum ±0.01 |
+| Social insurance | Ceiling, floor, cohort boundary on 2024-07-03, rate step dates, non-Saudi, exempt employee, partial-month setting on and off |
+| Overtime | Below the minimum block; rest day and holiday; Ramadan schedule; time off in lieu instead of pay |
+| Attendance | Night shift across midnight and month end; split shift; duplicate punches; missing check-out (`incomplete`); grace `THRESHOLD` vs `DEDUCTIBLE`; punch on a holiday |
+| Leave | Accrual step at 5 years; joiner and leaver proration; carry-forward cap and expiry; negative-balance limit; half days; working vs calendar counting across weekends and holidays; sick-tier transitions across months |
+| Loans | Rounding remainder; deferring; early settlement; balance carried into the final settlement |
+
+### 3.3 Property-based invariants
+- The sum of payslip lines equals the payslip totals, always.
+- The sum of loan installments equals the principal, for any principal and count.
+- The leave balance equals the sum of the ledger, after any sequence of operations.
+- An EOS award is never negative, and is monotonic in service for a fixed wage and termination type.
+- Prorated pay is never above the full month's amount.
+
+---
+
+## 4. Authorization and isolation suites
+
+| Suite | What it proves |
+|---|---|
+| **Cross-tenant generator** | For **every** DAL operation registered in the DAL registry: called with tenant A's context and a tenant B record ID, it returns `NOT_FOUND` and writes nothing (master prompt §5; MODULES AC-X1). Registering a new DAL operation automatically adds it to this suite |
+| **RLS direct SQL** | Connected as `dmhr_app`: with no tenant set → 0 rows from every tenant table; with tenant A set → never a tenant B row; `INSERT` with a mismatched `tenant_id` fails |
+| **Permission matrix** | Every DAL operation × every default role × {in scope, out of scope, other tenant} matches the checked-in expectation table (PERMISSIONS §8) |
+| **Field-level** | DTOs built without the sensitive groups don't contain the sensitive keys at all |
+| **Escalation** | Granting a permission or scope you don't hold is rejected; the last owner can't be removed |
+| **Feature gating** | With a feature disabled: its actions and endpoints return `FEATURE_DISABLED`, and limit checks block creation at the limit (MODULES A, AC3 and AC4) |
+| **Session** | A deactivated membership or revoked session is rejected on the next request; a suspended tenant gets only billing and export |
+| **Support access** | No access without approval; expiry is enforced; sensitive data is excluded by default; every action is audited |
+
+---
+
+## 5. Database integrity tests
+
+- **Schema guard:** every table with `tenant_id` has RLS **enabled and forced**, a `tenant_isolation` policy, `UNIQUE (tenant_id, id)`, and composite foreign keys only (checked by querying `pg_catalog`).
+- **Immutability:** `UPDATE`/`DELETE` on locked payroll rows, locked settlement lines, deducted installments, the audit log, the leave ledger and workflow actions fails **when run as `dmhr_app`**, even through raw SQL.
+- **Exclusion constraints:** overlapping effective-dated rows are rejected for each table in DATABASE §6.
+- **Migrations:** CI applies all migrations to an empty database and checks that there is no drift (`prisma migrate diff`). The guard tests confirm that the custom SQL objects exist.
+
+---
+
+## 6. Workflow engine tests
+
+Sequential, parallel-all and parallel-any steps, conditional step selection, skipped steps, self-approval avoidance, fallback when no approver can be resolved, delegation within dates and outside them, reassignment, escalation after the SLA, cancellation by the requester, request-changes then resubmit, concurrent approvals on the same task (exactly one wins), a definition change that doesn't affect running instances (MODULES O, AC1–AC4).
+
+---
+
+## 7. Concurrency tests
+
+- Two leave requests submitted at the same time that together exceed the balance: exactly one succeeds (MODULES I, AC3).
+- Parallel employee creation: employee numbers are unique and have no gaps.
+- Two approvers acting on one task: exactly one action is recorded.
+- Payroll lock racing an input edit: the edit is rejected once the lock commits.
+- Version conflict on aggregate updates returns `CONFLICT`.
+
+---
+
+## 8. End-to-end journeys (Playwright)
+
+Each journey runs in **Arabic (RTL) and English (LTR)**, and at desktop and mobile widths for the self-service pages:
+1. Signup → email verification → onboarding wizard → first employee.
+2. Invite an HR officer scoped to a branch; check what they can see.
+3. Employee lifecycle: hire → promotion → transfer → resignation → final settlement → rehire.
+4. Leave: policy setup → employee request → two-step approval → balance and calendar update.
+5. Attendance: web punch (if enabled) → correction request → approval → recalculation.
+6. Payroll: inputs → calculate → review → approve → lock → payslip visible to the employee → reversal.
+7. Loan: request → approve → disburse → deductions over the following runs.
+8. Documents: upload → expiry reminder (with a fake clock) → signed URL expires.
+9. Platform: suspend a tenant → access blocked → reactivate.
+
+Visual snapshots of key screens in RTL and LTR catch layout-direction regressions.
+
+---
+
+## 9. CI pipeline gates
+
+```
+lint (eslint incl. boundary + RTL rules) → typecheck (strict) → unit + property →
+create Neon CI branch → migrate (owner role) → integration + isolation + RLS + integrity →
+build (web, worker, realtime) → e2e smoke (Playwright) → delete CI branch
+```
+- **Any failure blocks the merge.** Isolation, RLS, permission-matrix and golden-case tests can't be skipped or quarantined.
+- The full E2E, accessibility and visual suites run nightly against staging.
+- i18n check: a key missing in `ar` or `en` fails the build.
+
+---
+
+## 10. Coverage targets
+
+| Package | Target |
+|---|---|
+| `business-logic` | ≥ 95% lines, 100% of golden cases |
+| `permissions`, `workflows` | ≥ 90% lines |
+| DAL (web, worker) | Every exported operation covered by the isolation and permission suites; ≥ 80% lines |
+| UI components | Behaviour tests for complex components (data tables, forms); no blanket target |
+
+Coverage is a floor, not a goal. Tests that meaningfully assert behaviour are what count.
+
+---
+
+## 11. Test data
+
+- **Factories** (`packages/database/test/factories`) build valid aggregates: tenant with company, employee with employment record and salary, payroll period, and so on. They default to Saudi presets.
+- **A fake clock** is injected into the DAL and jobs (`ctx.now()`), so accrual, expiry and SLA tests are deterministic.
+- **No production data** ever goes into test environments. Demo and staging data are synthetic.
+
+---
+
+## 12. Coverage of the master prompt's §12 list
+
+| Required area | Where it is tested |
+|---|---|
+| Authentication | §4 Session, §8 journey 1, BetterAuth integration tests (Phase 5) |
+| Tenant isolation | §4 cross-tenant generator, RLS direct SQL; §5 schema guard |
+| Role permissions | §4 permission matrix, field-level, escalation |
+| Employee lifecycle | §8 journey 3; integration tests for each lifecycle event |
+| Attendance calculations | §3.1 ATT-*, §3.2 attendance boundaries |
+| Shift calculations | §3.2 (night, split, rotation, Ramadan) |
+| Leave accrual and balances | §3.1 LV-*, §3.2 leave, §3.3, §7 |
+| Payroll calculations | §3.1 PAY-*, SI-*, §3.2 payroll, §3.3 |
+| Overtime | §3.1 OT-01, §3.2 overtime |
+| Deductions | PAY-01/03, deduction cap, absence and sick deductions |
+| Loans and repayments | §3.1 LN-*, §3.2 loans, §8 journey 7 |
+| End-of-service | §3.1 EOS-*, FS-01, §3.2 |
+| Approval workflows | §6 |
+| Subscription feature restrictions | §4 feature gating |

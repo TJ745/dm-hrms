@@ -1,0 +1,424 @@
+# Dm HR — System Architecture
+
+| | |
+|---|---|
+| Version | 1.0 (approved 2026-12-08) |
+| Date | 2026-12-08 |
+| Related | [PRD.md](PRD.md), [DATABASE.md](DATABASE.md), [PERMISSIONS.md](PERMISSIONS.md), [API_AND_SERVER_ACTIONS.md](API_AND_SERVER_ACTIONS.md), [TESTING.md](TESTING.md), [adr/](adr/) |
+
+Phase 2 decisions D19–D22 were approved on 2026-12-08 (§17).
+
+---
+
+## 1. Architectural principles
+
+1. **Tenant isolation is enforced in four layers.** No single bug in one layer can expose another tenant's data (§6).
+2. **The server is the only authority.** Identity, tenant, permissions, scope and plan features are worked out on the server for every request. Client-side checks only shape what the user sees.
+3. **Business rules are pure code.** Calculations live in a framework-free package (`business-logic`) as pure functions over exact decimals, tested against the CALCULATIONS.md golden cases.
+4. **A thin entry point, then a data access layer.** Server Actions, Route Handlers, jobs and socket handlers only parse input and call a `server-only` data access layer (DAL), which authenticates, authorizes, validates, writes the audit entry and runs inside a tenant transaction.
+5. **Effective-dated and append-only where money or history is involved.** Ledgers, payroll and audit records are never edited. Corrections are new records.
+6. **Standard PostgreSQL only.** No Neon-only database features in production code, so the database can be moved (for example to hosting inside Saudi Arabia) without rewriting the application (ADR-0006).
+7. **Boring, durable infrastructure.** Postgres-backed jobs and outbox, a single region, and as few moving parts as possible until scale demands more.
+
+---
+
+## 2. System context
+
+```mermaid
+flowchart LR
+  subgraph Users
+    SA[Super admin]
+    HR[HR / Payroll / Admin users]
+    MG[Managers]
+    EM[Employees]
+    KI[QR kiosk display]
+  end
+
+  subgraph DmHR[Dm HR platform — single region]
+    WEB[apps/web<br/>Next.js 16]
+    RT[apps/realtime<br/>Socket.IO]
+    WK[apps/worker<br/>pg-boss jobs]
+  end
+
+  MOB[apps/mobile<br/>Expo iOS/Android]
+
+  DB[(Neon PostgreSQL)]
+  S3[(S3-compatible<br/>private storage)]
+  SMTP[SMTP provider]
+  SMS[SMS provider]
+  PUSH[Expo Push Service]
+  PAY[Payment gateway<br/>mada / cards]
+  SENTRY[Error monitoring]
+
+  SA & HR & MG & EM --> WEB
+  KI --> WEB
+  EM & MG --> MOB
+  MOB -->|HTTPS mobile API| WEB
+  MOB & WEB -.->|WebSocket| RT
+  WEB & WK & RT --> DB
+  WEB & WK --> S3
+  WK --> SMTP & SMS & PUSH
+  WEB <-->|checkout / webhooks| PAY
+  WEB & WK & RT --> SENTRY
+```
+
+---
+
+## 3. Deployable units
+
+| Unit | Technology | Responsibilities | Scaling |
+|---|---|---|---|
+| **apps/web** | Next.js 16 (App Router, Server Components, Server Actions, Cache Components), React 19, Tailwind v4, shadcn/ui | All web UI (tenant app, self-service, manager portal, platform admin), Server Actions, BetterAuth endpoints, mobile API, payment webhooks, kiosk page | Stateless; horizontal behind a load balancer |
+| **apps/worker** | Node.js + pg-boss | Outbox relay, notifications (email, SMS, push), scheduled jobs (accruals, expiry reminders, escalations, dunning), payroll calculation, PDF and Excel generation (headless Chromium), purges | Horizontal: pg-boss distributes jobs safely (`SKIP LOCKED`) |
+| **apps/realtime** | Node.js + Socket.IO | Live delivery of in-app notifications and counters. **It isn't critical:** everything it delivers is also stored in the database. | One instance in v1. Multiple instances later through a Socket.IO adapter (ADR-0008) |
+| **apps/mobile** | Expo (React Native, TypeScript) | Employee and manager apps | Built and distributed with EAS |
+
+All three server units ship as Docker images to **one container platform** (D10) in the **same region as the database** (D19).
+
+---
+
+## 4. Monorepo layout (pnpm workspaces + Turborepo; D2)
+
+```
+02-dm-hrms/
+├─ apps/
+│  ├─ web/                 Next.js 16
+│  │  └─ src/
+│  │     ├─ app/           routes (§5)
+│  │     ├─ server/        server-only: tenant context, DAL, action helpers
+│  │     ├─ features/      UI per module (components, forms, tables)
+│  │     ├─ i18n/          next-intl setup
+│  │     └─ proxy.ts       cheap redirects only (§7.3)
+│  ├─ worker/              job handlers, schedules, outbox relay
+│  ├─ realtime/            Socket.IO server
+│  └─ mobile/              Expo app
+├─ packages/
+│  ├─ database/            Prisma 7 schema (multi-file), migrations, custom SQL, client factory, withTenant()
+│  ├─ auth/                BetterAuth config, Argon2id hasher, session helpers
+│  ├─ permissions/         permission catalogue, roles, scope evaluation (pure)
+│  ├─ validation/          Zod schemas shared by web, mobile and worker
+│  ├─ business-logic/      pure calculations (attendance, leave, payroll, SI, loans, EOS)
+│  ├─ workflows/           approval engine (state machine + resolvers)
+│  ├─ notifications/       templates, channel adapters (email, SMS, push, in-app)
+│  ├─ storage/             S3 client, signed URLs, content-type checks
+│  ├─ i18n/                ar/en message catalogues shared by web and mobile
+│  ├─ ui/                  web design system (shadcn/ui based)
+│  ├─ types/               shared TypeScript types
+│  └─ config/              tsconfig, eslint and tailwind presets
+└─ docs/
+```
+
+### 4.1 Dependency rules (enforced with ESLint `no-restricted-imports` and Turborepo package boundaries)
+
+```mermaid
+flowchart TB
+  apps[apps/*] --> dal[apps/*/server DAL]
+  dal --> database & auth & permissions & workflows & notifications & storage & businesslogic[business-logic] & validation
+  workflows --> permissions & validation
+  notifications --> i18n
+  businesslogic --> types
+  permissions --> types
+  validation --> types
+  ui --> i18n
+```
+
+- `business-logic`, `permissions` and `validation` are **pure**: no I/O, no Prisma, no `process.env`. They run in web, worker and mobile alike.
+- **Only DAL modules may import `packages/database`** (`apps/web/src/server/**`, `apps/worker/src/**`, `apps/realtime/src/server/**`). UI code, `features/` and client components can't.
+- Reading `process.env` is allowed only in each app's `env.ts`, which validates the environment with Zod at startup and fails fast on errors.
+- Every DAL file starts with `import 'server-only'`.
+
+---
+
+## 5. Web application structure (apps/web)
+
+### 5.1 Routes
+
+| Route group | Path pattern | Audience |
+|---|---|---|
+| `(public)` | `/login`, `/signup`, `/verify-email`, `/reset-password`, `/invite/[token]`, `/select-tenant` | Anonymous users; users with more than one tenant |
+| `(platform)` | `/platform/...` | Super admins only (2FA enforced) |
+| `(tenant)` | `/[tenantSlug]/...` | Tenant members |
+| ↳ admin areas | `/[tenantSlug]/employees`, `/attendance`, `/leave`, `/payroll`, `/settings`, `/reports` … | HR, payroll and admin roles |
+| ↳ self-service | `/[tenantSlug]/me/...` | Every member who has an employee record |
+| ↳ manager | `/[tenantSlug]/team/...` | Managers |
+| kiosk | `/kiosk/[stationId]` | QR kiosk devices (device credential, not a user session) |
+| API | `/api/auth/[...all]` (BetterAuth), `/api/mobile/v1/...`, `/api/webhooks/payments`, `/api/health` | See API_AND_SERVER_ACTIONS.md |
+
+**Locale is not part of the URL.** The app is authenticated, so search-engine indexing doesn't matter. The locale comes from the user's preference (stored in their profile), then a cookie, then the tenant default (Arabic). The root layout sets `<html lang dir>`.
+
+### 5.2 Request lifecycle (tenant routes)
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant P as proxy.ts
+  participant L as [tenantSlug]/layout
+  participant C as getTenantContext()
+  participant D as DAL function
+  participant DB as Postgres (RLS)
+
+  B->>P: GET /acme/employees (session cookie)
+  P->>P: no session cookie? → redirect /login (cheap check only)
+  P->>L: continue
+  L->>C: resolve (React cache, once per request)
+  C->>DB: session → user; membership for slug "acme" (RLS: app.user_id)
+  C->>C: build context {userId, tenantId, membershipId, permissions+scopes, features, locale}
+  C-->>L: context or notFound()/forbidden()
+  L->>D: listEmployees(ctx, filters)
+  D->>D: requirePermission(ctx, 'employee.view') + scope filter
+  D->>DB: withTenant(ctx) → SET LOCAL app.tenant_id … ; SELECT … WHERE tenant_id = … AND scope
+  DB-->>D: rows (RLS also filters)
+  D-->>L: DTOs (no fields the user may not see)
+```
+
+- **`getTenantContext()`** is wrapped in React `cache()`, so it runs once per request. It returns `notFound()` when the slug doesn't exist **or** the user isn't a member, so outsiders can't tell whether a tenant exists. It returns `forbidden()` for a suspended membership or tenant.
+- A **suspended tenant** gets a context limited to billing and export (PRD §3.3).
+- Server Actions call the same `getTenantContext()`. **Each action re-authenticates and re-authorizes itself** (Next.js: an action is a public POST endpoint).
+
+---
+
+## 6. Multi-tenancy and isolation (D4, D5; ADR-0002, ADR-0003)
+
+### 6.1 The four layers
+| Layer | Mechanism | Protects against |
+|---|---|---|
+| 1. Context | The tenant comes from the URL slug **and** a membership check against the session. Never from the request body or headers. | Tenant IDs supplied by the browser |
+| 2. DAL | Every DAL query includes `tenantId` and the scope filter. Raw Prisma is unreachable outside the DAL (lint rule). | Forgotten filters in UI code |
+| 3. Database relations | Every tenant table has `UNIQUE (tenant_id, id)`, and every foreign key between tenant tables is **composite** `(tenant_id, x_id) → (tenant_id, id)` | A row in tenant A referencing a row in tenant B |
+| 4. Row-level security | `ENABLE` + `FORCE ROW LEVEL SECURITY` on every tenant table, with policy `tenant_id = app.tenant_id` set per transaction. The application connects as a role **without** `BYPASSRLS`. | A DAL bug, or SQL injection that reaches the database |
+
+### 6.2 Tenant transaction helper
+```ts
+// packages/database/src/tenant.ts (sketch)
+export async function withTenant<T>(ctx: TenantScope, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.tenant_id', ${ctx.tenantId}, true),
+                                set_config('app.user_id',   ${ctx.userId},   true)`;
+    return fn(tx);
+  }, { isolationLevel: 'ReadCommitted', timeout: 15_000 });
+}
+```
+- `set_config(..., true)` is **local to the transaction**, so it works with Neon's PgBouncer pooler in transaction mode. The setting can't leak to the next request that reuses the connection.
+- **Fail closed:** if no tenant is set, the policies compare against `NULL` and return no rows.
+- An explicit helper, rather than a Prisma client extension: community reports warn that `$transaction` on an extended client may misbehave, and an explicit helper is easy to read and test.
+- Operations that span tenants (platform dashboards, billing runs, purges, scheduler fan-out) use a separate **platform client** on a separate database role (§10.2). It can be imported only from `server/platform/**` and `worker/system/**`.
+
+### 6.3 Subscription feature gating
+The tenant context includes the effective **features and limits** (plan defaults plus overrides). The DAL calls `requireFeature(ctx, 'payroll')` and `checkLimit(ctx, 'activeEmployees')` before acting. The UI hides disabled modules using the same context. The server check is what enforces it.
+
+---
+
+## 7. Authentication and sessions (D6, D7, D8; ADR-0005)
+
+### 7.1 BetterAuth responsibilities
+- Identity only: `user`, `session`, `account`, `verification` and 2FA tables (the Prisma adapter).
+- **Email and password**, with **Argon2id** through custom `hash`/`verify` functions (`@node-rs/argon2`). Starting parameters follow the OWASP baseline (m = 19 MiB, t = 2, p = 1). They are benchmarked and tuned in Phase 5 so a hash takes roughly 100–250 ms on production hardware.
+- **Email verification** and **password reset** (single-use tokens with an expiry).
+- **Phone number** sign-in (D7) through the phone-number plugin. Verifying the phone and resetting a password by phone **need an SMS provider** (D20).
+- **Two-factor (TOTP plus backup codes)**: mandatory for super admins; can be required per tenant role.
+- **Expo plugin** for mobile sessions, stored in the device's secure storage.
+- **Built-in rate limiting** with database storage, so the limits hold across instances.
+
+### 7.2 Session policy
+- Database-backed sessions in an HttpOnly, Secure, SameSite=Lax cookie.
+- BetterAuth's session cookie cache is **off or ≤ 60 s**, so revocations take effect almost immediately. Membership and permissions are read from the database on every request anyway (§5.2).
+- Idle timeout and absolute lifetime are configurable (defaults: 12 h idle, 30 days absolute; 8 h absolute for platform admins).
+- Users can list and revoke their sessions. Deactivating a membership revokes that user's sessions in the tenant.
+
+### 7.3 `proxy.ts`
+Only cheap checks with no database access: redirect to `/login` when there's no session cookie, canonical host and HTTPS, and security headers (CSP with a nonce, HSTS, frame-ancestors none). **No authorization decisions happen here.** Next.js 16 recommends proxy only "as a last resort", and real authorization lives in the DAL.
+
+### 7.4 Platform administrators
+A `platform_admin` row marks a user as platform staff, with platform roles (super admin, support, billing). Platform routes check this record and require 2FA. **Support access** to a tenant follows the consent flow in MODULES.md §A. During an approved grant, the support user works through the **normal tenant path** with a temporary, read-only, audited membership.
+
+---
+
+## 8. Data access layer and mutations
+
+### 8.1 DAL contract
+Each DAL function:
+1. accepts a `TenantContext` (never a raw `tenantId` from the client);
+2. calls `requirePermission(ctx, code, target?)`, which checks the permission **and** that the target falls inside the user's scope;
+3. calls `requireFeature` where relevant;
+4. validates input with the shared Zod schema;
+5. runs inside `withTenant`;
+6. writes an **audit entry** in the same transaction for every mutation and for audited reads;
+7. writes **outbox events** in the same transaction for side effects (notifications, recalculations, socket pushes);
+8. returns **DTOs** that contain only fields the user may see (sensitive fields are dropped, not merely hidden).
+
+### 8.2 Server Actions
+Thin wrappers in `apps/web/src/app/**/actions.ts`: parse `FormData` or arguments, call the DAL, translate domain errors into an `ActionResult`. The conventions are in API_AND_SERVER_ACTIONS.md. Additional settings:
+- `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` is pinned and the same on every instance (required for multi-instance self-hosting).
+- `serverActions.bodySizeLimit` stays at the 1 MB default. Files never pass through actions; they upload straight to storage (§11).
+
+### 8.3 Concurrency and idempotency
+- **Optimistic concurrency:** editable aggregates carry a `version` integer. Updates include `WHERE version = :v`, and a conflict returns `CONFLICT` ("refresh and retry").
+- **Balance-type invariants** (leave balances, loan schedules, employee-number sequences) use `SELECT … FOR UPDATE` on the owning row inside the transaction.
+- **Critical mutations** (approving or locking payroll, approving a settlement, disbursing a loan) take an **idempotency key**, stored with its result for 24 h.
+
+---
+
+## 9. Caching policy (Cache Components; ADR-0009)
+
+Next.js 16 has Cache Components turned on, with data dynamic by default. Cache keys and tags are stored **in plain text**.
+
+| Data | Rule |
+|---|---|
+| Employee, payroll, attendance, leave, documents: anything scoped by permission | **Never** in `use cache` or `use cache: remote`. Always dynamic. |
+| Per-user UI data (for example the unread count) | `use cache: private` is allowed (cached in the browser only) |
+| Tenant reference data that is the same for every member (leave types, holiday calendar, company settings, feature flags) | Plain `use cache` is allowed **only** in an *unexported* function that takes `tenantId`, tagged `t:{tenantId}:{area}` and invalidated with `updateTag` in the same DAL mutation |
+| Global reference data (plans, permission catalogue, presets) | `use cache` with tag `global:{area}` |
+| Static marketing and auth page shells | Static / prerendered |
+
+- **Never put personal data in cache keys or tags.** Use opaque IDs only.
+- A lint rule flags `'use cache'` outside `server/cache/**`, so every use gets reviewed.
+
+---
+
+## 10. Data layer (details in DATABASE.md)
+
+### 10.1 Prisma 7 setup (ADR-0004)
+- `packages/database/prisma.config.ts`: the schema **folder**, migrations path, and the datasource URL (the *direct* connection for migrations). Environment variables are loaded explicitly (Prisma 7 no longer loads `.env` automatically).
+- Generator `prisma-client` writes its output into the package (`src/generated/`). Runtime uses the **`@prisma/adapter-pg` driver adapter** over TCP to the **pooled** Neon endpoint. The servers are long-running containers, so a standard TCP pool fits better than an HTTP driver.
+- The schema is split per domain: `prisma/schema.prisma` (generator and datasource) plus `prisma/models/*.prisma`.
+- Objects Prisma can't express live in hand-edited migration SQL: RLS policies, triggers, exclusion constraints, partial unique indexes, grants. A test checks that they exist (TESTING.md §5).
+
+### 10.2 Database roles and connections
+| Role | Used by | Rights | Connection |
+|---|---|---|---|
+| `dmhr_owner` | Migrations only (CI/CD) | Owns the schema | **Direct** (unpooled) |
+| `dmhr_app` | web, worker and realtime tenant work | DML on tenant tables under RLS (forced). `INSERT`/`SELECT` only on audit and ledger tables. No DDL. **No BYPASSRLS** | Pooled |
+| `dmhr_platform` | Platform DAL, system jobs that span tenants | `BYPASSRLS`, limited to the tables those jobs need | Pooled |
+| `dmhr_jobs` | pg-boss inside the worker | Its own `pgboss` schema only | **Direct** (queue internals may need session features the pooler doesn't offer) |
+
+### 10.3 Neon configuration
+- One project in region **aws-eu-central-1 (Frankfurt)** (D19). Branches: `main` (production), `staging`, plus short-lived CI branches (TESTING.md).
+- The production compute is **always on** (scale-to-zero disabled), because the worker and realtime hold long-lived connections and a cold start would add latency. This has a cost impact (D19).
+- Point-in-time recovery is set to the plan's maximum, and at least 7 days (PRD §12.5: RPO ≤ 15 min, RTO ≤ 4 h).
+
+---
+
+## 11. Files and documents (ADR-0011)
+
+- A **private** bucket in the same region (D19). Server-side encryption and versioning on. No public access.
+- Object keys look like `t/{tenantId}/{area}/{fileId}`. File names live in the database, never in the key.
+- **Upload:** the DAL authorizes the request and creates a `file_object` in state `pending`, then returns a **pre-signed PUT** (5 min, content length and type fixed). The client uploads directly to storage and calls `confirmUpload`. The server checks the size and **magic bytes** (a ranged GET), sets the state to `active`, and links the file to its owner record. Uploads still pending after 24 h are cleaned up.
+- **Download:** the DAL checks permission, writes an audit entry, and returns a **pre-signed GET** (≤ 5 min, `Content-Disposition: attachment`).
+- Generated payslips and statements are written by the worker and become immutable once their payroll run or settlement is locked.
+
+---
+
+## 12. Background processing (ADR-0007)
+
+```mermaid
+flowchart LR
+  DAL[DAL mutation] -->|same transaction| OUT[(outbox_event)]
+  OUT -->|relay job polls| WK[worker]
+  WK --> Q[(pg-boss queues)]
+  Q --> H1[notify.email / sms / push]
+  Q --> H2[notify.inapp → realtime]
+  Q --> H3[payroll.calculate]
+  Q --> H4[pdf.render / export.excel]
+  CRON[pg-boss schedules] --> Q
+```
+- **Outbox pattern:** side effects are recorded in `outbox_event` in the same transaction as the business change. A relay moves them into pg-boss. This guarantees **no lost and no phantom notifications**.
+- **Handlers are idempotent,** keyed by `eventId`, so retries are safe. Retries use exponential backoff. Exhausted jobs go to a dead-letter queue, with an alert.
+- **Scheduled jobs:** daily leave accrual (per tenant time zone), document-expiry scan, probation and contract reminders, approval SLA escalation, attendance absence finalization, subscription dunning and trial expiry, retention purges, outbox cleanup.
+- **Tenant jobs** carry a `tenantId` and run inside `withTenant`, using a **system actor** recorded in the audit log.
+- **Payroll calculation** runs as a job per run, chunked per employee, with progress events. Results are written in batches inside transactions.
+
+---
+
+## 13. Realtime (ADR-0008)
+
+- Socket.IO server. The handshake sends the BetterAuth session (cookie on web, token on mobile) and a `tenantSlug`. The server resolves the context the same way as the web app.
+- Rooms: `u:{userId}:t:{tenantId}`. **Clients can't join rooms themselves.** The server assigns rooms after resolving the context.
+- Event sources: the worker publishes through Postgres `NOTIFY` on a direct connection, and the realtime server relays to the rooms. Payloads carry **only IDs and counters**; clients fetch the details through the DAL.
+- Scaling past one instance means adding a Socket.IO adapter (Postgres or Redis). That is deferred to Phase 17 and needs no protocol change.
+
+---
+
+## 14. Internationalization and RTL
+
+- `packages/i18n` holds the ICU message catalogues (`ar`, `en`), used by **next-intl** (web) and **i18next** (mobile). A CI check fails when a key is missing in either language.
+- Logical CSS only (`ms-`/`me-`/`ps-`/`pe-`/`start`/`end`). A lint rule flags physical direction classes such as `ml-`, `pl-` and `left-`.
+- Dates are formatted with `Intl` (calendars `gregory` and `islamic-umalqura`) and the user's digit preference. Money is formatted in the business-logic layer with a currency code and locale.
+- Bilingual data is stored as paired columns (`name_ar`, `name_en`) for reference entities. Free text stays in the language the user typed.
+- PDFs come from HTML templates rendered by headless Chromium with an embedded Arabic font, which gives correct Arabic text shaping and RTL (ADR-0012).
+
+---
+
+## 15. Observability and operations
+
+- **Errors:** Sentry in web, worker, realtime and mobile. Personal data is scrubbed before sending (request bodies, cookies and auth headers stripped).
+- **Logs:** structured JSON to stdout with a request ID and `tenantId`. No personal data in logs.
+- **Health:** `/api/health` (liveness) and `/api/health/ready` (database reachable). Worker and realtime expose equivalent endpoints.
+- **Metrics and alerts:** error rate, p95 latency, job queue depth, dead-letter count, outbox lag, database connection usage.
+- **Configuration:** each app validates its environment with Zod at boot. Secrets live in the platform's secret store, never in the repo.
+- **Environments:** `local` (developer's Neon branch), `staging`, `production`. Migrations run in CI/CD with `prisma migrate deploy` using the owner role before the new version rolls out. Migrations must be backward compatible with the version still running (expand → migrate → contract).
+
+---
+
+## 16. Security controls
+
+| Requirement (PRD §12.1) | Control |
+|---|---|
+| Password hashing | Argon2id (§7.1) |
+| Session management | DB sessions, revocation, idle and absolute limits (§7.2) |
+| Email verification and password reset | BetterAuth flows with single-use tokens |
+| Role-based authorization | PERMISSIONS.md, enforced in the DAL |
+| Tenant isolation | Four layers (§6) |
+| Secure file access | Private bucket, short-lived signed URLs, audit (§11) |
+| Input validation | Zod at every entry point (actions, API, jobs, sockets) |
+| Rate limiting | BetterAuth limiter (auth) plus a per-tenant and per-IP limiter for the API and expensive actions (database-backed in v1) |
+| Audit logging | Same-transaction audit entries; append-only grants (DATABASE.md §7) |
+| CSRF | Next.js Origin check on Server Actions, SameSite cookies, Origin check on the mobile API skipped only for bearer tokens |
+| Security headers | CSP with nonce, HSTS, X-Content-Type-Options, Referrer-Policy, frame-ancestors none |
+| Secrets | Validated env vars, the platform secret store, rotation procedure in DEPLOYMENT.md (Phase 18) |
+| Sensitive data exposure | DTOs drop sensitive fields; React taint APIs enabled as an extra safety net (`experimental.taint`) |
+| Backup and recovery | Neon PITR, bucket versioning, quarterly restore drill |
+
+---
+
+## 17. Phase 2 decisions (approved 2026-12-08)
+
+| ID | Decision | Recommendation | Alternatives |
+|---|---|---|---|
+| **D19** | **Data residency and region** (resolves PRD Q4). Neon has **no Middle East region**; the closest are Frankfurt and London. The Saudi data-protection law (PDPL) has no general localization requirement, but transfers abroad need safeguards (SDAIA standard contractual clauses or similar) and a transfer risk assessment. | **Neon aws-eu-central-1 (Frankfurt)** for the database, with app hosting and storage in the same region. Disclose it in the privacy notice. Sign SCCs or data-processing agreements with processors. Document a transfer risk assessment. Production compute always on. Keep to standard Postgres so a hosted-in-Saudi deployment remains possible for regulated customers later. | Hosting inside Saudi Arabia, which means leaving Neon: a change to the approved stack. |
+| **D20** | **SMS provider**, needed for phone verification, phone OTP and phone password reset (D7) | A Saudi-licensed SMS provider with a registered sender ID, chosen in Phase 5 | No SMS: phone used only as a login identifier, with verification and reset by email or by HR. Weaker for employees without email. |
+| **D21** | **Employee number uniqueness** | Unique **per tenant** (stricter than the PRD's per company). Each company's number format has its own prefix, and the number stays the same through transfers and rehires. | Unique per company only: a number could change after an inter-company transfer. |
+| **D22** | **Additional test tooling** (not in D16) | fast-check (property tests), @axe-core/playwright (accessibility), jest-expo + React Native Testing Library (mobile; Vitest doesn't support React Native well), k6 (load tests, Phase 17) | Skip property-based and automated accessibility testing; manual checks only |
+
+---
+
+## 18. Phase 4 technical spikes (things to verify before building on them)
+
+1. Prisma 7 + `adapter-pg` + interactive transactions + `set_config` through the Neon pooler.
+2. `prisma migrate` with hand-written SQL objects (RLS policies, triggers, exclusion constraints, partial indexes): no drift churn.
+3. Composite foreign keys that share `tenant_id` across several relations; referential actions.
+4. BetterAuth on Prisma 7: Argon2id hash/verify, phone-number, two-factor and Expo plugins, database rate-limit storage.
+5. pg-boss on Neon (direct connection, always-on compute).
+6. Headless Chromium PDF in the worker image with Arabic fonts.
+7. Expo in a pnpm monorepo.
+8. Tailwind v4 (`@tailwindcss/turbopack` loader) with the shadcn/ui CLI.
+
+If a spike fails, the fallback design goes back to the owner for approval before it is used.
+
+---
+
+## 19. Architecture decision records
+
+| ADR | Title |
+|---|---|
+| [0001](adr/0001-monorepo-pnpm-turborepo.md) | Monorepo with pnpm workspaces and Turborepo |
+| [0002](adr/0002-shared-schema-multitenancy.md) | Shared database with tenant_id, composite FKs and RLS |
+| [0003](adr/0003-tenant-context-and-dal.md) | Server-derived tenant context and a server-only DAL |
+| [0004](adr/0004-prisma7-setup.md) | Prisma 7 configuration, driver adapter, multi-file schema |
+| [0005](adr/0005-auth-betterauth-argon2.md) | BetterAuth for identity, Argon2id, own RBAC |
+| [0006](adr/0006-region-and-portability.md) | Single region, standard-Postgres portability |
+| [0007](adr/0007-jobs-pgboss-outbox.md) | pg-boss and the transactional outbox |
+| [0008](adr/0008-realtime-socketio.md) | Socket.IO as a non-critical delivery channel |
+| [0009](adr/0009-caching-policy.md) | Cache Components policy for tenant data |
+| [0010](adr/0010-money-and-effective-dating.md) | Decimal money, effective dating, append-only ledgers |
+| [0011](adr/0011-file-storage.md) | Private object storage with signed URLs |
+| [0012](adr/0012-pdf-generation.md) | PDF generation with headless Chromium |

@@ -5,11 +5,13 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-08 — Phase 2 documentation drafts: `ARCHITECTURE.md`, `DATABASE.md`, `PERMISSIONS.md`, `API_AND_SERVER_ACTIONS.md`, `TESTING.md`, ADRs 0001–0012.
 - 2026-12-08 — Phase 1 documentation drafts: `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md`.
 
 ### Decided
 - 2026-12-08 — Phase 0 decisions D1–D17 approved (see the decision log in [PRD.md §15](PRD.md#15-decision-log)). Target market: Saudi Arabia only.
 - 2026-12-08 — Phase 1 approved: PRD, MODULES and CALCULATIONS at v1.0. Open questions Q1–Q12 resolved with their defaults (D18). Flexible core-hours shifts excluded from v1.
+- 2026-12-08 — Phase 2 approved: architecture, database, permissions, API and testing docs at v1.0; ADRs 0001–0012 accepted. D19 (Frankfurt region with PDPL safeguards), D20 (SMS provider), D21 (employee number unique per tenant), D22 (extra test tooling).
 
 ### Changed
 - 2026-12-08 — Default git branch renamed from `master` to `main` (D1).

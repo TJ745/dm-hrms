@@ -12,8 +12,9 @@
 |---|---|---|
 | 0 | Repository inspection and planning | ✅ Approved 2026-12-08 |
 | 1 | PRD and product requirements | ✅ Approved 2026-12-08 |
-| 2 | Architecture and database design | ⏭ Next |
-| 3–18 | — | ⏳ Not started |
+| 2 | Architecture and database design | ✅ Approved 2026-12-08 |
+| 3 | UI/UX and design system | ⏭ Next |
+| 4–18 | — | ⏳ Not started |
 
 ## Phases
 

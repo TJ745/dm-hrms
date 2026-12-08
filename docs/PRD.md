@@ -342,6 +342,10 @@ The owner approved every proposed default on 2026-12-08. For Q1–Q5 the default
 | D16 | Approved tooling: pnpm, Turborepo, pg-boss, next-intl and i18next, decimal.js, Vitest, Playwright, headless-Chromium PDFs, exceljs, Recharts, TanStack Table, React Hook Form, date-fns, Expo Push, Sentry | 2026-12-08 |
 | D17 | Payroll supports a **configurable social-insurance contribution** (employee and employer percentages, eligibility rules, wage base, cap and floor, effective-dated rates) with a Saudi preset. This is not a GOSI integration. | 2026-12-08 |
 | D18 | Open questions Q1–Q12 resolved with their proposed defaults (§14). Flexible core-hours shifts are **not** in v1, because they weren't in the master prompt. | 2026-12-08 |
+| D19 | Data residency (resolves Q4): database, app hosting and storage in **Frankfurt (aws-eu-central-1)**, since Neon has no Middle East region. PDPL transfer safeguards (processor agreements and SCCs, transfer risk assessment, privacy-notice disclosure) completed before launch. Production compute always on. Standard Postgres only, so a Saudi-hosted deployment stays possible (ADR-0006) | 2026-12-08 |
+| D20 | A Saudi-licensed SMS provider for phone verification, OTP and reset, chosen in Phase 5 | 2026-12-08 |
+| D21 | Employee numbers unique **per tenant**, with a prefix per company; unchanged through transfers and rehires | 2026-12-08 |
+| D22 | Additional test tooling: fast-check, @axe-core/playwright, jest-expo + React Native Testing Library, k6 (Phase 17) | 2026-12-08 |
 
 ---
 
