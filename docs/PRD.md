@@ -1,0 +1,363 @@
+# Dm HR — Product Requirements Document (PRD)
+
+| | |
+|---|---|
+| Product | Dm HR: a multi-tenant HRMS SaaS |
+| Document version | 1.0 |
+| Date | 2026-12-08 |
+| Status | **Approved — Phase 1 (2026-12-08)** |
+| Owner | Product owner (approves all changes) |
+| Companion documents | [MODULES.md](MODULES.md) (detailed module requirements), [CALCULATIONS.md](CALCULATIONS.md) (calculation rules and worked examples), [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) |
+
+This document covers the requirements in the master project prompt and the decisions approved on 2026-12-08 (see §15). The open questions (§14) were resolved on 2026-12-08 by approving their proposed defaults. Some of those defaults hand a choice to a later phase, marked **(deferred: Phase N)**.
+
+---
+
+## 1. Overview
+
+### 1.1 Vision
+Dm HR is a commercial HRMS sold as a subscription. Companies of any size use it to run their HR operations, from organization setup through attendance, leave, payroll and final settlement. It works on the web and on mobile, in Arabic and English.
+
+### 1.2 Product type
+Subscription-based, multi-tenant SaaS. One platform serves many independent customer organizations (tenants), and each tenant's data is strictly isolated.
+
+### 1.3 Goals
+1. Accurate, configurable payroll and financial calculations that can be audited.
+2. Secure tenant isolation, enforced on the server and in the database.
+3. A premium bilingual (Arabic/English, RTL/LTR) user experience.
+4. Reliable approval workflows shared by every request type.
+5. Self-service for employees and managers on web and mobile.
+6. An architecture ready for later modules and for horizontal scaling.
+
+### 1.4 Target market
+**Saudi Arabia only** (decision D3). Defaults follow Saudi practice: SAR, Friday–Saturday weekend, Hijri dates shown alongside Gregorian, Arabic as the default language, and Saudi Labor Law calculation presets. Calculation rules stay configurable, and every amount carries a currency code, so expanding to other markets later won't need a data migration.
+
+### 1.5 Customer segments
+- Small businesses (roughly 5–50 employees): fast self-service setup, sensible defaults.
+- Medium companies (50–500): several branches, custom roles, multi-level approvals.
+- Large organizations (500+): several legal entities, complex shifts, scoped administration, high payroll volumes.
+- Groups: one customer account (tenant) that owns several companies (legal entities).
+
+### 1.6 Non-goals for this release
+- **No government compliance module or integrations:** no Qiwa, GOSI, Mudad, WPS, Nitaqat or other government APIs. (A configurable social-insurance *calculation* is in scope; see §5 J and decision D17.)
+- No future modules: recruitment/ATS, performance, training, expenses, assets, business travel, helpdesk, advanced analytics, document signing, external integrations. The architecture leaves room for them, but none of them is built.
+- No income tax engine (Saudi Arabia has no personal income tax).
+
+---
+
+## 2. Personas and default roles
+
+Roles are permission sets. The roles below are **default templates** that a tenant can copy and customize (module D). Custom roles are fully supported.
+
+### 2.1 Platform level (Dm HR staff)
+| Persona | Responsibilities |
+|---|---|
+| **Super Administrator** | Manages tenants, plans, subscriptions, billing, feature access, platform settings and platform logs. 2FA is mandatory. |
+| Platform staff (support, billing) | Limited platform roles. Support can read tenant data only with the tenant's consent, time-limited, and audited (decision D8). |
+
+### 2.2 Tenant level
+| Default role | Typical scope | Responsibilities |
+|---|---|---|
+| **Account Owner** | Entire tenant | Subscription and billing, tenant settings, assigns administrators. Cannot be removed while they are the only owner. |
+| **HR Administrator** | Tenant or company | Full HR configuration and employee management. |
+| **HR Officer** | Company or branch | Day-to-day employee records, documents, attendance and leave administration. |
+| **Payroll Officer** | Company | Salary structures, payroll processing, loans, final settlements. |
+| **Finance Approver** | Company | Approves payroll runs, loans and settlements. |
+| **Manager** | Their reporting line | Team dashboard, approvals, team reports. |
+| **Employee** | Self | Self-service: profile, attendance, leave, payslips, documents, requests. |
+| **Auditor (read-only)** | Tenant or company | Read-only access to records and audit logs. |
+
+One user can hold different roles in different tenants, and several roles within one tenant, each with its own scope.
+
+---
+
+## 3. Tenancy and account model
+
+### 3.1 Hierarchy
+```
+Platform
+└── Tenant (customer account; billing unit)
+    └── Company (legal entity: CR number, VAT number, address, logo, settings)
+        └── Branch (location: address, geofence, timezone, work calendar)
+            └── Department ─┬─ Team
+                            └─ (sub-departments)
+```
+- Every tenant has at least one company.
+- Each employee belongs to **exactly one company at a time**. Moving between companies in the same tenant is recorded as a transfer (see open question Q6 about service continuity).
+- Positions, designations and grades are defined per company in v1.
+
+### 3.2 Users and memberships
+- A **User** is a global identity (email and/or phone, password, sessions).
+- A **Tenant membership** links a user to a tenant and has a status: invited, active or deactivated.
+- An **Employee** record may be linked to a membership. Employees don't need a login (decision D7). Logins without an employee record are allowed for roles such as an external accountant.
+- A user who belongs to several tenants picks the active tenant after login. Tenant URLs are path-based: `/{tenantSlug}/...` (decision D4).
+- The server always works out which tenant a request belongs to and checks membership and permission itself. It never trusts a tenant ID sent from the client.
+
+### 3.3 Tenant lifecycle
+`Pending verification → Trialing → Active → Past due → Suspended → Cancelled → Purged`
+
+| State | Effect |
+|---|---|
+| Trialing | Full plan features for 14 days (decision D11). |
+| Past due | Full access, with a warning banner to account owners for a 7-day grace period (Q12). |
+| Suspended | Logins blocked, except that account owners can open the billing and export pages. No data is changed. Background jobs that notify employees are paused. |
+| Cancelled | Read-only data export available for a 90-day retention window (Q12). |
+| Purged | Tenant data permanently deleted after the retention window. The deletion is recorded in the platform log. |
+
+Super administrators can suspend or reactivate a tenant manually. A reason is required and the action is audited.
+
+### 3.4 Isolation guarantees (summary; details in ARCHITECTURE.md, Phase 2)
+Isolation is enforced in four layers:
+1. Server-side tenant context taken from the session.
+2. A tenant-scoped data-access layer.
+3. Composite database foreign keys that prevent references across tenants.
+4. PostgreSQL row-level security.
+
+Every module gets automated isolation tests (decision D5).
+
+---
+
+## 4. Subscriptions, plans and billing
+
+- **Pricing model:** tiers priced per active employee per month (decision D11). Three tiers (Essentials / Professional / Enterprise), with payroll and loans in Professional and above. The owner sets prices and tier boundaries **(deferred: Phase 6, Q1)**.
+- **Self-service signup** with a **14-day trial**. Sales-assisted onboarding is still possible through the super-admin console.
+- **Plan definition:** price per employee, billing interval (set with pricing; **deferred: Phase 6, Q1**), included modules (feature flags), and usage limits.
+- **Usage limits** (enforced on the server):
+  - active employees
+  - companies (legal entities)
+  - branches
+  - admin users
+  - file storage (GB)
+- **Feature access:** each module or sub-feature is a feature flag. The plan sets the defaults, and a super administrator can override them per tenant. A disabled feature is hidden in the UI **and** rejected on the server.
+- **Limit behaviour:** at 80% of a limit, show a warning. At the limit, block new additions (for example, a new employee) with an upgrade prompt. Existing data is never blocked.
+- **Invoices:** a monthly or annual invoice per tenant, prorated when the plan changes mid-cycle, with **15% VAT** shown. The invoice includes the seller's and the customer's VAT numbers.
+- **ZATCA e-invoicing for Dm HR's own invoices:** if the company selling Dm HR is registered in Saudi Arabia, these invoices probably have to meet ZATCA e-invoicing requirements. How to comply (a compliant invoicing provider, or our own integration) is decided in Phase 6. The default is a provider that is already ZATCA-compliant **(deferred: Phase 6, Q2)**. This concerns Dm HR's own billing only, not a feature for tenants.
+- **Payment provider:** a Saudi gateway with **mada**, Visa/Mastercard and Apple Pay support (for example Moyasar, Tap, HyperPay or PayTabs). Default shortlist: Moyasar or Tap **(deferred: chosen before Phase 6, Q3)**. Card data never touches Dm HR servers (hosted fields or redirect).
+- **Dunning:** automatic payment retries and reminder emails, then *past due*, then *suspended*.
+
+---
+
+## 5. Functional modules (summary)
+
+Full requirements (features, business rules, states, permissions and acceptance criteria) are in **[MODULES.md](MODULES.md)**. Calculations are in **[CALCULATIONS.md](CALCULATIONS.md)**.
+
+| Code | Module | Summary |
+|---|---|---|
+| A | SaaS Administration | Tenants, plans, subscriptions, invoices, feature flags, usage limits, platform settings and logs |
+| B | Company Management | Legal entities, profile and logo, settings, branches |
+| C | Organization Management | Departments, teams, positions, designations, grades, hierarchy, org chart, work calendars |
+| D | Users & Permissions | Users, RBAC, custom roles, granular permissions with branch and department scope, login history |
+| E | Employee Management | Full employee record and lifecycle (hire → promotion/transfer → resignation/termination → rehire), effective-dated history |
+| F | Document Management | Categorized secure documents, expiry tracking and reminders, access control, version history |
+| G | Attendance | GPS/geofence, rotating QR and manual attendance; corrections; lateness, early departure, absence, breaks, overtime |
+| H | Shifts | Fixed, rotating, night and split shifts; weekly/monthly schedules; holidays; rest days; Ramadan schedules |
+| I | Leave | Saudi-preset and custom leave types, policies, accrual, balances, carry-forward, requests, calendar |
+| J | Payroll | Salary structures and components, payroll periods and runs, social-insurance contributions, approval, locking, payslips, adjustments and reversals |
+| K | Loans & Advances | Loans, salary advances, repayment schedules, payroll deductions |
+| L | End-of-Service & Final Settlement | Configurable end-of-service rule sets (Saudi preset), leave encashment, loan recovery, settlement statement |
+| M | Employee Self-Service | Employee portal (web and mobile) |
+| N | Manager Portal | Team dashboard, approvals, team reports |
+| O | Approval Workflow Engine | One configurable engine for every approval-based operation |
+| P | Notifications | In-app, email and push notifications, user preferences |
+| Q | Reports & Analytics | Standard reports and workforce analytics, exported to Excel and PDF |
+
+**Release scope:** the initial commercial release (v1.0) includes modules A–Q. Nothing is cut without the owner's approval.
+
+---
+
+## 6. Calculation principles (summary)
+
+Full specification: **[CALCULATIONS.md](CALCULATIONS.md)**.
+- All money uses exact decimal arithmetic. Floating-point numbers are never used for money. Values are stored with 4 decimal places and rounded to 2 decimals (halalas) **per payslip line** (decision D9).
+- Every rule (proration basis, daily-rate divisor, overtime formula, accrual method, end-of-service tiers, wage bases) is **configurable**. Saudi Labor Law **presets** ship as defaults, and each preset value has a recorded source and verification status.
+- Rules and rates are **effective-dated**. A recalculation of a past period uses the rules that applied in that period.
+- Calculation code is a pure, side-effect-free library with golden test cases (see the worked examples in CALCULATIONS.md).
+- Locked payroll can't be changed. Corrections go through adjustments or reversals.
+
+---
+
+## 7. Approval workflows (summary)
+
+One reusable engine (module O) handles approvals for leave, attendance corrections, overtime, payroll runs, loans and advances, final settlements and HR requests. It supports:
+- sequential, parallel (all or any) and conditional steps
+- approvers resolved dynamically: direct manager, the manager N levels up, department head, a role within scope, or a named user
+- delegation, reassignment, escalation on SLA breach
+- cancellation, mandatory rejection reasons, and an immutable history
+
+The core engine is delivered in Phase 5. Delegation, escalation and the designer UI come in Phase 14 (decision D15). Details: MODULES.md §O.
+
+---
+
+## 8. Notifications (summary)
+
+Channels: in-app (real-time over Socket.IO), email (Nodemailer) and mobile push (Expo). Each user chooses channels per event category, except for mandatory security notifications. Event matrix: MODULES.md §P.
+
+---
+
+## 9. Reports (summary)
+
+Standard reports for employees, attendance, leave, payroll, departments, overtime, loans and turnover, plus workforce analytics dashboards. Every report has date and organization filters, respects the user's permission scope, and exports to Excel and PDF with Arabic rendered correctly. Catalogue: MODULES.md §Q.
+
+---
+
+## 10. Localization
+
+| Topic | Requirement |
+|---|---|
+| Languages | Arabic (default for new tenants) and English. Each user picks their own language. Every UI string, email, push message, PDF and export is translated. |
+| Direction | Full RTL for Arabic and LTR for English, using logical CSS properties. Mixed-direction text (Latin names inside Arabic text) displays correctly. |
+| Bilingual data | Organization names, leave types, salary components and document categories have Arabic and English names. Employees have Arabic and English full names (first, father, grandfather, family). |
+| Calendars | Dates are stored in Gregorian. The Hijri (Umm al-Qura) date can be shown alongside, as a per-user preference. Hijri date entry is supported for fields commonly recorded in Hijri, such as some Iqama and document expiry dates **(deferred: the exact fields are chosen in Phase 3)**. |
+| Week | Configurable per company. Default work week Sunday–Thursday, rest days Friday–Saturday. |
+| Numbers | Western digits (0–9) by default, with an optional user preference for Eastern Arabic digits (٠–٩). |
+| Currency | SAR, displayed as "SAR" or "ر.س" according to language, with 2 decimal places. |
+| Phone | E.164 format with Saudi (+966) as the default. |
+| Time zone | Per branch (default Asia/Riyadh). Timestamps are stored in UTC. |
+| Fonts | A Latin font paired with an Arabic font such as IBM Plex Sans Arabic (finalized in Phase 3). |
+
+---
+
+## 11. Mobile applications
+
+The mobile apps serve **employees and managers** (decision D14). Administration stays on the web. React Native with Expo, for Android and iOS.
+
+| Area | Capabilities |
+|---|---|
+| Authentication | Login with email or phone and password, password reset, optional biometric unlock of the stored session (Face ID / fingerprint) |
+| Attendance | Check in/out with GPS and geofence validation, rotating-QR scan, breaks, my attendance history, correction requests |
+| Leave | Balances, apply, cancel, history, team calendar (managers) |
+| Payroll | Payslip list and PDF view/download |
+| Documents | View my documents, upload requested documents |
+| Requests | Submit and track HR requests |
+| Manager | Approve or reject with reasons, team attendance today, team leave calendar |
+| Notifications | Push and in-app inbox, announcements |
+
+- **Online-only in v1.** Check-in requires a network connection. Offline queuing is deferred (decision D14).
+- Mock-location detection (Android) and accuracy capture are best-effort anti-spoofing signals and are recorded with every check-in (MODULES.md §G).
+- The mobile apps use a versioned HTTP API, because Server Actions are for the web only.
+
+---
+
+## 12. Non-functional requirements
+
+Targets marked † were approved on 2026-12-08 (Q10).
+
+### 12.1 Security
+- Argon2id password hashing. Passwords are never stored or logged in plaintext.
+- Email verification. Password reset with single-use, time-limited tokens.
+- Mandatory 2FA (TOTP) for super administrators. Optional 2FA for tenant users, which a tenant can make mandatory for its admin roles.
+- Server-side authorization on every Server Action and API endpoint. Permission checks in the UI only shape what the user sees.
+- Tenant isolation as in §3.4. Automated isolation tests are a release gate.
+- Private file storage. Files are reached only through short-lived signed URLs issued after a permission check.
+- Rate limits on authentication, password reset and public endpoints, plus per-tenant API rate limits.
+- Zod validation of every input on the server.
+- Secrets live in environment or secret-manager variables, never in the repository.
+- Security headers (CSP, HSTS and others) and CSRF protection on cookie sessions.
+- Session management: users can list and revoke their sessions. Idle timeout and absolute lifetime are configurable.
+
+### 12.2 Privacy (Saudi PDPL)
+- Data minimization: Dm HR doesn't store sensitive categories it doesn't need. For example, Ramadan working hours come from schedule assignment, **not** from a stored religion field (see MODULES.md §H).
+- The hosting region for data and files will be checked against PDPL data-transfer rules **(deferred: Phase 2, Q4)**.
+- Salary, bank and identity-document fields are protected by dedicated permissions and recorded in the audit log when viewed or exported.
+- Exporting a tenant's data, and purging it after cancellation, are supported.
+
+### 12.3 Audit
+- Every create, update and delete on business records writes an audit entry: who, when, tenant, entity, before and after values, IP and user agent.
+- Sensitive reads are audited: salary views, document downloads, payslip downloads, report exports.
+- Audit logs are append-only and can't be edited by any tenant role. Proposed retention: 7 years† for payroll and financial records.
+
+### 12.4 Performance and scale†
+- p95 server response under 500 ms for standard pages and actions at the target load.
+- Payroll calculation for 1,000 employees finishes in under 60 s as a background job, with progress shown.
+- Lists are paginated on the server. No unbounded queries.
+- Designed for tenants with up to 10,000 employees, and for horizontal scaling of web, realtime and worker services.
+
+### 12.5 Availability, backup and recovery†
+- 99.9% monthly availability target for the web app and API.
+- Neon point-in-time recovery. RPO ≤ 15 minutes, RTO ≤ 4 hours.
+- Object storage versioning. A documented restore procedure, tested every quarter.
+
+### 12.6 Accessibility and compatibility
+- WCAG 2.1 AA for the core flows. Full keyboard navigation and screen-reader labels in both languages.
+- Browsers: the current and previous major versions of Chrome, Edge, Safari and Firefox.
+- Mobile: iOS and Android versions supported by the current Expo SDK.
+
+### 12.7 Quality
+- Strict TypeScript. Automated tests for the areas listed in the master prompt §12, both success and failure cases.
+- The application stays working after every phase. Database migrations are kept in version control and every migration runs forward.
+
+---
+
+## 13. Permissions model (summary)
+
+- A permission is a code in the form `module.resource.action`, for example `payroll.run.approve` or `employee.salary.view`.
+- A role is a set of permissions. A role assignment has a **scope**: whole tenant, company, branch or department (plus "own reporting line" for managers and "self" for employees).
+- Effective access = the union of all of a user's role assignments within the active tenant, each limited to its scope.
+- Sensitive permission groups are separate and off by default: salary and bank data, identity documents, payroll, audit logs.
+- Nobody can approve their own request, even when they hold the approver role.
+- The full permission catalogue and default role matrix are in PERMISSIONS.md (Phase 2).
+
+---
+
+## 14. Open questions: resolved 2026-12-08
+
+The owner approved every proposed default on 2026-12-08. For Q1–Q5 the default is to settle the question in the phase named.
+
+| # | Question | Approved default |
+|---|---|---|
+| Q1 | Plan names, prices per employee, tier limits and which modules each plan includes | Three tiers (Essentials / Professional / Enterprise), with payroll and loans in Professional and above. Pricing set by the owner. |
+| Q2 | How to meet ZATCA e-invoicing for Dm HR's own invoices | Use a payment/invoicing provider that is already ZATCA-compliant; decide in Phase 6 |
+| Q3 | Payment provider | Moyasar or Tap (mada, Apple Pay, recurring billing); decide before Phase 6 |
+| Q4 | Data residency: is hosting outside Saudi Arabia acceptable for the target customers? | Check in Phase 2. Disclose the region to customers in the terms of service. |
+| Q5 | Which Saudi Labor Law preset values to confirm with a legal advisor | Everything marked "verify" in CALCULATIONS.md §10 |
+| Q6 | Transfer between companies in the same tenant: does service continue, or is a final settlement made? | Configurable per transfer, default **service continues** |
+| Q7 | Payroll proration preset for joiners and leavers: calendar days or a fixed 30-day month | Calendar days for proration; ÷30 for daily-rate deductions (see CALCULATIONS.md §3) |
+| Q8 | HR requests: should Dm HR generate letters (salary certificate, experience letter) from templates, or does HR upload the response? | HR uploads the response in v1. Generating letters from templates is deferred. |
+| Q9 | Bank salary transfer file: WPS is out of scope. Is a generic payment export (CSV/Excel of net pay with IBAN) acceptable? | Yes, a generic register export only |
+| Q10 | Non-functional targets marked † in §12 | As proposed |
+| Q11 | An "Auditor (read-only)" default role, and limited platform staff roles | Include both |
+| Q12 | Data retention after cancellation and the past-due grace period | 90 days and 7 days |
+
+---
+
+## 15. Decision log
+
+| ID | Decision | Approved |
+|---|---|---|
+| D1 | Default git branch `main` | 2026-12-08 |
+| D2 | Monorepo with pnpm workspaces and Turborepo; the existing Next.js scaffold moves to `apps/web` (Phase 4) | 2026-12-08 |
+| D3 | Target market: **Saudi Arabia only** (for now) | 2026-12-08 |
+| D4 | Path-based tenant routing `/{tenantSlug}/…` | 2026-12-08 |
+| D5 | Shared database, `tenantId` on every tenant record, composite FKs, PostgreSQL RLS | 2026-12-08 |
+| D6 | BetterAuth handles identity only; tenancy, memberships and RBAC live in Dm HR's own tables | 2026-12-08 |
+| D7 | Login with email or phone; a login is optional for each employee | 2026-12-08 |
+| D8 | Platform admin inside the web app under `/platform` with mandatory 2FA; support access only with tenant consent, audited | 2026-12-08 |
+| D9 | Currency per company (SAR); monthly pay frequency in v1; configurable proration; rounding to 2 decimals per line | 2026-12-08 |
+| D10 | Web, realtime and worker services hosted on one container platform | 2026-12-08 |
+| D11 | Self-service signup, 14-day trial, per-employee pricing | 2026-12-08 |
+| D12 | Saudi end-of-service preset plus custom rule sets | 2026-12-08 |
+| D13 | Rotating, signed QR codes for QR attendance | 2026-12-08 |
+| D14 | Mobile apps for employees and managers; online-only in v1 | 2026-12-08 |
+| D15 | Core workflow engine and in-app notifications moved into Phase 5 | 2026-12-08 |
+| D16 | Approved tooling: pnpm, Turborepo, pg-boss, next-intl and i18next, decimal.js, Vitest, Playwright, headless-Chromium PDFs, exceljs, Recharts, TanStack Table, React Hook Form, date-fns, Expo Push, Sentry | 2026-12-08 |
+| D17 | Payroll supports a **configurable social-insurance contribution** (employee and employer percentages, eligibility rules, wage base, cap and floor, effective-dated rates) with a Saudi preset. This is not a GOSI integration. | 2026-12-08 |
+| D18 | Open questions Q1–Q12 resolved with their proposed defaults (§14). Flexible core-hours shifts are **not** in v1, because they weren't in the master prompt. | 2026-12-08 |
+
+---
+
+## Appendix A — Glossary
+
+| Term | Meaning |
+|---|---|
+| Tenant | A Dm HR customer account and its billing unit. Contains one or more companies. |
+| Company | A legal entity (has a Commercial Registration number) inside a tenant |
+| CR | Commercial Registration number (السجل التجاري) |
+| Iqama | Residence permit for non-Saudi residents (الإقامة) |
+| National ID | Saudi national identity card (الهوية الوطنية) |
+| EOS / EOSB | End-of-service benefit (مكافأة نهاية الخدمة) |
+| Social insurance | Contributions calculated on the contributory wage. Called GOSI contributions in Saudi practice, configured manually in Dm HR. |
+| mada | Saudi debit card network |
+| Hijri (Umm al-Qura) | The official Saudi lunar calendar |
+| Effective-dated | A record that is valid from a start date to an optional end date, so history is kept |
+| Payroll lock | The point after which a payroll run can't be changed; corrections need an adjustment or reversal |
+| RLS | PostgreSQL row-level security |
