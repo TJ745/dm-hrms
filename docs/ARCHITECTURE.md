@@ -404,6 +404,56 @@ flowchart LR
 
 If a spike fails, the fallback design goes back to the owner for approval before it is used.
 
+### 18.1 Results (2026-12-08)
+
+| # | Spike | Result | Where |
+|---|---|---|---|
+| 1 | `set_config` through the pooler | ✅ Passed on Neon (Postgres 18.7, Frankfurt) | `packages/database/spikes`: pooler host check, own-tenant visibility, fail-closed with no context, cross-tenant write rejected, 40 concurrent alternating-tenant transactions with no leaked setting |
+| 2 | Migrations with custom SQL | ✅ Passed: no drift | Same suite: `migrate deploy`, then a drift check (`migrate diff --exit-code`). Covers a partial unique index, an exclusion constraint and an immutability trigger. |
+| 3 | Composite FKs sharing `tenant_id` | ✅ Passed | Same suite: cross-tenant reference rejected, `Restrict` on delete |
+| 4 | BetterAuth on Prisma 7 | ✅ Passed (6 tests) | `packages/auth/spikes`: Argon2id, UUIDv7 IDs, phone OTP, TOTP enrolment, database rate limit, Expo plugin |
+| 5 | pg-boss on Neon | ✅ Passed, with `createSchema: false` (see 18.2) | `apps/worker/test/pgboss.integration.test.ts` |
+| 6 | Chromium PDF with Arabic fonts | ✅ Passed, locally and inside the worker image (as the `node` user, 0.2–0.3 s per payslip) | `apps/worker/src/pdf`, `scripts/spike-pdf.ts` |
+| 7 | Expo in the pnpm monorepo | ✅ Passed: `expo-doctor` 20/20; Metro bundles Android including `@dmhr/i18n` | `apps/mobile` |
+| 8 | Tailwind v4 loader + shadcn CLI | ✅ Passed: tokens compile; the CLI writes components into `packages/ui` with RTL enabled | `packages/ui` |
+
+The storage and email adapters were also checked against the local services:
+- **Storage (RustFS):** a signed upload with the wrong type, a larger body or an expired URL is rejected.
+- **Email (Mailpit):** delivery works, with the `Content-Language` header set.
+
+### 18.2 Findings carried forward
+
+- **Next.js 16**
+  - With `cacheComponents`, a cookie-driven `<html lang dir>` needs `export const instant = false` in the root layout, which opts the app out of static-shell validation.
+  - `next.config.ts` is compiled to CommonJS, so `@next/env` must be imported by name.
+  - The standalone server does not run `next.config.ts`'s env loading. Production configuration therefore comes only from the platform environment.
+  - Next copies any `.env` file the build loaded into the standalone output. The images exclude `.env*` from the build context and delete any copy after the build.
+  - An error in the instrumentation hook is only logged and the server keeps listening, so `register()` exits explicitly when the environment is invalid.
+  - The monorepo roots (`outputFileTracingRoot`, `turbopack.root`) are pinned, so the standalone layout is always `apps/web/server.js`.
+- **Prisma 7.** Pinned to 7.10.1 (npm's `latest` tag points to an 8.0 release candidate).
+  - Partial unique indexes need the `partialIndexes` preview feature.
+  - An offline `migrate diff --from-empty` still needs a datasource URL; a placeholder works.
+  - Generated clients are a turbo `generate` task that `build`, `typecheck` and `test` depend on, so CI does not rely on `postinstall`.
+- **BetterAuth**
+  - `user.email` is required. Phone-only logins (D7) need a placeholder email through the phone-number plugin's `getTempEmail`. This conflicts with the nullable email in DATABASE.md and is a **Phase 5 decision**.
+  - The rate-limit `lastRequest` column must be `BigInt`.
+  - `advanced.database.generateId: false` lets the database generate UUIDv7 keys.
+- **PDF**
+  - Rendering is correct: Arabic shaping, RTL, an IBAN that reads left to right, the minus sign before the digits, and the currency after the amount in Arabic.
+  - Text extracted from Arabic PDFs has scrambled ligatures, which affects copy-paste and search but not the visual output.
+  - PDFs are tagged (`tagged: true`).
+  - Under tsx, `page.evaluate` must be given a string, not a function.
+  - The worker image is about 1.3 GB, because of Chromium and its system libraries.
+- **Tooling**
+  - TypeScript is pinned to 6.0.3, the newest version typescript-eslint and eslint-config-next accept.
+  - pnpm 12 runs dependency build scripts only when they are approved (`allowBuilds`). Pinned versions newer than its release-age window are listed in `minimumReleaseAgeExclude`.
+- **Local storage.** RustFS must run in the same region the app signs for (`RUSTFS_REGION=eu-central-1`).
+- **Neon**
+  - Neon's console copies the pooled connection string by default. The bootstrap accepts it and connects to the direct host, which takes the same credentials. All generated URLs use `sslmode=verify-full`, because pg will weaken `require` to libpq semantics in its next major version.
+  - pg-boss must run with `createSchema: false`. `CREATE SCHEMA IF NOT EXISTS` checks the database-level CREATE privilege before checking whether the schema exists, and `dmhr_jobs` deliberately lacks that privilege; the bootstrap creates the `pgboss` schema instead.
+  - `withTenant` waits up to 5 s for a pooled connection (Prisma's default is 2 s) and keeps a transaction open for at most 15 s. From a developer machine the round trip to Frankfurt is about 85 ms. Production compute runs in the same region.
+  - Neon's pooler keeps server connections open, so `DROP DATABASE … WITH (FORCE)` needs `pg_signal_backend`. The branch's default owner role has it; `dmhr_owner` does not and does not need it in production.
+
 ---
 
 ## 19. Architecture decision records

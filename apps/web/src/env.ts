@@ -1,0 +1,32 @@
+import "server-only";
+import { z } from "zod";
+
+// The only file in apps/web that reads process.env (ARCHITECTURE §4.1).
+// Variables are added here as features start using them.
+const serverSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  APP_URL: z.url(),
+  DATABASE_URL_APP: z.url({ protocol: /^postgres(ql)?$/ }),
+  DATABASE_URL_PLATFORM: z.url({ protocol: /^postgres(ql)?$/ }),
+});
+
+export type ServerEnv = z.infer<typeof serverSchema>;
+
+let cached: ServerEnv | undefined;
+
+/** Parses and caches the server environment. Throws a readable error listing every problem. */
+export function serverEnv(): ServerEnv {
+  if (cached) return cached;
+  const parsed = serverSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
+    throw new Error(`Invalid server environment. Check .env (see .env.example):\n${problems}`);
+  }
+  cached = parsed.data;
+  return cached;
+}
+
+/** True while `next build` runs: the database isn't needed to build. */
+export function isBuildPhase(): boolean {
+  return process.env.NEXT_PHASE === "phase-production-build";
+}

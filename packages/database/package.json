@@ -1,0 +1,37 @@
+{
+  "name": "@dmhr/database",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "prisma generate && prisma generate --config spikes/prisma.config.ts",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "migrate:status": "prisma migrate status",
+    "bootstrap": "tsx scripts/bootstrap-roles.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "postinstall": "pnpm run generate",
+    "spike": "tsx spikes/run.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@dmhr/config": "workspace:*",
+    "@types/node": "^24.19.4",
+    "@types/pg": "^8.16.0",
+    "dotenv": "18.0.10",
+    "eslint": "^10.16.0",
+    "prisma": "7.10.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

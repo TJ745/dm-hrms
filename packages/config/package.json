@@ -1,0 +1,24 @@
+{
+  "name": "@dmhr/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/library.json": "./tsconfig/library.json",
+    "./tsconfig/node.json": "./tsconfig/node.json",
+    "./tsconfig/nextjs.json": "./tsconfig/nextjs.json",
+    "./eslint/base": "./eslint/base.js",
+    "./eslint/next": "./eslint/next.js",
+    "./eslint/shared": "./eslint/shared.js"
+  },
+  "devDependencies": {},
+  "dependencies": {
+    "@eslint/js": "^10.0.0",
+    "typescript-eslint": "8.75.0",
+    "eslint-config-next": "16.5.1"
+  },
+  "peerDependencies": {
+    "eslint": "^10.0.0"
+  }
+}

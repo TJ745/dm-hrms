@@ -1,0 +1,12 @@
+// Dm HR database schema. Models live in prisma/models/*.prisma, one file per domain (ADR-0004).
+// Objects Prisma can't express (RLS policies, triggers, exclusion constraints, partial
+// indexes, grants) are hand-written in migrations created with `--create-only`.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

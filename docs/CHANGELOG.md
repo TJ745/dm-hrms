@@ -5,15 +5,26 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-08 — Phase 4 project setup. All eight technical spikes passed:
+  - **Workspace.** pnpm and Turborepo monorepo, with the scaffold moved to `apps/web`. Shared TypeScript and ESLint configs, including the env, DAL-boundary and logical-CSS rules. Prettier.
+  - **Database.** Prisma 7 with the foundation migration, `withTenant`, and a Neon role bootstrap script.
+  - **Web app.** Arabic-first i18n with RTL; the design tokens in `packages/ui`; a health endpoint.
+  - **Services.** The worker (pg-boss, PDF rendering), a realtime skeleton, storage and email adapters, and an Expo skeleton.
+  - **Tests.** Vitest unit and integration suites, and a Playwright and axe smoke suite.
+  - **Delivery.** Dockerfiles for web, worker and realtime; a GitHub Actions CI workflow; Docker Compose for local services; `SETUP.md`.
+  - **Spikes.** Results in ARCHITECTURE §18.1–18.2.
 - 2026-12-08 — Phase 3 draft: `DESIGN_SYSTEM.md` (tokens, typography, components, RTL rules, states, accessibility) and the design canvas with key screens in English and Arabic. Proposes D23–D25.
 - 2026-12-08 — Phase 2 documentation drafts: `ARCHITECTURE.md`, `DATABASE.md`, `PERMISSIONS.md`, `API_AND_SERVER_ACTIONS.md`, `TESTING.md`, ADRs 0001–0012.
 - 2026-12-08 — Phase 1 documentation drafts: `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md`.
 
 ### Decided
+- 2026-12-08 — Phase 4 approved: monorepo, infrastructure, CI workflow and test harness; all eight spikes passed (ARCHITECTURE §18.1).
+- 2026-12-08 — Phase 4 decisions: D26, D27 and D29 approved from the setup answers; D28 (RustFS and Mailpit for local services) and D30 (tooling pins and additions) approved.
 - 2026-12-08 — Phase 0 decisions D1–D17 approved (see the decision log in [PRD.md §15](PRD.md#15-decision-log)). Target market: Saudi Arabia only.
 - 2026-12-08 — Phase 1 approved: PRD, MODULES and CALCULATIONS at v1.0. Open questions Q1–Q12 resolved with their defaults (D18). Flexible core-hours shifts excluded from v1.
 - 2026-12-08 — Phase 3 approved: `DESIGN_SYSTEM.md` at v1.0 and the design canvas. D23 (IBM Plex fonts), D24 (teal and slate, light theme only in v1), D25 (Hijri entry on identity and document expiry dates).
 - 2026-12-08 — Phase 2 approved: architecture, database, permissions, API and testing docs at v1.0; ADRs 0001–0012 accepted. D19 (Frankfurt region with PDPL safeguards), D20 (SMS provider), D21 (employee number unique per tenant), D22 (extra test tooling).
 
 ### Changed
+- 2026-12-08 — The scaffold README is replaced with a project overview that points to `SETUP.md`. The scaffold's sample SVGs are removed from `apps/web/public`.
 - 2026-12-08 — Default git branch renamed from `master` to `main` (D1).

@@ -1,0 +1,25 @@
+# Images are built from the repo root (docker build -f apps/<app>/Dockerfile .).
+# Secrets never enter the build context: runtime env comes from the platform.
+.env
+.env.*
+!.env.example
+
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/dist-check
+**/coverage
+**/*.tsbuildinfo
+**/playwright-report
+**/test-results
+
+# Generated at build time inside the image.
+packages/database/src/generated
+packages/database/spikes/generated
+
+# Native mobile projects are not part of any server image.
+**/.expo
+apps/mobile/ios
+apps/mobile/android

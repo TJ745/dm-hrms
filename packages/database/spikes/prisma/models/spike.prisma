@@ -1,0 +1,59 @@
+// Mirrors the DATABASE.md conventions on a tiny model:
+// tenant_id first, UNIQUE (tenant_id, id), composite foreign keys sharing tenant_id, UUIDv7 keys.
+
+model Tenant {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  slug        String       @unique
+  departments Department[]
+  employees   Employee[]
+
+  @@map("tenant")
+}
+
+model Department {
+  tenantId  String     @map("tenant_id") @db.Uuid
+  id        String     @default(uuid(7)) @db.Uuid
+  name      String
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employees Employee[]
+
+  @@id([id])
+  @@unique([tenantId, id])
+  @@map("department")
+}
+
+model Employee {
+  tenantId     String      @map("tenant_id") @db.Uuid
+  id           String      @default(uuid(7)) @db.Uuid
+  number       String
+  status       String      @default("active")
+  departmentId String?     @map("department_id") @db.Uuid
+  managerId    String?     @map("manager_id") @db.Uuid
+  tenant       Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  // Composite FKs that share tenant_id: a row can only point at rows of its own tenant.
+  department   Department? @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict)
+  manager      Employee?   @relation("ManagerOf", fields: [tenantId, managerId], references: [tenantId, id], onDelete: Restrict)
+  reports      Employee[]  @relation("ManagerOf")
+  salaries     Salary[]
+
+  @@id([id])
+  @@unique([tenantId, id])
+  // Partial unique index declared in the schema (partialIndexes preview): numbers are unique among active employees.
+  @@unique([tenantId, number], map: "employee_active_number_key", where: raw("status = 'active'"))
+  @@map("employee")
+}
+
+model Salary {
+  tenantId      String    @map("tenant_id") @db.Uuid
+  id            String    @default(uuid(7)) @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+  amount        Decimal   @db.Decimal(19, 4)
+  locked        Boolean   @default(false)
+  employee      Employee  @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@id([id])
+  @@unique([tenantId, id])
+  @@map("salary")
+}

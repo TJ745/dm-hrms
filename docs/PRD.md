@@ -349,6 +349,11 @@ The owner approved every proposed default on 2026-12-08. For Q1–Q5 the default
 | D23 | Fonts: IBM Plex Sans + IBM Plex Sans Arabic + IBM Plex Mono, self-hosted on the web, embedded in PDFs, bundled in the mobile apps (DESIGN_SYSTEM §3.1) | 2026-12-08 |
 | D24 | Visual direction: teal primary on slate neutrals; light theme only in v1 (DESIGN_SYSTEM §2) | 2026-12-08 |
 | D25 | Hijri date entry only on identity-record and document expiry dates; the picker opens in Hijri for Iqama, national ID and border number (DESIGN_SYSTEM §3.3) | 2026-12-08 |
+| D26 | The npm lockfile and build output are deleted; the scaffold moves into `apps/web` (carries out D2) | 2026-12-08 |
+| D27 | Each developer uses a Neon dev branch in Frankfurt. A bootstrap script creates the four database roles (owner, app, platform, jobs) and writes their connection strings into the local `.env`. CI uses a temporary branch per run. | 2026-12-08 |
+| D28 | Local development services run in Docker Compose: **RustFS** for S3-compatible storage and **Mailpit** for email. RustFS replaces the approved MinIO, because MinIO's Docker image is no longer published. | 2026-12-08 |
+| D29 | CI on GitHub Actions; the workflow is in the repository and the remote is added later | 2026-12-08 |
+| D30 | Tooling pins and additions from Phase 4 setup: TypeScript 6.0.3 (the newest the lint tooling supports); Prisma 7.10.1 (`latest` on npm is an 8.0 release candidate); Prettier for formatting; Playwright's `playwright-core` with Chromium for PDFs (ADR-0012); Fontsource packages as the IBM Plex font files embedded in PDFs (D23) | 2026-12-08 |
 
 ---
 

@@ -1,0 +1,150 @@
+# Dm HR CI pipeline (TESTING §9). Any failure blocks the merge.
+#
+#   verify:   format → lint (boundary + RTL rules) → typecheck → unit + property + i18n parity
+#   database: Neon CI branch → bootstrap roles → migrate (owner role) →
+#             integration + isolation + RLS + integrity → build → e2e smoke → delete branch
+#   images:   Docker images for web, worker and realtime build cleanly (not pushed)
+#
+# Repository configuration (Settings → Secrets and variables → Actions):
+#   secret   NEON_API_KEY     Neon API key allowed to create and delete branches
+#   variable NEON_PROJECT_ID  the Dm HR Neon project (Frankfurt, D19)
+#   variable NEON_OWNER_ROLE  optional; the project's owner role (default neondb_owner)
+# CI branches are created from the project's default branch and always deleted.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  verify:
+    name: Lint, typecheck, unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm turbo run lint typecheck
+      # Unit + property tests, and the i18n key-parity check (@dmhr/i18n).
+      - run: pnpm turbo run test
+
+  database:
+    name: Database, integration, build, e2e smoke
+    needs: verify
+    # Secrets are not available to pull requests from forks.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Create Neon CI branch
+        id: neon
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch_name: ci/${{ github.run_id }}-${{ github.run_attempt }}
+          username: ${{ vars.NEON_OWNER_ROLE || 'neondb_owner' }}
+          database: neondb
+
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          secret="$(openssl rand -base64 32)"
+          echo "::add-mask::$secret"
+          sed -i "s|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=$secret|" .env
+
+      - name: Bootstrap database roles
+        env:
+          NEON_BOOTSTRAP_URL: ${{ steps.neon.outputs.db_url }}
+        run: |
+          pnpm db:bootstrap
+          # Mask the generated role passwords in all later log output.
+          grep -E '^DATABASE_URL_' .env | sed -E 's|^[^=]+=postgres(ql)?://[^:]+:([^@]+)@.*|\2|' \
+            | while read -r p; do echo "::add-mask::$p"; done
+
+      - name: Migrate (owner role)
+        run: pnpm db:migrate
+
+      # Isolation, RLS, integrity and auth suites; also checks the schema has no drift.
+      - name: Isolation, RLS and integrity tests
+        env:
+          # The throwaway spike database is created and dropped by the branch owner.
+          NEON_BOOTSTRAP_URL: ${{ steps.neon.outputs.db_url }}
+        run: pnpm --filter @dmhr/database spike
+
+      - name: Job queue integration tests
+        run: pnpm --filter @dmhr/worker test:integration
+
+      - name: Build web, worker and realtime
+        run: pnpm turbo run build --filter=@dmhr/web --filter=@dmhr/worker --filter=@dmhr/realtime
+
+      - name: Install Playwright browser
+        run: pnpm --filter @dmhr/web exec playwright install --with-deps --only-shell chromium
+
+      - name: E2E smoke (Arabic RTL + English LTR)
+        run: pnpm --filter @dmhr/web test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
+
+      - name: Delete Neon CI branch
+        if: always() && steps.neon.outputs.branch_id != ''
+        uses: neondatabase/delete-branch-action@v3
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch: ${{ steps.neon.outputs.branch_id }}
+
+  images:
+    name: Docker image (${{ matrix.app }})
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, worker, realtime]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          push: false
+          tags: dmhr-${{ matrix.app }}:ci
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}

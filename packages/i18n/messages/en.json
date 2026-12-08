@@ -1,0 +1,15 @@
+{
+  "app": {
+    "name": "Dm HR",
+    "tagline": "HR, attendance and payroll for Saudi companies"
+  },
+  "common": {
+    "switchLanguage": "العربية",
+    "skipToContent": "Skip to main content"
+  },
+  "setup": {
+    "title": "Project setup",
+    "body": "The platform foundation is in place. Sign-in and company workspaces arrive in the next phase.",
+    "status": "System status"
+  }
+}

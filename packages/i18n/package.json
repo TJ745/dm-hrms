@@ -1,0 +1,22 @@
+{
+  "name": "@dmhr/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./messages/*.json": "./messages/*.json"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx scripts/check-keys.ts"
+  },
+  "devDependencies": {
+    "@dmhr/config": "workspace:*",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "extends": "@dmhr/config/tsconfig/node.json",
+  "include": ["src", "scripts", "test"]
+}

@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dm HR
 
-## Getting Started
+Multi-tenant HR, attendance and payroll SaaS for companies in Saudi Arabia. Arabic-first (RTL) with full English support.
 
-First, run the development server:
+## Quick start
+
+Requires Node 24, pnpm 12.8.1 and Docker Desktop. Full instructions are in [docs/SETUP.md](docs/SETUP.md).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env        # then set BETTER_AUTH_SECRET and NEON_BOOTSTRAP_URL
+docker compose up -d        # local storage (RustFS) and mail (Mailpit)
+pnpm db:bootstrap           # database roles and connection strings
+pnpm db:migrate
+pnpm dev                    # web on http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Repository
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+A pnpm and Turborepo monorepo:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `apps/`: web (Next.js), worker, realtime and mobile (Expo)
+- `packages/`: database, auth, ui, i18n, storage, notifications and shared config
 
-## Learn More
+## Documentation
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Document | Contents |
+|---|---|
+| [PRD](docs/PRD.md) | Product requirements and the decision log |
+| [Development roadmap](docs/DEVELOPMENT_ROADMAP.md) | Phases and their status |
+| [Architecture](docs/ARCHITECTURE.md) | System design, plus ADRs in [docs/adr](docs/adr) |
+| [Database](docs/DATABASE.md) | Schema, tenancy and row-level security |
+| [Permissions](docs/PERMISSIONS.md) | Roles and access scopes |
+| [API and server actions](docs/API_AND_SERVER_ACTIONS.md) | Server interface conventions |
+| [Modules](docs/MODULES.md) and [Calculations](docs/CALCULATIONS.md) | Functional scope and payroll rules |
+| [Design system](docs/DESIGN_SYSTEM.md) | Tokens, components and RTL rules |
+| [Testing](docs/TESTING.md) | Test strategy and the CI gates |
+| [Setup](docs/SETUP.md) | Developer setup and commands |
+| [Changelog](docs/CHANGELOG.md) | Notable changes |

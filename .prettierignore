@@ -1,0 +1,20 @@
+# Generated or vendored
+pnpm-lock.yaml
+pnpm-workspace.yaml
+**/generated/
+**/.next/
+**/dist/
+**/dist-check/
+**/.turbo/
+**/coverage/
+**/playwright-report/
+**/test-results/
+**/.expo/
+**/next-env.d.ts
+
+# Approved documents are edited by hand, never reformatted.
+docs/
+**/*.md
+
+# SQL migrations are applied as written.
+**/migrations/

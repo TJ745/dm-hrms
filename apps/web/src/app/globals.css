@@ -1,0 +1,2 @@
+/* App-level styles. Design tokens live in @dmhr/ui (DESIGN_SYSTEM.md). */
+@import "@dmhr/ui/globals.css";

@@ -1,0 +1,31 @@
+# Local development services only (D28). Production uses real providers.
+# Start with: docker compose up -d
+name: dmhr-dev
+
+services:
+  storage:
+    # S3-compatible object storage (stands in for the production bucket).
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: dmhr-dev
+      RUSTFS_SECRET_KEY: dmhr-dev-secret
+      RUSTFS_CONSOLE_ENABLE: "true"
+      # Same region the app signs for (S3_REGION, Frankfurt per D19).
+      RUSTFS_REGION: eu-central-1
+    ports:
+      - "127.0.0.1:9000:9000" # S3 API
+      - "127.0.0.1:9001:9001" # web console
+    volumes:
+      - storage-data:/data
+    restart: unless-stopped
+
+  mail:
+    # Catches every email the app sends; view them at http://localhost:8025
+    image: axllent/mailpit:v1.34
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # web inbox
+    restart: unless-stopped
+
+volumes:
+  storage-data:

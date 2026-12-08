@@ -1,0 +1,11 @@
+{
+  "extends": "@dmhr/config/tsconfig/base.json",
+  "compilerOptions": {
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "jsx": "react-jsx",
+    "paths": {
+      "@dmhr/ui/*": ["./src/*"]
+    }
+  },
+  "include": ["src"]
+}

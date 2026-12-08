@@ -1,0 +1,37 @@
+{
+  "name": "@dmhr/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
+    "build": "node scripts/build.mjs",
+    "start": "node dist/index.js",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "spike:pdf": "tsx scripts/spike-pdf.ts",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "dependencies": {
+    "pg-boss": "12.41.0",
+    "zod": "4.6.7",
+    "playwright-core": "1.65.2",
+    "@fontsource/ibm-plex-sans-arabic": "5.3.1",
+    "@fontsource/ibm-plex-sans": "5.3.1"
+  },
+  "devDependencies": {
+    "@dmhr/config": "workspace:*",
+    "@types/node": "^24.19.4",
+    "esbuild": "0.28.2",
+    "eslint": "^10.16.0",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "pg": "8.23.1",
+    "@types/pg": "^8.16.0"
+  }
+}

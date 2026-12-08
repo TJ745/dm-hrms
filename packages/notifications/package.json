@@ -1,0 +1,25 @@
+{
+  "name": "@dmhr/notifications",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "dependencies": {
+    "nodemailer": "10.6.4"
+  },
+  "devDependencies": {
+    "@dmhr/config": "workspace:*",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

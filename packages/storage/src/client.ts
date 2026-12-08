@@ -1,0 +1,86 @@
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { MAGIC_BYTES_NEEDED } from "./magic";
+
+export type StorageConfig = {
+  /** Omit for AWS; set for S3-compatible services (local RustFS, other providers). */
+  endpoint?: string;
+  region: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  forcePathStyle?: boolean;
+};
+
+/** Signed URLs live at most 5 minutes (ADR-0011). */
+const MAX_URL_SECONDS = 300;
+
+export type Storage = ReturnType<typeof createStorage>;
+
+/** Private-bucket access. Callers (the DAL) authorize first; this module only signs and reads. */
+export function createStorage(config: StorageConfig) {
+  const s3 = new S3Client({
+    region: config.region,
+    endpoint: config.endpoint,
+    forcePathStyle: config.forcePathStyle ?? false,
+    credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+  });
+  const Bucket = config.bucket;
+  const ttl = (seconds: number) => Math.min(seconds, MAX_URL_SECONDS);
+
+  return {
+    s3,
+    bucket: Bucket,
+
+    /** Pre-signed PUT with content type and length fixed in the signature, so the client can't change them. */
+    presignUpload(
+      key: string,
+      contentType: string,
+      contentLength: number,
+      expiresIn = MAX_URL_SECONDS,
+    ): Promise<string> {
+      const command = new PutObjectCommand({
+        Bucket,
+        Key: key,
+        ContentType: contentType,
+        ContentLength: contentLength,
+      });
+      return getSignedUrl(s3, command, {
+        expiresIn: ttl(expiresIn),
+        signableHeaders: new Set(["content-type", "content-length"]),
+      });
+    },
+
+    /** Pre-signed GET that downloads as an attachment under the stored (database) file name. */
+    presignDownload(key: string, fileName: string, expiresIn = MAX_URL_SECONDS): Promise<string> {
+      const command = new GetObjectCommand({
+        Bucket,
+        Key: key,
+        ResponseContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+      });
+      return getSignedUrl(s3, command, { expiresIn: ttl(expiresIn) });
+    },
+
+    /** Size and declared type of a stored object, or null when it doesn't exist. */
+    async head(key: string): Promise<{ size: number; contentType: string | undefined } | null> {
+      try {
+        const res = await s3.send(new HeadObjectCommand({ Bucket, Key: key }));
+        return { size: res.ContentLength ?? 0, contentType: res.ContentType };
+      } catch (error) {
+        if ((error as { name?: string }).name === "NotFound") return null;
+        throw error;
+      }
+    },
+
+    /** First bytes of an object (ranged GET) for magic-byte checks. */
+    async readHead(key: string, bytes = MAGIC_BYTES_NEEDED): Promise<Uint8Array> {
+      const res = await s3.send(new GetObjectCommand({ Bucket, Key: key, Range: `bytes=0-${bytes - 1}` }));
+      return res.Body ? new Uint8Array(await res.Body.transformToByteArray()) : new Uint8Array();
+    },
+
+    /** Server-side write for generated documents (payslips, statements). */
+    async put(key: string, body: Uint8Array, contentType: string): Promise<void> {
+      await s3.send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType }));
+    },
+  };
+}
