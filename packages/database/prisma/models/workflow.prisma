@@ -1,0 +1,169 @@
+// Workflow engine core (DATABASE.md §3.14, MODULES O; D15). Delegation, escalation and the
+// designer UI arrive in Phase 14.
+
+model WorkflowDefinition {
+  tenantId    String   @map("tenant_id") @db.Uuid
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// Company the definition applies to, or null for the whole tenant (FK with companies, Phase 7).
+  companyId   String?  @map("company_id") @db.Uuid
+  subjectType String   @map("subject_type")
+  nameAr      String   @map("name_ar")
+  nameEn      String   @map("name_en")
+  /// Higher wins when several definitions match a subject.
+  priority    Int      @default(0)
+  /// Condition that selects this definition (Zod-validated, see @dmhr/workflows).
+  condition   Json?
+  active      Boolean  @default(true)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant   Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  versions WorkflowDefinitionVersion[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, subjectType, active])
+  @@map("workflow_definition")
+}
+
+model WorkflowDefinitionVersion {
+  tenantId      String    @map("tenant_id") @db.Uuid
+  id            String    @id @default(uuid(7)) @db.Uuid
+  definitionId  String    @map("definition_id") @db.Uuid
+  version       Int
+  /// Ordered steps (resolver, mode, SLA hours, skip condition, fallback).
+  steps         Json
+  schemaVersion Int       @default(1) @map("schema_version")
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  definition WorkflowDefinition @relation(fields: [tenantId, definitionId], references: [tenantId, id], onDelete: Restrict)
+  instances  WorkflowInstance[]
+
+  @@unique([tenantId, id])
+  @@unique([definitionId, version])
+  @@map("workflow_definition_version")
+}
+
+enum WorkflowInstanceStatus {
+  pending
+  approved
+  rejected
+  cancelled
+  changes_requested
+
+  @@map("workflow_instance_status")
+}
+
+model WorkflowInstance {
+  tenantId              String                 @map("tenant_id") @db.Uuid
+  id                    String                 @id @default(uuid(7)) @db.Uuid
+  subjectType           String                 @map("subject_type")
+  /// Polymorphic: integrity is kept by the engine; each subject table points back.
+  subjectId             String                 @map("subject_id") @db.Uuid
+  definitionVersionId   String                 @map("definition_version_id") @db.Uuid
+  /// Copy of the steps this instance follows, plus the subject attributes it was evaluated on.
+  snapshot              Json
+  status                WorkflowInstanceStatus @default(pending)
+  currentStep           Int                    @default(0) @map("current_step")
+  requesterMembershipId String                 @map("requester_membership_id") @db.Uuid
+  completedAt           DateTime?              @map("completed_at") @db.Timestamptz
+  version               Int                    @default(1)
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant            Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  definitionVersion WorkflowDefinitionVersion @relation(fields: [tenantId, definitionVersionId], references: [tenantId, id], onDelete: Restrict)
+  requester         TenantMembership          @relation(fields: [tenantId, requesterMembershipId], references: [tenantId, id], onDelete: Restrict)
+  tasks             WorkflowTask[]
+  actions           WorkflowAction[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, subjectType, subjectId], map: "workflow_instance_pending_key", where: raw("status = 'pending'"))
+  @@index([tenantId, subjectType, subjectId])
+  @@map("workflow_instance")
+}
+
+enum WorkflowTaskStatus {
+  open
+  completed
+  skipped
+  cancelled
+  expired
+
+  @@map("workflow_task_status")
+}
+
+enum WorkflowOutcome {
+  approved
+  rejected
+  changes_requested
+
+  @@map("workflow_outcome")
+}
+
+model WorkflowTask {
+  tenantId                  String             @map("tenant_id") @db.Uuid
+  id                        String             @id @default(uuid(7)) @db.Uuid
+  instanceId                String             @map("instance_id") @db.Uuid
+  stepIndex                 Int                @map("step_index")
+  assigneeMembershipId      String             @map("assignee_membership_id") @db.Uuid
+  /// Set by delegation (Phase 14) and reassignment: who the task was originally for.
+  delegatedFromMembershipId String?            @map("delegated_from_membership_id") @db.Uuid
+  status                    WorkflowTaskStatus @default(open)
+  outcome                   WorkflowOutcome?
+  dueAt                     DateTime?          @map("due_at") @db.Timestamptz
+  escalationLevel           Int                @default(0) @map("escalation_level")
+  completedAt               DateTime?          @map("completed_at") @db.Timestamptz
+  version                   Int                @default(1)
+  createdAt                 DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  instance WorkflowInstance @relation(fields: [tenantId, instanceId], references: [tenantId, id], onDelete: Restrict)
+  assignee TenantMembership @relation(fields: [tenantId, assigneeMembershipId], references: [tenantId, id], onDelete: Restrict)
+  actions  WorkflowAction[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, assigneeMembershipId, status])
+  @@index([tenantId, instanceId])
+  @@map("workflow_task")
+}
+
+enum WorkflowActionType {
+  submit
+  approve
+  reject
+  request_changes
+  reassign
+  delegate
+  cancel
+  escalate
+  resubmit
+  skip
+
+  @@map("workflow_action_type")
+}
+
+/// Append-only (INSERT and SELECT only, by grant): the immutable approval history.
+model WorkflowAction {
+  tenantId               String             @map("tenant_id") @db.Uuid
+  id                     String             @id @default(uuid(7)) @db.Uuid
+  instanceId             String             @map("instance_id") @db.Uuid
+  taskId                 String?            @map("task_id") @db.Uuid
+  /// Null for actions taken by the system (e.g. a skipped self-approval step).
+  actorMembershipId      String?            @map("actor_membership_id") @db.Uuid
+  onBehalfOfMembershipId String?            @map("on_behalf_of_membership_id") @db.Uuid
+  action                 WorkflowActionType
+  comment                String?
+  at                     DateTime           @default(now()) @db.Timestamptz
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  instance WorkflowInstance  @relation(fields: [tenantId, instanceId], references: [tenantId, id], onDelete: Restrict)
+  task     WorkflowTask?     @relation(fields: [tenantId, taskId], references: [tenantId, id], onDelete: Restrict)
+  actor    TenantMembership? @relation(fields: [tenantId, actorMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, instanceId, at])
+  @@map("workflow_action")
+}

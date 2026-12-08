@@ -8,6 +8,16 @@ const serverSchema = z.object({
   APP_URL: z.url(),
   DATABASE_URL_APP: z.url({ protocol: /^postgres(ql)?$/ }),
   DATABASE_URL_PLATFORM: z.url({ protocol: /^postgres(ql)?$/ }),
+  /** BetterAuth: signs cookies and encrypts two-factor secrets (ADR-0005). */
+  BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
+  /** Signs the short-lived tickets the browser shows the realtime server (ADR-0008). */
+  REALTIME_TICKET_SECRET: z.string().min(32, "must be at least 32 characters"),
+  NEXT_PUBLIC_REALTIME_URL: z.url(),
+  /**
+   * How many proxies in front of the app append to X-Forwarded-For. The client address is read
+   * that many entries from the right, so a forged header can't dodge per-IP rate limits.
+   */
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;

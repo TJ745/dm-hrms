@@ -6,6 +6,10 @@ const schema = z.object({
   REALTIME_PORT: z.coerce.number().int().positive().default(4001),
   // Browsers may only connect from the web app's origin.
   APP_URL: z.url(),
+  // Verifies the one-minute tickets the web app signs (ADR-0008). Shared with web.
+  REALTIME_TICKET_SECRET: z.string().min(32, "must be at least 32 characters"),
+  // The app role (no BYPASSRLS). Realtime only LISTENs; it never reads tables.
+  DATABASE_URL_APP: z.url(),
 });
 
 export type RealtimeEnv = z.infer<typeof schema>;

@@ -38,6 +38,46 @@ export default defineConfig([
               group: ["@dmhr/database", "@dmhr/database/*"],
               message: "Only DAL modules in src/server may import @dmhr/database.",
             },
+            {
+              group: ["@/server/platform/*", "**/server/platform/*"],
+              message: "The platform client bypasses RLS: only src/server/platform/** may use it (ARCHITECTURE §6.2).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // ARCHITECTURE §6.2: the platform client (BYPASSRLS) is reachable only through
+    // src/server/platform/**, which exposes narrow lookups to the DAL.
+    files: ["src/server/**/*.{ts,tsx}"],
+    ignores: ["src/server/platform/**", "src/server/dal/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/server/platform/*", "**/server/platform/*", "./platform/*", "../platform/*"],
+              message:
+                "The platform client bypasses RLS: only DAL modules may call the narrow lookups in src/server/platform.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/server/dal/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/server/platform/db", "../platform/db", "**/platform/db"],
+              message: "Use the narrow lookups in src/server/platform/lookups; never the platform client itself.",
+            },
           ],
         },
       ],

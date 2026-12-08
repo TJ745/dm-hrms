@@ -16,7 +16,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "postinstall": "pnpm run generate",
-    "spike": "tsx spikes/run.ts"
+    "spike": "tsx spikes/run.ts",
+    "permissions:sql": "tsx scripts/permission-catalogue-sql.ts",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:db": "tsx scripts/test-db.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
@@ -32,6 +35,7 @@
     "prisma": "7.10.1",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "@dmhr/permissions": "workspace:*"
   }
 }

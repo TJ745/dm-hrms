@@ -1,0 +1,120 @@
+import { Alert, AlertDescription } from "@dmhr/ui/components/alert";
+import { InfoIcon, TriangleAlertIcon } from "lucide-react";
+import { getTranslations } from "next-intl/server";
+import { LocaleSwitch } from "@/components/locale-switch";
+import { MobileNav } from "@/components/shell/mobile-nav";
+import type { NavItem } from "@/components/shell/nav";
+import { NotificationBell } from "@/components/shell/notification-bell";
+import { SidebarNav } from "@/components/shell/sidebar-nav";
+import { UserMenu } from "@/components/shell/user-menu";
+import { serverEnv } from "@/env";
+import { allows, type TenantContext } from "@/server/context";
+import { unreadCount } from "@/server/dal/notifications";
+import { countMyOpenTasks } from "@/server/dal/workflow";
+import { appDb } from "@/server/db";
+import { getSession } from "@/server/session";
+import { getTenantContext } from "@/server/tenant-context";
+
+const DAY_MS = 86_400_000;
+
+function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number): NavItem[] {
+  const base = `/${ctx.tenantSlug}`;
+  const items: NavItem[] = [
+    { href: base, label: t("home"), icon: "home", exact: true },
+    { href: `${base}/approvals`, label: t("approvals"), icon: "approvals", count: openTasks },
+    { href: `${base}/notifications`, label: t("notifications"), icon: "notifications" },
+  ];
+  if (["user.view", "user.manage", "user.invite", "role.assign"].some((c) => allows(ctx, c as "user.view"))) {
+    items.push({ href: `${base}/members`, label: t("members"), icon: "members" });
+  }
+  if (["role.manage", "role.assign", "user.invite", "user.view"].some((c) => allows(ctx, c as "role.manage"))) {
+    items.push({ href: `${base}/roles`, label: t("roles"), icon: "roles" });
+  }
+  if (allows(ctx, "audit.view")) items.push({ href: `${base}/audit`, label: t("audit"), icon: "audit" });
+  if (allows(ctx, "audit.login.view")) items.push({ href: `${base}/access`, label: t("access"), icon: "access" });
+  return items;
+}
+
+/**
+ * The tenant app shell (DESIGN_SYSTEM §8). The context is resolved once per request: not a
+ * member → 404, deactivated or suspended → 403 (ARCHITECTURE §5.2).
+ */
+export default async function TenantLayout({ children, params }: LayoutProps<"/[tenantSlug]">) {
+  const { tenantSlug } = await params;
+  const ctx = await getTenantContext(tenantSlug);
+  const session = (await getSession())!;
+  const [unread, openTasks, t, tShell] = await Promise.all([
+    unreadCount(appDb(), ctx),
+    ctx.restricted ? Promise.resolve(0) : countMyOpenTasks(appDb(), ctx),
+    getTranslations("nav"),
+    getTranslations("shell"),
+  ]);
+  const items = navFor(ctx, t, openTasks);
+  const daysLeft =
+    ctx.tenantStatus === "trialing" && ctx.trialEndsAt
+      ? Math.max(0, Math.ceil((ctx.trialEndsAt.getTime() - ctx.now().getTime()) / DAY_MS))
+      : null;
+
+  return (
+    <div className="flex min-h-dvh">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2"
+      >
+        {tShell("skipToContent")}
+      </a>
+      <aside className="hidden w-60 shrink-0 flex-col gap-6 bg-sidebar px-3 py-5 lg:flex">
+        <div className="px-3">
+          <p className="text-caption text-teal-300">{tShell("product")}</p>
+          <p className="truncate font-semibold text-white" title={ctx.tenantName}>
+            {ctx.tenantName}
+          </p>
+        </div>
+        <SidebarNav items={items} label={tShell("navLabel")} />
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 items-center gap-2 border-b bg-card px-4 lg:px-7">
+          <MobileNav
+            items={items}
+            title={ctx.tenantName}
+            labels={{ open: tShell("openNav"), close: tShell("closeNav"), nav: tShell("navLabel") }}
+          />
+          <p className="truncate font-semibold lg:hidden">{ctx.tenantName}</p>
+          <div className="ms-auto flex items-center gap-1">
+            <LocaleSwitch />
+            <NotificationBell
+              slug={ctx.tenantSlug}
+              unread={unread}
+              realtimeUrl={serverEnv().NEXT_PUBLIC_REALTIME_URL}
+              labels={{ title: tShell("notifications"), unread: tShell("unreadNotifications", { count: unread }) }}
+            />
+            <UserMenu
+              name={session.user.name}
+              email={session.user.email}
+              labels={{
+                menu: tShell("userMenu"),
+                account: tShell("account"),
+                switchWorkspace: tShell("switchWorkspace"),
+                signOut: tShell("signOut"),
+              }}
+            />
+          </div>
+        </header>
+        {ctx.restricted ? (
+          <Alert variant="warning" role="alert" className="rounded-none border-x-0 border-t-0">
+            <TriangleAlertIcon aria-hidden />
+            <AlertDescription>{tShell("suspendedOwner")}</AlertDescription>
+          </Alert>
+        ) : daysLeft !== null ? (
+          <Alert variant="info" className="rounded-none border-x-0 border-t-0">
+            <InfoIcon aria-hidden />
+            <AlertDescription>{tShell("trial", { days: daysLeft })}</AlertDescription>
+          </Alert>
+        ) : null}
+        <main id="main" className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-6 px-4 py-6 lg:px-7">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

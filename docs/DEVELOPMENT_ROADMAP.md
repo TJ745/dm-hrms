@@ -15,8 +15,9 @@
 | 2 | Architecture and database design | ✅ Approved 2026-12-08 |
 | 3 | UI/UX and design system | ✅ Approved 2026-12-08 |
 | 4 | Project setup and infrastructure | ✅ Approved 2026-12-08 |
-| 5 | Authentication, tenancy and permissions | ⏭ Next |
-| 6–18 | — | ⏳ Not started |
+| 5 | Authentication, tenancy and permissions | ✅ Approved 2026-12-08 |
+| 6 | SaaS administration and subscriptions | ⏭ Next |
+| 7–18 | — | ⏳ Not started |
 
 ## Phases
 

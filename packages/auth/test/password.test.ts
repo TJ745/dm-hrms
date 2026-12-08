@@ -5,7 +5,7 @@ describe("Argon2id password hashing", () => {
   it("produces an Argon2id hash with the configured parameters and a random salt", async () => {
     const a = await hashPassword("correct horse battery staple");
     const b = await hashPassword("correct horse battery staple");
-    expect(a).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+    expect(a).toMatch(/^\$argon2id\$v=19\$m=65536,t=3,p=1\$/);
     expect(a).not.toBe(b);
     expect(a).not.toContain("correct horse");
   });

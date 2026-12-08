@@ -1,0 +1,6 @@
+// Zod schemas shared by web, mobile and worker (ARCHITECTURE §4). Pure: no I/O, no env.
+export * from "./common";
+export * from "./tenant";
+export * from "./auth";
+export * from "./access";
+export * from "./workflow";

@@ -84,10 +84,10 @@ Prisma schema files (`packages/database/prisma/models/`): `platform.prisma`, `au
 ### 3.1 Identity: BetterAuth (class A or U)
 | Table | Key columns | Notes |
 |---|---|---|
-| `user` (A) | email (unique, nullable), email_verified, phone_number (unique, nullable), phone_number_verified, name, image, **locale**, **digit_preference**, **show_hijri** | Global identity. Must have an email or a phone (CHECK). Exact columns follow BetterAuth plus its phone-number and 2FA plugins; Dm HR adds the preference fields |
+| `user` (A) | email (unique, **required**), email_verified, name, image, two_factor_enabled, **locale**, **digit_preference**, **show_hijri** | Global identity. Login is email only for now (D31); phone columns return with phone login. Exact columns follow BetterAuth plus its 2FA plugin; Dm HR adds the preference fields |
 | `session` (A) | user_id, token (unique), expires_at, ip, user_agent | Revocable |
 | `account` (A) | user_id, provider_id, password (Argon2id hash) | Credential store |
-| `verification` (A) | identifier, value, expires_at | Email and phone verification, reset tokens |
+| `verification` (A) | identifier, value, expires_at | Email verification, reset and one-time codes (D32) |
 | `two_factor` (A) | user_id, secret (encrypted), backup_codes (encrypted) | TOTP |
 | `login_event` (U) | user_id, at, ip, user_agent, method, outcome | User-level login history |
 | `push_device` (U) | user_id, expo_push_token (unique), platform, app_version, last_seen_at | |
@@ -111,8 +111,8 @@ Prisma schema files (`packages/database/prisma/models/`): `platform.prisma`, `au
 | Table | Class | Key columns | Constraints and notes |
 |---|---|---|---|
 | `tenant` | TM | slug (unique, URL-safe, reserved words blocked), name, status (`pending_verification`, `trialing`, `active`, `past_due`, `suspended`, `cancelled`, `purged`), trial_ends_at, default_locale, suspended_reason, cancelled_at, purge_after | |
-| `tenant_membership` (v) | TM | tenant_id, user_id, status (`invited`, `active`, `deactivated`), employee_id (nullable), is_support_grant, expires_at | `UNIQUE(tenant_id, user_id)`; `UNIQUE(tenant_id, employee_id) WHERE employee_id IS NOT NULL` |
-| `invitation` | T | tenant_id, email or phone, token_hash, role_grants jsonb, employee_id, expires_at, accepted_at, revoked_at | The token is stored only as a hash |
+| `tenant_membership` (v) | TM | tenant_id, user_id, status (`invited`, `active`, `deactivated`), employee_id (nullable), is_support_grant, **sessions_revoked_at**, expires_at | `UNIQUE(tenant_id, user_id)`; `UNIQUE(tenant_id, employee_id) WHERE employee_id IS NOT NULL`. `sessions_revoked_at` (Phase 5): sessions created before it no longer open this tenant, so suspending a member ends their access here without signing them out of other workspaces |
+| `invitation` | T | tenant_id, email, token_hash, role_grants jsonb, employee_id, expires_at, accepted_at, revoked_at | The token is stored only as a hash. Valid for 7 days. One open invitation per address: `UNIQUE(tenant_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL` |
 | `subscription` (v) | T | tenant_id, plan_version_id, status, current_period_start/end, cancel_at_period_end, provider, provider_customer_ref, provider_subscription_ref | One subscription per tenant (unique) |
 | `tenant_feature_override` | T | feature_code, enabled, reason, set_by_platform_user | Writable by platform only (grant) |
 | `tenant_limit_override` | T | limit_code, value, reason | Same |
@@ -143,9 +143,9 @@ Prisma schema files (`packages/database/prisma/models/`): `platform.prisma`, `au
 | Table | Class | Key columns | Notes |
 |---|---|---|---|
 | `permission` | G | code (PK, `module.resource.action`), module, sensitive, implies text[] | Seeded from `packages/permissions` |
-| `role` (v) | T | name_ar/en, description, template_code (nullable), is_owner_role, active | `UNIQUE(tenant_id, name_en)` |
+| `role` (v) | T | name_ar/en, description, template_code (nullable), is_owner_role, **sensitive_opt_in**, active | `UNIQUE(tenant_id, name_en)`; one owner role per tenant (`UNIQUE(tenant_id) WHERE is_owner_role`). The owner role's permissions are computed in code (every permission), not stored as rows. `sensitive_opt_in` marks roles whose sensitive permissions apply only when an assignment includes them |
 | `role_permission` | T | role_id, permission_code | `UNIQUE(role_id, permission_code)` |
-| `membership_role` | T | membership_id, role_id, scope_type (`tenant`, `company`, `branch`, `department`), company_id, branch_id, department_id | CHECK: exactly the column matching `scope_type` is set (all null for `tenant`). Real composite foreign keys, not a polymorphic ID |
+| `membership_role` | T | membership_id, role_id, scope_type (`tenant`, `company`, `branch`, `department`), company_id, branch_id, department_id, **include_sensitive** | CHECK: exactly the column matching `scope_type` is set (all null for `tenant`). Real composite foreign keys, not a polymorphic ID. One assignment per role and scope (a partial unique index per scope type). `include_sensitive`: the assignment carries the role's sensitive permissions (PERMISSIONS.md §5) |
 | `tenant_access_event` | T | membership_id, session_id, at, ip, user_agent | Tenant-visible login history: the first access per session per tenant |
 
 The "own reporting line" (manager) and "self" (employee) scopes are **implicit**: they come from the membership's employee link and the reporting hierarchy, and are not stored as rows (PERMISSIONS.md §3).
@@ -268,7 +268,7 @@ The "own reporting line" (manager) and "self" (employee) scopes are **implicit**
 | Table | Class | Key columns | Notes |
 |---|---|---|---|
 | `audit_log` | T | occurred_at, actor_type (`user`, `system`, `support`, `platform`), actor_user_id, actor_membership_id, action, entity_type, entity_id, changes jsonb (before and after for changed fields), ip, user_agent, request_id | **Append-only** (`INSERT`/`SELECT` only). Indexes `(tenant_id, entity_type, entity_id)` and `(tenant_id, occurred_at)`. Viewing needs `audit.view` |
-| `outbox_event` | T* | type, payload jsonb, available_at, processed_at, attempts, last_error | *`dmhr_app` may insert. The relay reads and updates through `dmhr_platform` |
+| `outbox_event` | T* | tenant_id (**nullable**), type, payload jsonb, available_at, processed_at, attempts, last_error | *`dmhr_app` may only insert, for its own tenant or with no tenant (identity events such as verification email and session revocation): `WITH CHECK (tenant_id IS NOT DISTINCT FROM app_tenant())`. No `RETURNING`, since there's no read policy. The relay reads and updates through `dmhr_platform`. Index on `available_at WHERE processed_at IS NULL` |
 | `idempotency_key` | T | scope, key, request_hash, response jsonb, expires_at | `UNIQUE(tenant_id, scope, key)` |
 | `import_batch` | T | kind, file_id, status, summary jsonb, errors_file_id | |
 | `export_job` | T | kind, params jsonb, status, file_id, requested_by, expires_at | |
@@ -347,11 +347,11 @@ Added as hand-written SQL inside Prisma migrations (ARCHITECTURE §10.1):
 | Mechanism | Where |
 |---|---|
 | `btree_gist` exclusion constraints `EXCLUDE USING gist (tenant_id WITH =, employee_id WITH =, daterange(effective_from, effective_to, '[)') WITH &&)` | `employment_record`, `employee_salary`, `employee_bank_account`, `schedule_assignment` (plus layer), `leave_policy_assignment`, `si_rate`, `leave_request` (active statuses), `holiday` |
-| Partial unique indexes | Open employment period, open regular payroll run, active loan schedule version, pending workflow instance, identity numbers of active employees, membership–employee link, non-reversed settlement |
+| Partial unique indexes | Open employment period, open regular payroll run, active loan schedule version, pending workflow instance, identity numbers of active employees, membership–employee link, non-reversed settlement, one owner role per tenant, one open invitation per address, one role assignment per scope |
 | **Immutability triggers** (raise an error on `UPDATE`/`DELETE` when the parent is locked) | `payroll_run_employee`, `payslip_line`, `payslip` (run `locked`, `paid` or `reversed`); `settlement_line` (settlement locked); `loan_installment` (`deducted`); `attendance_day` (`payroll_locked`); `invoice` (issued); `attendance_event` (only the void columns, once) |
 | Status-transition trigger | `payroll_run`: only the allowed transitions (§7.2 of CALCULATIONS), e.g. `locked → paid` and `locked → reversed`; no edits to totals once locked |
 | Append-only through grants (`REVOKE UPDATE, DELETE`) | `audit_log`, `workflow_action`, `leave_ledger_entry`, `document_version` |
-| CHECK constraints | `membership_role` scope columns, `document` owner, `user` has email or phone, non-negative money where required, `effective_to > effective_from`, `delegation` not to oneself |
+| CHECK constraints | `membership_role` scope columns, `document` owner, non-negative money where required, `effective_to > effective_from`, `delegation` not to oneself |
 
 ---
 

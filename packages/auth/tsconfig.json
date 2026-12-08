@@ -1,4 +1,4 @@
 {
   "extends": "@dmhr/config/tsconfig/node.json",
-  "include": ["src", "test", "spikes", "vitest.config.ts"]
+  "include": ["src", "test", "spikes", "vitest.config.ts", "vitest.integration.config.ts"]
 }

@@ -5,6 +5,14 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-08 — Phase 5: authentication, tenancy and permissions:
+  - **Sign-in.** Email and password with Argon2id (m = 64 MiB, t = 3). Signup with a 6-digit emailed code, which creates a trialing workspace and its account owner (D31–D33). Password reset by emailed code. Two-step verification with an authenticator app, an emailed code or backup codes. Session list and revocation, password change, sign-in history, new-device notices.
+  - **Tenancy.** Workspace routing (`/{slug}`), workspace selection and creation, tenant context resolved on every request, suspended-tenant and suspended-member handling, RLS on every tenant table.
+  - **Access control.** Roles from templates, a role editor with sensitive-permission opt-in, scoped role assignments, invitations by email (7 days), member suspension, the no-escalation rule with its self and team clarifications.
+  - **Workflow and notifications.** The core approval engine (sequential and parallel steps, delegation, reassignment, cancel, request changes and resubmit, idempotent decisions), the approvals inbox, in-app notifications with live updates.
+  - **Audit and limits.** Same-transaction audit log with a viewer, tenant access history, Postgres-backed rate limits for every auth action.
+  - **Services.** The outbox relay and email and realtime handlers in the worker. The realtime server with signed 60-second tickets and Postgres `LISTEN`.
+  - **Tests.** `pnpm test:integration` (throwaway database: isolation, RLS, permissions, escalation, sessions, workflow, auth, outbox, realtime) and e2e flows for signup, invitation and two-step sign-in in Arabic and English, with axe.
 - 2026-12-08 — Phase 4 project setup. All eight technical spikes passed:
   - **Workspace.** pnpm and Turborepo monorepo, with the scaffold moved to `apps/web`. Shared TypeScript and ESLint configs, including the env, DAL-boundary and logical-CSS rules. Prettier.
   - **Database.** Prisma 7 with the foundation migration, `withTenant`, and a Neon role bootstrap script.
@@ -18,6 +26,7 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 - 2026-12-08 — Phase 1 documentation drafts: `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md`.
 
 ### Decided
+- 2026-12-08 — Phase 5 approved: authentication, tenancy, permissions, the core workflow engine and in-app notifications; the isolation and permission suites pass. D31 (email-only login), D32 (one-time codes by email), D33 (partial self-service signup) and the implementation decisions in ARCHITECTURE §19 approved.
 - 2026-12-08 — Phase 4 approved: monorepo, infrastructure, CI workflow and test harness; all eight spikes passed (ARCHITECTURE §18.1).
 - 2026-12-08 — Phase 4 decisions: D26, D27 and D29 approved from the setup answers; D28 (RustFS and Mailpit for local services) and D30 (tooling pins and additions) approved.
 - 2026-12-08 — Phase 0 decisions D1–D17 approved (see the decision log in [PRD.md §15](PRD.md#15-decision-log)). Target market: Saudi Arabia only.

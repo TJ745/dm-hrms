@@ -1,0 +1,26 @@
+// In-app notifications (DATABASE.md §3.16, MODULES P; D15). Rendered in the reader's
+// language at display time from a message key and parameters. Email, push and per-category
+// preferences arrive with their channels.
+
+model Notification {
+  tenantId              String    @map("tenant_id") @db.Uuid
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  recipientMembershipId String    @map("recipient_membership_id") @db.Uuid
+  category              String
+  /// i18n key under notifications.events, e.g. workflow.taskAssigned
+  eventCode             String    @map("event_code")
+  params                Json      @default("{}")
+  entityType            String?   @map("entity_type")
+  entityId              String?   @map("entity_id") @db.Uuid
+  /// Path inside the tenant, without the slug, e.g. /approvals/<id>
+  linkPath              String?   @map("link_path")
+  readAt                DateTime? @map("read_at") @db.Timestamptz
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  recipient TenantMembership @relation(fields: [tenantId, recipientMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, recipientMembershipId, readAt, createdAt(sort: Desc)])
+  @@map("notification")
+}

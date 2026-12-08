@@ -87,7 +87,7 @@ Platform
 - Positions, designations and grades are defined per company in v1.
 
 ### 3.2 Users and memberships
-- A **User** is a global identity (email and/or phone, password, sessions).
+- A **User** is a global identity (email, password, sessions). Phone login is postponed (D31).
 - A **Tenant membership** links a user to a tenant and has a status: invited, active or deactivated.
 - An **Employee** record may be linked to a membership. Employees don't need a login (decision D7). Logins without an employee record are allowed for roles such as an external accountant.
 - A user who belongs to several tenants picks the active tenant after login. Tenant URLs are path-based: `/{tenantSlug}/...` (decision D4).
@@ -223,7 +223,7 @@ The mobile apps serve **employees and managers** (decision D14). Administration 
 
 | Area | Capabilities |
 |---|---|
-| Authentication | Login with email or phone and password, password reset, optional biometric unlock of the stored session (Face ID / fingerprint) |
+| Authentication | Login with email and password (phone login postponed, D31), password reset, optional biometric unlock of the stored session (Face ID / fingerprint) |
 | Attendance | Check in/out with GPS and geofence validation, rotating-QR scan, breaks, my attendance history, correction requests |
 | Leave | Balances, apply, cancel, history, team calendar (managers) |
 | Payroll | Payslip list and PDF view/download |
@@ -330,7 +330,7 @@ The owner approved every proposed default on 2026-12-08. For Q1–Q5 the default
 | D4 | Path-based tenant routing `/{tenantSlug}/…` | 2026-12-08 |
 | D5 | Shared database, `tenantId` on every tenant record, composite FKs, PostgreSQL RLS | 2026-12-08 |
 | D6 | BetterAuth handles identity only; tenancy, memberships and RBAC live in Dm HR's own tables | 2026-12-08 |
-| D7 | Login with email or phone; a login is optional for each employee | 2026-12-08 |
+| D7 | Login with email or phone; a login is optional for each employee. *Amended by D31: email only for now.* | 2026-12-08 |
 | D8 | Platform admin inside the web app under `/platform` with mandatory 2FA; support access only with tenant consent, audited | 2026-12-08 |
 | D9 | Currency per company (SAR); monthly pay frequency in v1; configurable proration; rounding to 2 decimals per line | 2026-12-08 |
 | D10 | Web, realtime and worker services hosted on one container platform | 2026-12-08 |
@@ -343,7 +343,7 @@ The owner approved every proposed default on 2026-12-08. For Q1–Q5 the default
 | D17 | Payroll supports a **configurable social-insurance contribution** (employee and employer percentages, eligibility rules, wage base, cap and floor, effective-dated rates) with a Saudi preset. This is not a GOSI integration. | 2026-12-08 |
 | D18 | Open questions Q1–Q12 resolved with their proposed defaults (§14). Flexible core-hours shifts are **not** in v1, because they weren't in the master prompt. | 2026-12-08 |
 | D19 | Data residency (resolves Q4): database, app hosting and storage in **Frankfurt (aws-eu-central-1)**, since Neon has no Middle East region. PDPL transfer safeguards (processor agreements and SCCs, transfer risk assessment, privacy-notice disclosure) completed before launch. Production compute always on. Standard Postgres only, so a Saudi-hosted deployment stays possible (ADR-0006) | 2026-12-08 |
-| D20 | A Saudi-licensed SMS provider for phone verification, OTP and reset, chosen in Phase 5 | 2026-12-08 |
+| D20 | A Saudi-licensed SMS provider for phone verification, OTP and reset, chosen in Phase 5. *Deferred by D32.* | 2026-12-08 |
 | D21 | Employee numbers unique **per tenant**, with a prefix per company; unchanged through transfers and rehires | 2026-12-08 |
 | D22 | Additional test tooling: fast-check, @axe-core/playwright, jest-expo + React Native Testing Library, k6 (Phase 17) | 2026-12-08 |
 | D23 | Fonts: IBM Plex Sans + IBM Plex Sans Arabic + IBM Plex Mono, self-hosted on the web, embedded in PDFs, bundled in the mobile apps (DESIGN_SYSTEM §3.1) | 2026-12-08 |
@@ -354,6 +354,9 @@ The owner approved every proposed default on 2026-12-08. For Q1–Q5 the default
 | D28 | Local development services run in Docker Compose: **RustFS** for S3-compatible storage and **Mailpit** for email. RustFS replaces the approved MinIO, because MinIO's Docker image is no longer published. | 2026-12-08 |
 | D29 | CI on GitHub Actions; the workflow is in the repository and the remote is added later | 2026-12-08 |
 | D30 | Tooling pins and additions from Phase 4 setup: TypeScript 6.0.3 (the newest the lint tooling supports); Prisma 7.10.1 (`latest` on npm is an 8.0 release candidate); Prettier for formatting; Playwright's `playwright-core` with Chromium for PDFs (ADR-0012); Fontsource packages as the IBM Plex font files embedded in PDFs (D23) | 2026-12-08 |
+| D31 | Login is **email only** for now. Phone-number login and phone verification are postponed; every login has an email. Amends D7 (a login stays optional per employee). | 2026-12-08 |
+| D32 | One-time codes (email verification, password reset, email-based two-factor) are sent **by email**. No SMS provider is needed for now; D20 is deferred until phone login returns. | 2026-12-08 |
+| D33 | Self-service signup ships in Phase 5 in part: user, email verification, tenant (trialing) and the account-owner membership. Phase 6 adds the subscription and Phase 7 the first company and onboarding wizard to the same flow. | 2026-12-08 |
 
 ---
 

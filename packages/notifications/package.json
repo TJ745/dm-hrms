@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./realtime": "./src/realtime.ts"
   },
   "scripts": {
     "lint": "eslint .",
@@ -13,7 +14,8 @@
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
-    "nodemailer": "10.6.4"
+    "nodemailer": "10.6.4",
+    "@dmhr/i18n": "workspace:*"
   },
   "devDependencies": {
     "@dmhr/config": "workspace:*",

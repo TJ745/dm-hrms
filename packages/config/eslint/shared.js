@@ -8,6 +8,7 @@ const envReaders = [
   "**/scripts/**",
   "**/spikes/**",
   "**/test/**",
+  "**/e2e/**",
   "**/*.test.ts",
 ];
 

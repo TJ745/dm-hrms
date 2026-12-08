@@ -1,5 +1,6 @@
 import { directions, isLocale, defaultLocale } from "@dmhr/i18n";
 import { DirectionProvider } from "@dmhr/ui/components/direction-provider";
+import { Toaster } from "@dmhr/ui/components/sonner";
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
@@ -26,7 +27,7 @@ const plexMono = IBM_Plex_Mono({
   display: "swap",
 });
 
-// <html lang dir> comes from the user's locale (a cookie until profiles exist), and the
+// <html lang dir> comes from the user's locale (profile, then cookie), and the
 // locale isn't in the URL (ARCHITECTURE §5.1), so every page is request-bound. This opts the
 // app out of static-shell validation; pages still stream with <Suspense> (Phase 4 finding).
 export const instant = false;
@@ -45,7 +46,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang={locale} dir={dir} className={`${plexSans.variable} ${plexArabic.variable} ${plexMono.variable}`}>
       <body>
         <NextIntlClientProvider>
-          <DirectionProvider dir={dir}>{children}</DirectionProvider>
+          <DirectionProvider dir={dir}>
+            {children}
+            <Toaster position={dir === "rtl" ? "bottom-left" : "bottom-right"} dir={dir} />
+          </DirectionProvider>
         </NextIntlClientProvider>
       </body>
     </html>

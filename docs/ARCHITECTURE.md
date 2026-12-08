@@ -212,16 +212,17 @@ The tenant context includes the effective **features and limits** (plan defaults
 
 ### 7.1 BetterAuth responsibilities
 - Identity only: `user`, `session`, `account`, `verification` and 2FA tables (the Prisma adapter).
-- **Email and password**, with **Argon2id** through custom `hash`/`verify` functions (`@node-rs/argon2`). Starting parameters follow the OWASP baseline (m = 19 MiB, t = 2, p = 1). They are benchmarked and tuned in Phase 5 so a hash takes roughly 100–250 ms on production hardware.
-- **Email verification** and **password reset** (single-use tokens with an expiry).
-- **Phone number** sign-in (D7) through the phone-number plugin. Verifying the phone and resetting a password by phone **need an SMS provider** (D20).
+- **Email and password**, with **Argon2id** through custom `hash`/`verify` functions (`@node-rs/argon2`). Phase 5 set **m = 64 MiB, t = 3, p = 1** (RFC 9106's second recommended setting, above the OWASP baseline of m = 19 MiB, t = 2). A hash takes about 111 ms on one core of the development machine, inside the 100–250 ms target; the parameters are re-measured on the production hosts in Phase 18. Each hash records its own parameters, so changing them never breaks existing passwords.
+- **Email verification** and **password reset** with single-use **6-digit codes** that expire after 10 minutes and allow 3 attempts (D32).
+- **Email only** for now (D31). One-time codes for verification, password reset and email-based two-factor are sent by email (D32). Phone sign-in and an SMS provider (D20) return later.
 - **Two-factor (TOTP plus backup codes)**: mandatory for super admins; can be required per tenant role.
 - **Expo plugin** for mobile sessions, stored in the device's secure storage.
-- **Built-in rate limiting** with database storage, so the limits hold across instances.
+- **Built-in rate limiting** with database storage, so the limits hold across instances. It covers the HTTP endpoints (`/api/auth`, later the mobile app). The web UI calls `auth.api` from Server Actions, which BetterAuth doesn't rate-limit, so those are limited by the app's own Postgres limiter (§16).
+- Endpoints the product doesn't use are **disabled** (`DISABLED_PATHS` in `@dmhr/auth`): for example, passwordless sign-in by email code, which would bypass two-factor, and the link-based reset and verification flows.
 
 ### 7.2 Session policy
 - Database-backed sessions in an HttpOnly, Secure, SameSite=Lax cookie.
-- BetterAuth's session cookie cache is **off or ≤ 60 s**, so revocations take effect almost immediately. Membership and permissions are read from the database on every request anyway (§5.2).
+- BetterAuth's session cookie cache is **off**, so revocations take effect on the next request. Membership and permissions are read from the database on every request anyway (§5.2).
 - Idle timeout and absolute lifetime are configurable (defaults: 12 h idle, 30 days absolute; 8 h absolute for platform admins).
 - Users can list and revoke their sessions. Deactivating a membership revokes that user's sessions in the tenant.
 
@@ -315,8 +316,8 @@ flowchart LR
   DAL[DAL mutation] -->|same transaction| OUT[(outbox_event)]
   OUT -->|relay job polls| WK[worker]
   WK --> Q[(pg-boss queues)]
-  Q --> H1[notify.email / sms / push]
-  Q --> H2[notify.inapp → realtime]
+  Q --> H1[notify.email / push]
+  Q --> H2[notify.realtime → NOTIFY]
   Q --> H3[payroll.calculate]
   Q --> H4[pdf.render / export.excel]
   CRON[pg-boss schedules] --> Q
@@ -331,9 +332,10 @@ flowchart LR
 
 ## 13. Realtime (ADR-0008)
 
-- Socket.IO server. The handshake sends the BetterAuth session (cookie on web, token on mobile) and a `tenantSlug`. The server resolves the context the same way as the web app.
-- Rooms: `u:{userId}:t:{tenantId}`. **Clients can't join rooms themselves.** The server assigns rooms after resolving the context.
-- Event sources: the worker publishes through Postgres `NOTIFY` on a direct connection, and the realtime server relays to the rooms. Payloads carry **only IDs and counters**; clients fetch the details through the DAL.
+- Socket.IO server. The handshake carries a **ticket**, not the session (Phase 5). The web app resolves the session and membership the normal way, then signs a 60-second ticket (HMAC-SHA256, `REALTIME_TICKET_SECRET`, `@dmhr/auth/ticket`) that names the user, tenant, membership and session. The realtime server only checks the signature and expiry. So it needs no access to identity tables, and the session cookie never leaves the web app's origin. A new ticket is fetched on every connection and reconnection.
+- Rooms: `u:{userId}` and `u:{userId}:t:{tenantId}`, taken from the verified ticket. **Clients can't join rooms or send events;** anything they send is ignored.
+- Revocation: when sessions are revoked or a membership is suspended, the worker publishes `session_revoked`. The server tells the affected sockets, then disconnects them. Pages refresh; a socket whose session is still valid reconnects with a fresh ticket.
+- Event sources: the worker publishes through Postgres `NOTIFY` (channel `dmhr_realtime`) on a direct connection, and the realtime server, which `LISTEN`s as the app role on the direct host, relays to the rooms. `/health/ready` reports whether the listener is connected. Payloads carry **only IDs and counters**; clients fetch the details through the DAL.
 - Scaling past one instance means adding a Socket.IO adapter (Postgres or Redis). That is deferred to Phase 17 and needs no protocol change.
 
 ---
@@ -370,7 +372,7 @@ flowchart LR
 | Tenant isolation | Four layers (§6) |
 | Secure file access | Private bucket, short-lived signed URLs, audit (§11) |
 | Input validation | Zod at every entry point (actions, API, jobs, sockets) |
-| Rate limiting | BetterAuth limiter (auth) plus a per-tenant and per-IP limiter for the API and expensive actions (database-backed in v1) |
+| Rate limiting | BetterAuth limiter (auth HTTP endpoints) plus the app's own Postgres limiter for Server Actions: per IP, per email, per user and per member (`RULES` in `apps/web/src/server/rate-limit.ts`; keys are hashed). The client address is the X-Forwarded-For entry `TRUSTED_PROXY_HOPS` from the right, so a client can't forge it from behind the proxy |
 | Audit logging | Same-transaction audit entries; append-only grants (DATABASE.md §7) |
 | CSRF | Next.js Origin check on Server Actions, SameSite cookies, Origin check on the mobile API skipped only for bearer tokens |
 | Security headers | CSP with nonce, HSTS, X-Content-Type-Options, Referrer-Policy, frame-ancestors none |
@@ -456,7 +458,29 @@ The storage and email adapters were also checked against the local services:
 
 ---
 
-## 19. Architecture decision records
+## 19. Phase 5 implementation decisions (approved 2026-12-08)
+
+Technical choices made while building Phase 5. None changes the approved stack or the product scope.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **Realtime handshake by signed ticket** (ADR-0008 amendment): a 60-second HMAC ticket from a Server Action, instead of sending the session to the realtime server | The realtime server needs no identity tables, and the session cookie stays on the web origin |
+| 2 | **Platform lookups** through `dmhr_platform` in `apps/web/src/server/platform/` (resolving a slug, listing a user's workspaces, previewing an invitation by token, the outbox relay). Lint rules keep other code from importing it | These reads happen before a tenant is known, so RLS can't scope them. The role is read-only on those tables |
+| 3 | **Our own Postgres rate limiter** for Server Actions (§16), alongside BetterAuth's limiter | `auth.api` calls from actions skip BetterAuth's limiter |
+| 4 | **Unused BetterAuth endpoints disabled** (`DISABLED_PATHS`) | Passwordless sign-in by email code would bypass two-factor. Link-based flows aren't used |
+| 5 | **Code lifetimes:** one-time codes last 10 minutes with 3 attempts; invitations last 7 days | Common defaults; PRD sets no values |
+| 6 | **Security notices by email:** a sign-in from a browser (user agent) not among the user's last 200 successful sign-ins, a password change, 2FA turned on or off, and a signup attempt with an address that already has an account | Part of the security notices in MODULES A; the device test is ours. It compares user agents only, so it's a notice, not a control |
+| 7 | A signup's workspace starts as **`pending_verification`** and becomes `trialing` when the email is verified (D33) | Unverified signups don't start a trial or hold a slug as an active workspace |
+| 8 | **Self and team grant rule** (PERMISSIONS §7.1) | Without it, an HR admin couldn't give a new hire the Employee role |
+| 9 | **Queue names** `notify.email`, `notify.realtime` and `system.dead-letter`; the relay runs on an interval in the worker (API §7) | Smaller than the catalogue's `notify.inapp`: in-app rows are written in the same transaction as the change, so only delivery is queued |
+| 10 | **`uqr`** (MIT, no dependencies) draws the authenticator QR code as SVG on the server | The TOTP secret never goes to a third-party QR service |
+| 11 | The address waiting for a code (verification, reset) is kept in a **30-minute HttpOnly cookie**, never in the URL | Keeps email addresses out of URLs, logs and browser history |
+| 12 | **`TRUSTED_PROXY_HOPS`** selects the client address in X-Forwarded-For (§16) | The leftmost entry is client-controlled and would let per-IP limits be bypassed |
+| 13 | **No workflow-definition editor yet.** The engine, inbox and request views are built and tested; definitions are created in code until a module registers a subject type (leave, Phase 10) | An editor with no subject types to configure would be empty |
+
+---
+
+## 20. Architecture decision records
 
 | ADR | Title |
 |---|---|

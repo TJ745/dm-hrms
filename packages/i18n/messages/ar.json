@@ -5,11 +5,729 @@
   },
   "common": {
     "switchLanguage": "English",
-    "skipToContent": "انتقل إلى المحتوى الرئيسي"
+    "skipToContent": "انتقل إلى المحتوى الرئيسي",
+    "cancel": "إلغاء",
+    "pagination": "الصفحات",
+    "previous": "السابق",
+    "next": "التالي",
+    "page": "صفحة {page}"
   },
-  "setup": {
-    "title": "تهيئة المشروع",
-    "body": "أساس المنصة جاهز. تسجيل الدخول ومساحات عمل الشركات في المرحلة القادمة.",
-    "status": "حالة النظام"
+  "auth": {
+    "login": {
+      "title": "تسجيل الدخول",
+      "email": "البريد الإلكتروني",
+      "password": "كلمة المرور",
+      "forgot": "نسيت كلمة المرور؟",
+      "submit": "تسجيل الدخول",
+      "submitting": "جارٍ تسجيل الدخول…",
+      "noAccount": "جديد في Dm HR؟",
+      "createAccount": "أنشئ حسابًا",
+      "passwordReset": "تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة."
+    },
+    "signup": {
+      "title": "أنشئ حسابك",
+      "description": "ابدأ تجربة مجانية لمدة 14 يومًا بكل المزايا، دون بطاقة دفع.",
+      "invitedTitle": "أنشئ حسابك",
+      "invitedDescription": "أنشئ حسابًا لقبول الدعوة.",
+      "name": "الاسم الكامل",
+      "email": "البريد الإلكتروني للعمل",
+      "password": "كلمة المرور",
+      "passwordHint": "8 أحرف على الأقل.",
+      "workspaceName": "اسم الشركة",
+      "workspaceNameHint": "يمكنك إضافة شركات أخرى لاحقًا.",
+      "workspaceSlug": "عنوان مساحة العمل",
+      "workspaceSlugHint": "أحرف إنجليزية وأرقام وشرطات. تفتح مساحة عملك على ‎/{slug}.",
+      "submit": "إنشاء الحساب",
+      "submitInvited": "إنشاء الحساب",
+      "submitting": "جارٍ إنشاء الحساب…",
+      "haveAccount": "لديك حساب؟",
+      "signIn": "سجّل الدخول"
+    },
+    "verify": {
+      "title": "تحقّق من بريدك",
+      "description": "أرسلنا رمزًا من 6 أرقام إلى <email></email>. تنتهي صلاحيته بعد 10 دقائق.",
+      "code": "الرمز",
+      "codeHint": "إن لم يصلك، فتحقّق من مجلد الرسائل غير المرغوب فيها.",
+      "submit": "تحقّق",
+      "submitting": "جارٍ التحقق…",
+      "noCode": "لم يصلك الرمز؟",
+      "resend": "أرسل رمزًا جديدًا",
+      "resent": "إن كان للعنوان حساب ينتظر التحقق، فرمز جديد في الطريق إليه.",
+      "expired": "انتهت مهلة هذه الخطوة. سجّل الدخول مرة أخرى وسنرسل رمزًا جديدًا.",
+      "backToSignIn": "العودة إلى تسجيل الدخول"
+    },
+    "reset": {
+      "title": "إعادة تعيين كلمة المرور",
+      "description": "أدخل بريدك الإلكتروني وسنرسل إليك رمزًا من 6 أرقام.",
+      "email": "البريد الإلكتروني",
+      "send": "أرسل الرمز",
+      "sending": "جارٍ الإرسال…",
+      "codeTitle": "اختر كلمة مرور جديدة",
+      "codeDescription": "إن كان للعنوان <email></email> حساب، فقد أرسلنا إليه رمزًا من 6 أرقام. تنتهي صلاحيته بعد 10 دقائق.",
+      "code": "الرمز",
+      "newPassword": "كلمة المرور الجديدة",
+      "passwordHint": "8 أحرف على الأقل. سيُسجَّل خروجك من كل الأجهزة.",
+      "confirmPassword": "تأكيد كلمة المرور الجديدة",
+      "save": "تغيير كلمة المرور",
+      "saving": "جارٍ تغيير كلمة المرور…",
+      "backToSignIn": "العودة إلى تسجيل الدخول"
+    },
+    "twoFactor": {
+      "title": "التحقق بخطوتين",
+      "submit": "تحقّق",
+      "submitting": "جارٍ التحقق…",
+      "totp": {
+        "description": "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.",
+        "label": "رمز تطبيق المصادقة",
+        "switch": "استخدم تطبيق المصادقة"
+      },
+      "email": {
+        "description": "سنرسل إليك رمزًا من 6 أرقام بالبريد الإلكتروني.",
+        "label": "الرمز المُرسَل بالبريد",
+        "switch": "أرسل لي رمزًا بالبريد بدلًا من ذلك",
+        "send": "أرسل الرمز",
+        "resend": "أرسل رمزًا جديدًا",
+        "sent": "أُرسل الرمز. تنتهي صلاحيته بعد 10 دقائق."
+      },
+      "backup": {
+        "description": "أدخل أحد الرموز الاحتياطية التي حفظتها. كل رمز يعمل مرة واحدة.",
+        "label": "رمز احتياطي",
+        "switch": "استخدم رمزًا احتياطيًا"
+      }
+    }
+  },
+  "workspaces": {
+    "selectTitle": "اختر مساحة عمل",
+    "selectDescription": "أنت عضو في أكثر من مساحة عمل.",
+    "createAnother": "أنشئ مساحة عمل أخرى",
+    "signOut": "تسجيل الخروج",
+    "status": {
+      "trialing": "تجربة",
+      "suspended": "موقوفة"
+    },
+    "createTitle": "أنشئ مساحة عمل",
+    "createDescription": "تضم مساحة العمل شركات منشأة واحدة وموظفيها ورواتبها. تبدأ تجربتها لمدة 14 يومًا الآن.",
+    "create": "إنشاء مساحة العمل",
+    "creating": "جارٍ إنشاء مساحة العمل…"
+  },
+  "invite": {
+    "title": "دعوة",
+    "signInFirst": "سجّل الدخول، أو أنشئ حسابًا بالبريد الإلكتروني المدعو، لعرض هذه الدعوة وقبولها.",
+    "signIn": "تسجيل الدخول",
+    "createAccount": "إنشاء حساب",
+    "rateLimited": "محاولات كثيرة من هذه الشبكة. حاول مرة أخرى بعد بضع دقائق.",
+    "invalidTitle": "لا يمكن استخدام هذه الدعوة",
+    "invalid": "ربما انتهت صلاحية الرابط أو استُخدم من قبل أو سُحبت الدعوة. اطلب دعوة جديدة ممن دعاك.",
+    "goToWorkspaces": "انتقل إلى مساحات عملك",
+    "joinTitle": "انضم إلى {workspace}",
+    "joinDescription": "دعاك {inviter} إلى مساحة العمل هذه.",
+    "wrongAccount": "هذه الدعوة موجهة إلى <invited></invited>، لكنك مسجّل الدخول باسم <current></current>. سجّل الخروج ثم سجّل الدخول بالعنوان المدعو.",
+    "accept": "قبول الدعوة",
+    "accepting": "جارٍ الانضمام…"
+  },
+  "states": {
+    "notFound": {
+      "title": "الصفحة غير موجودة",
+      "body": "إما أنها غير موجودة، أو أنه ليست لديك صلاحية الوصول إليها.",
+      "action": "انتقل إلى مساحات عملك"
+    },
+    "forbidden": {
+      "title": "لا تملك صلاحية الوصول",
+      "body": "أُزيلت صلاحية وصولك إلى مساحة العمل هذه أو أُوقفت مؤقتًا، أو أُنهيت جلستك فيها. تواصل مع مالك حساب مساحة العمل إن كنت تظن أن هذا خطأ.",
+      "action": "انتقل إلى مساحات عملك"
+    },
+    "error": {
+      "title": "حدث خطأ",
+      "body": "تعذّر إكمال العملية. إن كنت تحفظ شيئًا، فتحقّق مما إذا كان قد حُفظ قبل المحاولة مرة أخرى.",
+      "retry": "حاول مرة أخرى",
+      "reference": "المرجع: <ref></ref>"
+    }
+  },
+  "nav": {
+    "home": "الرئيسية",
+    "approvals": "الموافقات",
+    "notifications": "الإشعارات",
+    "members": "الأعضاء",
+    "roles": "الأدوار",
+    "audit": "سجل التدقيق",
+    "access": "سجل الدخول إلى المساحة"
+  },
+  "shell": {
+    "skipToContent": "انتقل إلى المحتوى الرئيسي",
+    "product": "Dm HR",
+    "navLabel": "التنقل الرئيسي",
+    "openNav": "افتح قائمة التنقل",
+    "closeNav": "أغلق قائمة التنقل",
+    "notifications": "الإشعارات",
+    "unreadNotifications": "الإشعارات، {count, plural, zero {لا شيء غير مقروء} one {إشعار واحد غير مقروء} two {إشعاران غير مقروءين} few {# إشعارات غير مقروءة} many {# إشعارًا غير مقروء} other {# إشعار غير مقروء}}",
+    "userMenu": "حسابك",
+    "account": "إعدادات الحساب",
+    "switchWorkspace": "تبديل مساحة العمل",
+    "signOut": "تسجيل الخروج",
+    "trial": "{days, plural, =0 {تنتهي تجربتك اليوم.} one {تنتهي تجربتك بعد يوم واحد.} two {تنتهي تجربتك بعد يومين.} few {تنتهي تجربتك بعد # أيام.} many {تنتهي تجربتك بعد # يومًا.} other {تنتهي تجربتك بعد # يوم.}}",
+    "suspendedOwner": "مساحة العمل هذه موقوفة، ولا يستطيع الأعضاء تسجيل الدخول حتى يُعاد تفعيلها. الفوترة وتصدير البيانات متاحان في إصدار لاحق."
+  },
+  "home": {
+    "greeting": "أهلًا، {name}",
+    "description": "أنت في {workspace}.",
+    "approvalsTitle": "الموافقات",
+    "approvalsWaiting": "{count, plural, one {طلب واحد بانتظارك.} two {طلبان بانتظارك.} few {# طلبات بانتظارك.} many {# طلبًا بانتظارك.} other {# طلب بانتظارك.}}",
+    "approvalsNone": "لا شيء بانتظارك.",
+    "openApprovals": "افتح الموافقات",
+    "notificationsTitle": "الإشعارات",
+    "notificationsUnread": "{count, plural, one {إشعار واحد غير مقروء.} two {إشعاران غير مقروءين.} few {# إشعارات غير مقروءة.} many {# إشعارًا غير مقروء.} other {# إشعار غير مقروء.}}",
+    "notificationsNone": "لا جديد لديك.",
+    "openNotifications": "افتح الإشعارات"
+  },
+  "members": {
+    "title": "الأعضاء",
+    "description": "الأشخاص الذين يمكنهم تسجيل الدخول إلى مساحة العمل هذه، والأدوار التي يحملونها.",
+    "membersHeading": "{count, plural, one {عضو واحد} two {عضوان} few {# أعضاء} many {# عضوًا} other {# عضو}}",
+    "name": "الاسم",
+    "email": "البريد الإلكتروني",
+    "roles": "الأدوار",
+    "status": "الحالة",
+    "joined": "تاريخ الانضمام",
+    "statuses": {
+      "active": "نشط",
+      "invited": "مدعو",
+      "deactivated": "معطّل"
+    },
+    "invitationsHeading": "الدعوات المفتوحة",
+    "noInvitations": "لا توجد دعوات مفتوحة",
+    "invitedBy": "دعاه",
+    "expires": "تنتهي في",
+    "expired": "منتهية",
+    "actions": "الإجراءات",
+    "detailTitle": "عضو",
+    "back": "العودة إلى الأعضاء",
+    "owner": "مالك الحساب",
+    "joinedOn": "انضم في",
+    "rolesHeading": "الأدوار",
+    "rolesDescription": "تحدد الأدوار ما يمكن لهذا العضو رؤيته وفعله. نطاقات الشركة والفرع والقسم تأتي مع الهيكل التنظيمي.",
+    "noRoles": "لا أدوار بعد.",
+    "withSensitive": "يشمل البيانات الحساسة",
+    "scopes": {
+      "tenant": "مساحة العمل كاملة",
+      "company": "شركة واحدة",
+      "branch": "فرع واحد",
+      "department": "قسم واحد"
+    },
+    "invite": {
+      "open": "دعوة عضو",
+      "title": "دعوة عضو",
+      "description": "سنرسل رابطًا صالحًا لمدة 7 أيام. يحصل المدعو على الأدوار التي تختارها عند قبوله الدعوة.",
+      "email": "البريد الإلكتروني",
+      "roles": "الأدوار",
+      "includeSensitive": "تضمين البيانات الحساسة (الرواتب، والبيانات البنكية، ووثائق الهوية)",
+      "send": "إرسال الدعوة",
+      "sending": "جارٍ الإرسال…",
+      "sent": "أُرسلت الدعوة."
+    },
+    "invitation": {
+      "resend": "إعادة الإرسال",
+      "resendTitle": "إعادة إرسال هذه الدعوة؟",
+      "resendBody": "سيصل إلى {email} رابط جديد صالح لمدة 7 أيام، ويتوقف الرابط القديم عن العمل.",
+      "resending": "جارٍ إعادة الإرسال…",
+      "resent": "أُعيد إرسال الدعوة.",
+      "revoke": "سحب",
+      "revokeTitle": "سحب هذه الدعوة؟",
+      "revokeBody": "سيتوقف الرابط المُرسَل إلى {email} عن العمل.",
+      "revoking": "جارٍ السحب…",
+      "revoked": "سُحبت الدعوة."
+    },
+    "manage": {
+      "deactivate": "تعطيل",
+      "deactivateTitle": "تعطيل {name}؟",
+      "deactivateBody": "يُسجَّل خروجه من مساحة العمل هذه فورًا، ولا يستطيع تسجيل الدخول إليها حتى يُعاد تفعيله. مساحات عمله الأخرى لا تتأثر.",
+      "deactivating": "جارٍ التعطيل…",
+      "deactivated": "عُطّل العضو.",
+      "reactivate": "إعادة التفعيل",
+      "reactivateTitle": "إعادة تفعيل {name}؟",
+      "reactivateBody": "سيتمكن من تسجيل الدخول إلى مساحة العمل هذه مرة أخرى بالأدوار التي كانت لديه.",
+      "reactivating": "جارٍ إعادة التفعيل…",
+      "reactivated": "أُعيد تفعيل العضو.",
+      "revokeSessions": "تسجيل الخروج من كل الأجهزة",
+      "revokeSessionsTitle": "تسجيل خروج {name} من مساحة العمل هذه؟",
+      "revokeSessionsBody": "تتوقف جلساته الحالية هنا عن العمل، ويمكنه تسجيل الدخول مرة أخرى.",
+      "revoking": "جارٍ تسجيل الخروج…",
+      "sessionsRevoked": "أُنهيت الجلسات.",
+      "removeRole": "إزالة",
+      "removeRoleTitle": "إزالة دور {role}؟",
+      "removeRoleBody": "يفقد {name} ما يتيحه دور {role} بدءًا من تحميل الصفحة التالي.",
+      "removing": "جارٍ الإزالة…",
+      "roleRemoved": "أُزيل الدور.",
+      "assignHeading": "إضافة دور",
+      "role": "الدور",
+      "chooseRole": "اختر دورًا",
+      "includeSensitive": "تضمين البيانات الحساسة (الرواتب، والبيانات البنكية، ووثائق الهوية)",
+      "assign": "إضافة الدور",
+      "assigning": "جارٍ الإضافة…",
+      "roleAssigned": "أُضيف الدور."
+    }
+  },
+  "roles": {
+    "title": "الأدوار",
+    "description": "ما يستطيع كل دور رؤيته وفعله. يمكن تعديل الأدوار الافتراضية أو نسخها.",
+    "new": "دور جديد",
+    "name": "الدور",
+    "type": "النوع",
+    "permissions": "الصلاحيات",
+    "members": "الأعضاء",
+    "ownerRole": "مالك",
+    "defaultRole": "افتراضي",
+    "customRole": "مخصص",
+    "all": "الكل",
+    "newTitle": "دور جديد",
+    "newDescription": "اختر ما يتيحه هذا الدور. لا يمكنك منح صلاحيات لا تملكها بنفسك.",
+    "editTitle": "دور",
+    "back": "العودة إلى الأدوار",
+    "ownerLocked": "دور مالك الحساب يملك كل الصلاحيات دائمًا ولا يمكن تغييره.",
+    "editor": {
+      "nameAr": "الاسم (عربي)",
+      "nameEn": "الاسم (إنجليزي)",
+      "description": "الوصف",
+      "sensitiveWarning": "{count, plural, one {صلاحية واحدة مختارة تكشف بيانات حساسة.} two {صلاحيتان مختارتان تكشفان بيانات حساسة.} few {# صلاحيات مختارة تكشف بيانات حساسة.} many {# صلاحية مختارة تكشف بيانات حساسة.} other {# صلاحية مختارة تكشف بيانات حساسة.}} امنحها فقط لمن يحتاجها.",
+      "save": "حفظ الدور",
+      "saving": "جارٍ الحفظ…",
+      "saved": "حُفظ الدور."
+    },
+    "clone": {
+      "open": "نسخ الدور",
+      "title": "نسخ هذا الدور",
+      "description": "تبدأ النسخة بالصلاحيات نفسها، ويمكنك تغييرها بعد الحفظ.",
+      "nameAr": "الاسم (عربي)",
+      "nameEn": "الاسم (إنجليزي)",
+      "submit": "إنشاء النسخة",
+      "cloning": "جارٍ النسخ…"
+    }
+  },
+  "permissions": {
+    "modules": {
+      "core": "مساحة العمل والصلاحيات",
+      "organization": "الهيكل التنظيمي",
+      "employees": "الموظفون",
+      "documents": "المستندات",
+      "shifts": "الورديات والجداول",
+      "attendance": "الحضور",
+      "leave": "الإجازات",
+      "payroll": "الرواتب",
+      "loans": "القروض والسلف",
+      "settlements": "المخالصات النهائية",
+      "engagement": "الإعلانات وطلبات الموارد البشرية",
+      "reports": "التقارير"
+    },
+    "sensitive": {
+      "salary": "رواتب",
+      "bank": "بنكية",
+      "identity": "هوية",
+      "confidential": "سرية",
+      "payroll": "رواتب",
+      "loans": "قروض",
+      "audit": "تدقيق"
+    },
+    "codes": {
+      "tenant_settings_manage": "إدارة إعدادات مساحة العمل",
+      "tenant_billing_manage": "إدارة الفوترة والباقة",
+      "tenant_data_export": "تصدير كل بيانات مساحة العمل",
+      "company_profile_manage": "إدارة ملفات الشركات",
+      "company_settings_manage": "إدارة إعدادات الشركات",
+      "branch_manage": "إدارة الفروع والمواقع",
+      "kiosk_manage": "إدارة محطات رمز QR",
+      "org_structure_manage": "إدارة الأقسام والفرق",
+      "org_calendar_manage": "إدارة تقويمات العمل والعطلات",
+      "org_chart_view": "عرض الهيكل التنظيمي",
+      "user_view": "عرض الأعضاء",
+      "user_invite": "دعوة الأعضاء",
+      "user_manage": "تعطيل الأعضاء وإنهاء جلساتهم",
+      "role_manage": "إنشاء الأدوار وتعديلها",
+      "role_assign": "إسناد الأدوار إلى الأعضاء",
+      "audit_login_view": "عرض سجل الدخول إلى المساحة",
+      "audit_view": "عرض سجل التدقيق",
+      "workflow_definition_manage": "إعداد مسارات الموافقة",
+      "workflow_admin": "إعادة إسناد الموافقات وإدارتها",
+      "announcement_manage": "نشر الإعلانات",
+      "hr_request_type_manage": "إعداد أنواع طلبات الموارد البشرية",
+      "hr_request_view": "عرض طلبات الموارد البشرية",
+      "hr_request_fulfil": "تنفيذ طلبات الموارد البشرية",
+      "employee_view": "عرض سجلات الموظفين",
+      "employee_create": "إضافة موظفين",
+      "employee_update": "تعديل سجلات الموظفين",
+      "employee_lifecycle_manage": "الترقيات والتنقلات وإنهاء الخدمة",
+      "employee_import": "استيراد الموظفين",
+      "employee_salary_view": "عرض الرواتب",
+      "employee_salary_manage": "تغيير الرواتب",
+      "employee_bank_view": "عرض البيانات البنكية",
+      "employee_bank_manage": "تغيير البيانات البنكية",
+      "employee_identity_view": "عرض وثائق الهوية",
+      "employee_identity_manage": "تغيير وثائق الهوية",
+      "document_view": "عرض المستندات",
+      "document_upload": "رفع المستندات",
+      "document_delete": "حذف المستندات",
+      "document_identity_view": "عرض ملفات وثائق الهوية",
+      "document_confidential_view": "عرض المستندات السرية",
+      "document_category_manage": "إدارة تصنيفات المستندات",
+      "shift_manage": "إدارة الورديات",
+      "schedule_assign": "إسناد الجداول",
+      "schedule_view": "عرض الجداول",
+      "attendance_view": "عرض الحضور",
+      "attendance_manual_create": "تسجيل الحضور يدويًا",
+      "attendance_recalculate": "إعادة احتساب الحضور",
+      "overtime_view": "عرض العمل الإضافي",
+      "overtime_manage": "إدارة العمل الإضافي",
+      "leave_view": "عرض الإجازات",
+      "leave_calendar_view": "عرض تقويم الإجازات",
+      "leave_request_onbehalf": "طلب إجازة نيابة عن الآخرين",
+      "leave_type_manage": "إدارة أنواع الإجازات",
+      "leave_policy_manage": "إدارة سياسات الإجازات",
+      "leave_balance_adjust": "تعديل أرصدة الإجازات",
+      "payroll_view": "عرض الرواتب",
+      "payroll_setup_manage": "إعداد الرواتب",
+      "payroll_input_manage": "إدارة مدخلات الرواتب",
+      "payroll_run_process": "احتساب مسيرات الرواتب",
+      "payroll_run_lock": "قفل مسيرات الرواتب",
+      "payroll_adjustment_manage": "إدارة تعديلات الرواتب",
+      "payroll_export_payment": "تصدير ملفات الدفع",
+      "loan_view": "عرض القروض",
+      "loan_manage": "إدارة القروض",
+      "loan_type_manage": "إدارة أنواع القروض",
+      "settlement_view": "عرض المخالصات النهائية",
+      "settlement_calculate": "احتساب المخالصات النهائية",
+      "settlement_override": "تعديل بنود المخالصة يدويًا",
+      "eos_ruleset_manage": "إدارة قواعد مكافأة نهاية الخدمة",
+      "report_employee_view": "تقارير الموظفين",
+      "report_attendance_view": "تقارير الحضور",
+      "report_leave_view": "تقارير الإجازات",
+      "report_payroll_view": "تقارير الرواتب",
+      "report_loan_view": "تقارير القروض",
+      "report_turnover_view": "تقارير دوران الموظفين",
+      "report_analytics_view": "التحليلات",
+      "report_export": "تصدير التقارير",
+      "self_profile_view": "عرض الملف الشخصي",
+      "self_profile_request_change": "طلب تعديل الملف الشخصي",
+      "self_attendance_punch": "تسجيل الحضور والانصراف",
+      "self_attendance_view": "عرض الحضور الشخصي",
+      "self_attendance_correction": "طلب تصحيح الحضور",
+      "self_leave_view": "عرض الإجازات الشخصية",
+      "self_leave_request": "طلب إجازة",
+      "self_payslip_view": "عرض قسائم الراتب الشخصية",
+      "self_document_view": "عرض المستندات الشخصية",
+      "self_document_upload_requested": "رفع المستندات المطلوبة",
+      "self_loan_view": "عرض القروض الشخصية",
+      "self_loan_request": "طلب قرض أو سلفة",
+      "self_hr_request_submit": "تقديم طلبات الموارد البشرية",
+      "self_delegation_manage": "تفويض الموافقات الشخصية",
+      "team_dashboard_view": "لوحة الفريق",
+      "team_employee_view": "عرض أعضاء الفريق",
+      "team_attendance_view": "عرض حضور الفريق",
+      "team_leave_view": "عرض إجازات الفريق",
+      "team_schedule_view": "عرض جداول الفريق",
+      "team_report_view": "تقارير الفريق"
+    }
+  },
+  "approvals": {
+    "title": "الموافقات",
+    "description": "الطلبات التي تنتظر قرارك، والطلبات التي أرسلتها.",
+    "tabsLabel": "الموافقات",
+    "tabs": {
+      "inbox": "بانتظاري",
+      "requests": "طلباتي"
+    },
+    "allCaughtUp": "لا شيء بانتظارك.",
+    "noRequests": "لم ترسل أي طلبات.",
+    "request": "الطلب",
+    "status": "الحالة",
+    "submitted": "تاريخ الإرسال",
+    "from": "من {name}",
+    "received": "وصل {when}",
+    "due": "مستحق {when}",
+    "overdue": "متأخر: كان مستحقًا {when}",
+    "detailTitle": "طلب",
+    "back": "العودة إلى الموافقات",
+    "requestedBy": "مقدّم الطلب: {name}",
+    "timeline": "السجل",
+    "waitingFor": "بانتظار {name}",
+    "details": "التفاصيل",
+    "step": "الخطوة",
+    "stepOf": "{current} من {total}",
+    "completed": "تاريخ الإنجاز",
+    "yourDecision": "قرارك",
+    "decide": {
+      "comment": "تعليق",
+      "commentHint": "مطلوب عند الرفض أو طلب التعديل.",
+      "approve": "موافقة",
+      "approving": "جارٍ الاعتماد…",
+      "reject": "رفض",
+      "rejecting": "جارٍ الرفض…",
+      "requestChanges": "طلب تعديل",
+      "sending": "جارٍ الإرسال…",
+      "done": {
+        "approved": "تمت الموافقة.",
+        "rejected": "تم الرفض.",
+        "changes_requested": "أُعيد الطلب للتعديل."
+      }
+    },
+    "requester": {
+      "title": "طلبك",
+      "comment": "تعليق",
+      "resubmit": "إعادة الإرسال",
+      "resubmitting": "جارٍ إعادة الإرسال…",
+      "resubmitted": "أُعيد إرسال الطلب.",
+      "cancel": "سحب الطلب",
+      "cancelling": "جارٍ السحب…",
+      "cancelled": "سُحب الطلب."
+    },
+    "reassign": {
+      "open": "إعادة إسناد مهمة {name}",
+      "title": "إعادة إسناد مهمة {name}",
+      "to": "المعتمِد الجديد",
+      "choose": "اختر عضوًا",
+      "reason": "السبب",
+      "submit": "إعادة الإسناد",
+      "saving": "جارٍ إعادة الإسناد…",
+      "done": "أُعيد إسناد المهمة."
+    }
+  },
+  "workflow": {
+    "system": "Dm HR",
+    "onBehalfOf": "(نيابة عن {name})",
+    "subjects": {
+      "unknown": "طلب",
+      "test_subject": "طلب تجريبي"
+    },
+    "statuses": {
+      "pending": "قيد الانتظار",
+      "approved": "مقبول",
+      "rejected": "مرفوض",
+      "changes_requested": "مطلوب تعديله",
+      "cancelled": "مسحوب"
+    },
+    "actions": {
+      "submit": "أرسل {name} الطلب",
+      "approve": "وافق {name}",
+      "reject": "رفض {name}",
+      "request_changes": "طلب {name} تعديلات",
+      "reassign": "أعاد {name} إسناد المهمة",
+      "delegate": "فوّض {name} المهمة",
+      "cancel": "سحب {name} الطلب",
+      "escalate": "صُعّد بعد تجاوز الموعد",
+      "resubmit": "أعاد {name} إرسال الطلب",
+      "skip": "تُخطيت خطوة وفق قاعدتها"
+    }
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "empty": "لا جديد لديك.",
+    "unread": "غير مقروء",
+    "markAllRead": "تعليم الكل كمقروء",
+    "allRead": "عُلّمت كل الإشعارات كمقروءة.",
+    "events": {
+      "generic": "لديك تحديث جديد.",
+      "workflow": {
+        "taskAssigned": "{subject} بانتظار موافقتك.",
+        "requestApproved": "تمت الموافقة على {subject}.",
+        "requestRejected": "رُفض {subject}.",
+        "changesRequested": "طُلبت تعديلات على {subject}.",
+        "requestCancelled": "سُحب {subject} الذي كنت ستعتمده."
+      }
+    }
+  },
+  "audit": {
+    "title": "سجل التدقيق",
+    "description": "كل تغيير في مساحة العمل هذه، مع القيم قبله وبعده. ويُسجَّل الاطلاع على هذا السجل أيضًا.",
+    "empty": "لم يُسجَّل شيء بعد.",
+    "when": "الوقت",
+    "who": "المنفّذ",
+    "action": "الإجراء",
+    "changes": "التغييرات",
+    "ip": "عنوان IP",
+    "actorTypes": {
+      "user": "عضو",
+      "system": "Dm HR",
+      "support": "دعم Dm HR",
+      "platform": "فريق Dm HR"
+    }
+  },
+  "access": {
+    "title": "سجل الدخول إلى المساحة",
+    "description": "متى فتح الأعضاء مساحة العمل هذه، ومن أين.",
+    "empty": "لم يُسجَّل أي دخول بعد.",
+    "when": "الوقت",
+    "who": "العضو",
+    "ip": "عنوان IP",
+    "device": "الجهاز"
+  },
+  "account": {
+    "title": "إعدادات الحساب",
+    "backToWorkspaces": "مساحات عملك",
+    "signOut": "تسجيل الخروج",
+    "preferences": {
+      "title": "التفضيلات",
+      "language": "اللغة",
+      "digits": "الأرقام",
+      "digitsLatn": "أرقام غربية (0–9)",
+      "digitsArab": "أرقام عربية مشرقية (٠–٩)",
+      "showHijri": "عرض التاريخ الهجري أيضًا",
+      "save": "حفظ التفضيلات",
+      "saving": "جارٍ الحفظ…",
+      "saved": "حُفظت التفضيلات."
+    },
+    "password": {
+      "title": "كلمة المرور",
+      "description": "تغيير كلمة المرور يسجّل خروجك من أجهزتك الأخرى.",
+      "current": "كلمة المرور الحالية",
+      "new": "كلمة المرور الجديدة",
+      "hint": "8 أحرف على الأقل.",
+      "confirm": "تأكيد كلمة المرور الجديدة",
+      "save": "تغيير كلمة المرور",
+      "saving": "جارٍ تغيير كلمة المرور…",
+      "changed": "تم تغيير كلمة المرور."
+    },
+    "twoFactor": {
+      "title": "التحقق بخطوتين",
+      "on": "مفعّل",
+      "off": "غير مفعّل",
+      "description": "بعد كلمة المرور، يطلب تسجيل الدخول رمزًا من تطبيق المصادقة. يمكنك أيضًا تلقي رمز بالبريد أو استخدام رمز احتياطي.",
+      "passwordToEnable": "أكّد كلمة المرور للبدء",
+      "enable": "إعداد التحقق بخطوتين",
+      "starting": "جارٍ البدء…",
+      "scan": "امسح هذا الرمز بتطبيق مصادقة مثل Google Authenticator أو Microsoft Authenticator.",
+      "qrLabel": "رمز QR لتطبيق المصادقة",
+      "manual": "أو أدخل هذا المفتاح:",
+      "saveBackup": "احفظ هذه الرموز الاحتياطية في مكان آمن. كل رمز يعمل مرة واحدة إن فقدت هاتفك، ولن تظهر مرة أخرى.",
+      "code": "الرمز من التطبيق",
+      "confirm": "تفعيل",
+      "confirming": "جارٍ التفعيل…",
+      "enabled": "التحقق بخطوتين مفعّل.",
+      "passwordToDisable": "أكّد كلمة المرور لإيقافه",
+      "disable": "إيقاف التحقق بخطوتين",
+      "disabling": "جارٍ الإيقاف…",
+      "disabled": "أُوقف التحقق بخطوتين."
+    },
+    "sessions": {
+      "title": "الأجهزة المسجّل دخولك عليها",
+      "description": "تنتهي الجلسة بعد 12 ساعة دون نشاط، وبعد 30 يومًا كحد أقصى.",
+      "unknownDevice": "جهاز غير معروف",
+      "lastActive": "آخر نشاط",
+      "current": "هذا الجهاز",
+      "revoke": "تسجيل الخروج",
+      "revokeTitle": "تسجيل الخروج من هذا الجهاز؟",
+      "revokeBody": "تتوقف تلك الجلسة عن العمل فورًا.",
+      "revoking": "جارٍ تسجيل الخروج…",
+      "revoked": "سُجّل الخروج من ذلك الجهاز.",
+      "revokeOthers": "تسجيل الخروج من كل الأجهزة الأخرى",
+      "revokeOthersTitle": "تسجيل الخروج من كل الأجهزة الأخرى؟",
+      "revokeOthersBody": "تتوقف كل الجلسات عدا هذه الجلسة فورًا.",
+      "othersRevoked": "سُجّل الخروج من الأجهزة الأخرى."
+    },
+    "history": {
+      "title": "عمليات الدخول الأخيرة",
+      "description": "آخر 50 محاولة لتسجيل الدخول إلى حسابك.",
+      "methods": {
+        "password": "كلمة المرور",
+        "password_totp": "كلمة المرور وتطبيق المصادقة",
+        "password_email_code": "كلمة المرور ورمز البريد",
+        "password_backup_code": "كلمة المرور ورمز احتياطي",
+        "email_verification": "التحقق من البريد"
+      },
+      "outcomes": {
+        "success": "تم الدخول",
+        "failure": "فشل",
+        "two_factor_required": "طُلب رمز التحقق"
+      }
+    }
+  },
+  "errors": {
+    "validation": {
+      "summary": "راجع الحقول المحددة.",
+      "required": "مطلوب.",
+      "email": "أدخل بريدًا إلكترونيًا مثل name@company.com.",
+      "tooShort": "قصير جدًا.",
+      "tooLong": "طويل جدًا.",
+      "passwordShort": "استخدم 8 أحرف على الأقل.",
+      "passwordLong": "استخدم 128 حرفًا أو أقل.",
+      "passwordMismatch": "كلمتا المرور غير متطابقتين.",
+      "code": "أدخل الرمز المكوّن من 6 أرقام.",
+      "slugFormat": "استخدم من 3 إلى 40 حرفًا إنجليزيًا صغيرًا أو رقمًا أو شرطة مفردة، يبدأ وينتهي بحرف أو رقم.",
+      "slugReserved": "هذا العنوان محجوز. اختر عنوانًا آخر.",
+      "slugTaken": "هذا العنوان مستخدم. اختر عنوانًا آخر.",
+      "invalid": "هذه القيمة غير صالحة."
+    },
+    "unauthenticated": "انتهت جلستك. سجّل الدخول مرة أخرى.",
+    "notFound": "لم نجد ما تبحث عنه. ربما حُذف، أو ليست لديك صلاحية الوصول إليه.",
+    "forbidden": "ليست لديك صلاحية لهذا الإجراء.",
+    "featureDisabled": "هذه الميزة ليست ضمن باقتك.",
+    "limitReached": "بلغت الحد الأقصى لباقتك.",
+    "conflict": "غيّر أحدهم هذا أثناء عملك. حدّث الصفحة وحاول مرة أخرى.",
+    "businessRule": "هذا الإجراء غير مسموح هنا.",
+    "rateLimited": "محاولات كثيرة. حاول مرة أخرى بعد {seconds, plural, one {ثانية واحدة} two {ثانيتين} few {# ثوانٍ} many {# ثانية} other {# ثانية}}.",
+    "rateLimitedShort": "محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.",
+    "tenantSuspended": "مساحة العمل هذه موقوفة، لذا التغييرات متوقفة.",
+    "auth": {
+      "invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+      "invalidCode": "الرمز غير صحيح.",
+      "codeExpired": "انتهت صلاحية الرمز. اطلب رمزًا جديدًا.",
+      "tooManyAttempts": "رموز خاطئة كثيرة. اطلب رمزًا جديدًا.",
+      "flowExpired": "انتهت مهلة هذه الخطوة. ابدأ من جديد.",
+      "wrongPassword": "كلمة المرور غير صحيحة."
+    },
+    "account": {
+      "currentSession": "لإنهاء هذه الجلسة، سجّل الخروج."
+    },
+    "invitations": {
+      "invalid": "لا يمكن استخدام هذه الدعوة. اطلب دعوة جديدة.",
+      "wrongAccount": "هذه الدعوة موجهة إلى {email}. سجّل الدخول بهذا العنوان لقبولها."
+    },
+    "members": {
+      "alreadyMember": "هذا الشخص عضو بالفعل.",
+      "alreadyInvited": "لدى هذا الشخص دعوة مفتوحة. أعد إرسالها بدلًا من ذلك.",
+      "alreadyAssigned": "لدى هذا العضو هذا الدور بالفعل.",
+      "lastOwner": "تحتاج مساحة العمل إلى مالك حساب نشط واحد على الأقل.",
+      "notActive": "لا تُضاف الأدوار إلا للأعضاء النشطين.",
+      "notYourself": "لا يمكنك تنفيذ هذا على عضويتك أنت."
+    },
+    "roles": {
+      "escalation": "{count, plural, one {صلاحية واحدة تتجاوز} two {صلاحيتان تتجاوزان} few {# صلاحيات تتجاوز} many {# صلاحية تتجاوز} other {# صلاحية تتجاوز}} ما تملكه أنت، فلا يمكنك منحها.",
+      "nameTaken": "يوجد دور آخر بهذا الاسم.",
+      "ownerOnly": "هذا الإجراء لمالك الحساب فقط.",
+      "ownerRoleLocked": "لا يمكن تغيير دور مالك الحساب أو نسخه."
+    },
+    "workflow": {
+      "noDefinition": "لم يُعدّ مسار موافقة لهذا النوع من الطلبات.",
+      "noApprover": "لا يوجد بعد من يستطيع اعتماد هذا الطلب. اطلب من المسؤول مراجعة مسار الموافقة.",
+      "alreadyPending": "يوجد طلب لهذا بانتظار الموافقة.",
+      "taskClosed": "اتُّخذ القرار في هذا بالفعل. حدّث الصفحة لرؤية النتيجة.",
+      "selfApproval": "لا يمكن لأحد اعتماد طلبه بنفسه.",
+      "sameAssignee": "اختر شخصًا آخر."
+    }
+  },
+  "email": {
+    "footer": "Dm HR · وصلتك هذه الرسالة بسبب نشاط على حسابك.",
+    "verify_email": {
+      "subject": "رمز التحقق من Dm HR: {code}",
+      "body": "استخدم هذا الرمز للتحقق من بريدك الإلكتروني:\n\n{code}\n\nتنتهي صلاحيته بعد 10 دقائق. إن لم تنشئ حسابًا في Dm HR، فتجاهل هذه الرسالة."
+    },
+    "reset_password": {
+      "subject": "رمز إعادة تعيين كلمة المرور في Dm HR: {code}",
+      "body": "استخدم هذا الرمز لاختيار كلمة مرور جديدة:\n\n{code}\n\nتنتهي صلاحيته بعد 10 دقائق. إن لم تطلب إعادة التعيين، فتجاهل هذه الرسالة؛ كلمة مرورك لم تتغير."
+    },
+    "two_factor_code": {
+      "subject": "رمز تسجيل الدخول إلى Dm HR: {code}",
+      "body": "استخدم هذا الرمز لإكمال تسجيل الدخول:\n\n{code}\n\nتنتهي صلاحيته بعد 10 دقائق. إن لم تحاول تسجيل الدخول، فغيّر كلمة المرور."
+    },
+    "security_notice": {
+      "subject": "تنبيه أمني لحسابك في Dm HR",
+      "new_sign_in": "سُجّل الدخول إلى حسابك من متصفح أو جهاز جديد.",
+      "password_changed": "تم تغيير كلمة المرور، وسُجّل خروجك من كل الأجهزة الأخرى.",
+      "two_factor_enabled": "فُعّل التحقق بخطوتين.",
+      "two_factor_disabled": "أُوقف التحقق بخطوتين.",
+      "existing_account_signup": "حاول أحدهم إنشاء حساب في Dm HR ببريدك الإلكتروني. لديك حساب بالفعل، فلم يُنشأ شيء. للدخول، استخدم «نسيت كلمة المرور؟» في صفحة تسجيل الدخول.",
+      "details": "الوقت: {at}\nعنوان IP: {ip}\nالجهاز: {userAgent}",
+      "advice": "إن كنت أنت، فلا حاجة لأي إجراء. وإن لم تكن أنت، فأعد تعيين كلمة المرور وفعّل التحقق بخطوتين."
+    },
+    "invitation": {
+      "subject": "دعاك {inviterName} إلى {tenantName} في Dm HR",
+      "body": "دعاك {inviterName} للانضمام إلى {tenantName} في Dm HR.\n\nلقبول الدعوة:\n{link}\n\nيعمل الرابط لمدة {expiresInDays} أيام."
+    }
   }
 }

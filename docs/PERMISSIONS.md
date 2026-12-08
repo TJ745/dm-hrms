@@ -206,7 +206,9 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 
 ## 7. Integrity rules
 
-1. **No privilege escalation:** a user can only grant permissions they hold, at a scope no wider than their own. Account owners are the exception.
+1. **No privilege escalation:** a user can only grant permissions they hold, at a scope no wider than their own. Account owners are the exception. Two clarifications (Phase 5):
+   - **Self-service permissions** (`self.*`) reach only the grantee's own record. They never widen anyone's access, so anyone who may assign roles can grant them. Without this, an HR admin could not give a new hire the Employee role.
+   - **Team permissions** (`team.*`) can be granted by a holder of the same permission, or by a member who holds the matching tenant-wide permissions **at tenant scope**. For example, `employee.view` covers `team.employee.view`. `team.dashboard.view` needs employee, attendance and leave view, and `team.report.view` needs the employee, attendance and leave reports. The mapping lives in `REPORTING_COVERED_BY` in `@dmhr/permissions`. With this, the HR admin template can grant every default role except Account owner and Payroll officer.
 2. **At least one active account owner** per tenant (enforced in the transaction).
 3. **No owner-role edits by non-owners.** Only account owners can assign the owner role.
 4. **Deactivation is immediate:** deactivating a membership revokes its sessions in that tenant (ARCHITECTURE §7.2).

@@ -15,7 +15,8 @@
     "format:check": "prettier --check .",
     "db:bootstrap": "pnpm --filter @dmhr/database bootstrap",
     "db:migrate": "pnpm --filter @dmhr/database migrate:deploy",
-    "db:generate": "pnpm --filter @dmhr/database generate"
+    "db:generate": "pnpm --filter @dmhr/database generate",
+    "test:integration": "pnpm --filter @dmhr/database test:db"
   },
   "devDependencies": {
     "prettier": "3.10.2",

@@ -2,7 +2,20 @@
 export const QUEUES = {
   /** Proves the scheduler and workers are alive. Runs every minute. */
   heartbeat: "system.heartbeat",
+  /** Outbox `email.send` events: render and send one email (ADR-0007). */
+  email: "notify.email",
+  /** Outbox `notification.created` and `session.revoked` events: tell the realtime server. */
+  realtime: "notify.realtime",
+  /** Jobs that failed every retry, kept for inspection. */
+  deadLetter: "system.dead-letter",
 } as const;
+
+/** Which queue handles each outbox event type. Unknown types stay in the outbox with an error. */
+export const OUTBOX_ROUTES: Record<string, string> = {
+  "email.send": QUEUES.email,
+  "notification.created": QUEUES.realtime,
+  "session.revoked": QUEUES.realtime,
+};
 
 /** Tenant schedules are evaluated in each tenant's time zone; system jobs use Riyadh time (D3). */
 export const SYSTEM_TZ = "Asia/Riyadh";

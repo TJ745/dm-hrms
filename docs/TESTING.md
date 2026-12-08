@@ -78,6 +78,12 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
 | **Session** | A deactivated membership or revoked session is rejected on the next request; a suspended tenant gets only billing and export |
 | **Support access** | No access without approval; expiry is enforced; sensitive data is excluded by default; every action is audited |
 
+**In place since Phase 5** (`pnpm test:integration`, against a throwaway database with the production roles):
+- Cross-tenant generator: `apps/web/test/integration/isolation.integration.test.ts`. Every DAL operation that takes a record ID is listed in `OPERATIONS` there, and a new operation must be added.
+- RLS direct SQL and schema guard: `packages/database/test/rls.integration.test.ts`.
+- Permission matrix for the Phase 5 operations (members, roles, invitations, workflow, notifications, audit, access history): `permissions.integration.test.ts`. Escalation, including the self and team grant rules (PERMISSIONS §7.1): `escalation.integration.test.ts`. Sessions (deactivation, revocation, suspended tenant, absolute limit): `session.integration.test.ts`.
+- Field-level and feature-gating suites start with the first sensitive fields (Phase 8) and with subscriptions (Phase 6). Support access starts in Phase 6.
+
 ---
 
 ## 5. Database integrity tests
@@ -107,7 +113,7 @@ Sequential, parallel-all and parallel-any steps, conditional step selection, ski
 
 ## 8. End-to-end journeys (Playwright)
 
-Each journey runs in **Arabic (RTL) and English (LTR)**, and at desktop and mobile widths for the self-service pages:
+Each journey runs in **Arabic (RTL) and English (LTR)**, and at desktop and mobile widths for the self-service pages. Phase 5 covers the first part of journeys 1 and 2 (`apps/web/e2e/flows.spec.ts`): signup with the emailed code, an invitation accepted by a new account in Arabic, and two-step sign-in with an authenticator code. The codes are read from Mailpit. The onboarding wizard joins journey 1 in Phase 7:
 1. Signup → email verification → onboarding wizard → first employee.
 2. Invite an HR officer scoped to a branch; check what they can see.
 3. Employee lifecycle: hire → promotion → transfer → resignation → final settlement → rehire.
@@ -126,8 +132,9 @@ Visual snapshots of key screens in RTL and LTR catch layout-direction regression
 
 ```
 lint (eslint incl. boundary + RTL rules) → typecheck (strict) → unit + property →
-create Neon CI branch → migrate (owner role) → integration + isolation + RLS + integrity →
-build (web, worker, realtime) → e2e smoke (Playwright) → delete CI branch
+create Neon CI branch → migrate (owner role) → integration + isolation + RLS + integrity
+(pnpm test:integration: throwaway database, drift check) → build (web, worker, realtime) →
+worker + Mailpit → e2e (Playwright, axe) → delete CI branch
 ```
 - **Any failure blocks the merge.** Isolation, RLS, permission-matrix and golden-case tests can't be skipped or quarantined.
 - The full E2E, accessibility and visual suites run nightly against staging.

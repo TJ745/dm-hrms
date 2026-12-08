@@ -1,0 +1,62 @@
+// System tables (DATABASE.md §3.17): audit log, transactional outbox, application rate limits.
+
+enum AuditActorType {
+  user
+  system
+  support
+  platform
+
+  @@map("audit_actor_type")
+}
+
+/// Append-only (INSERT and SELECT only, by grant). Viewing needs audit.view.
+model AuditLog {
+  tenantId          String         @map("tenant_id") @db.Uuid
+  id                String         @id @default(uuid(7)) @db.Uuid
+  occurredAt        DateTime       @default(now()) @map("occurred_at") @db.Timestamptz
+  actorType         AuditActorType @map("actor_type")
+  actorUserId       String?        @map("actor_user_id") @db.Uuid
+  actorMembershipId String?        @map("actor_membership_id") @db.Uuid
+  /// entity.verb, e.g. membership.deactivate
+  action            String
+  entityType        String         @map("entity_type")
+  entityId          String?        @map("entity_id") @db.Uuid
+  /// Before and after values of the changed fields: { field: [before, after] }.
+  changes           Json?
+  ip                String?
+  userAgent         String?        @map("user_agent")
+  requestId         String?        @map("request_id")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, entityType, entityId])
+  @@index([tenantId, occurredAt(sort: Desc)])
+  @@map("audit_log")
+}
+
+/// Transactional outbox (ADR-0007). tenant_id is null only for identity events of a user
+/// outside any tenant (verification codes, password reset, security notices).
+model OutboxEvent {
+  tenantId    String?   @map("tenant_id") @db.Uuid
+  id          String    @id @default(uuid(7)) @db.Uuid
+  type        String
+  payload     Json
+  availableAt DateTime  @default(now()) @map("available_at") @db.Timestamptz
+  processedAt DateTime? @map("processed_at") @db.Timestamptz
+  attempts    Int       @default(0)
+  lastError   String?   @map("last_error")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([availableAt], map: "outbox_event_pending_idx", where: raw("processed_at IS NULL"))
+  @@map("outbox_event")
+}
+
+/// Application rate limits for expensive actions (ARCHITECTURE §16). Keys are hashed.
+model RateLimitBucket {
+  key         String   @id
+  windowStart DateTime @map("window_start") @db.Timestamptz
+  count       Int
+
+  @@map("rate_limit_bucket")
+}

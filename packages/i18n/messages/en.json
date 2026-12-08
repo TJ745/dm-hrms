@@ -5,11 +5,729 @@
   },
   "common": {
     "switchLanguage": "العربية",
-    "skipToContent": "Skip to main content"
+    "skipToContent": "Skip to main content",
+    "cancel": "Cancel",
+    "pagination": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page}"
   },
-  "setup": {
-    "title": "Project setup",
-    "body": "The platform foundation is in place. Sign-in and company workspaces arrive in the next phase.",
-    "status": "System status"
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "email": "Email",
+      "password": "Password",
+      "forgot": "Forgot your password?",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "noAccount": "New to Dm HR?",
+      "createAccount": "Create an account",
+      "passwordReset": "Your password was changed. Sign in with the new one."
+    },
+    "signup": {
+      "title": "Create your account",
+      "description": "Start a 14-day trial with every feature. No card needed.",
+      "invitedTitle": "Create your account",
+      "invitedDescription": "Create an account to accept your invitation.",
+      "name": "Full name",
+      "email": "Work email",
+      "password": "Password",
+      "passwordHint": "At least 8 characters.",
+      "workspaceName": "Company name",
+      "workspaceNameHint": "You can add more companies later.",
+      "workspaceSlug": "Workspace address",
+      "workspaceSlugHint": "Letters, numbers and dashes. Your workspace opens at /{slug}.",
+      "submit": "Create account",
+      "submitInvited": "Create account",
+      "submitting": "Creating account…",
+      "haveAccount": "Already have an account?",
+      "signIn": "Sign in"
+    },
+    "verify": {
+      "title": "Check your email",
+      "description": "We sent a 6-digit code to <email></email>. It expires in 10 minutes.",
+      "code": "Code",
+      "codeHint": "Check your spam folder if it hasn't arrived.",
+      "submit": "Verify",
+      "submitting": "Verifying…",
+      "noCode": "Didn't get it?",
+      "resend": "Send a new code",
+      "resent": "If the address has an account waiting for verification, a new code is on its way.",
+      "expired": "This step timed out. Sign in again and we'll send a new code.",
+      "backToSignIn": "Back to sign in"
+    },
+    "reset": {
+      "title": "Reset your password",
+      "description": "Enter your email and we'll send you a 6-digit code.",
+      "email": "Email",
+      "send": "Send code",
+      "sending": "Sending…",
+      "codeTitle": "Choose a new password",
+      "codeDescription": "If <email></email> has an account, we sent it a 6-digit code. It expires in 10 minutes.",
+      "code": "Code",
+      "newPassword": "New password",
+      "passwordHint": "At least 8 characters. You'll be signed out everywhere.",
+      "confirmPassword": "Confirm new password",
+      "save": "Change password",
+      "saving": "Changing password…",
+      "backToSignIn": "Back to sign in"
+    },
+    "twoFactor": {
+      "title": "Two-step verification",
+      "submit": "Verify",
+      "submitting": "Verifying…",
+      "totp": {
+        "description": "Enter the 6-digit code from your authenticator app.",
+        "label": "Authenticator code",
+        "switch": "Use the authenticator app"
+      },
+      "email": {
+        "description": "We'll email you a 6-digit code.",
+        "label": "Emailed code",
+        "switch": "Email me a code instead",
+        "send": "Send code",
+        "resend": "Send a new code",
+        "sent": "Code sent. It expires in 10 minutes."
+      },
+      "backup": {
+        "description": "Enter one of the backup codes you saved. Each code works once.",
+        "label": "Backup code",
+        "switch": "Use a backup code"
+      }
+    }
+  },
+  "workspaces": {
+    "selectTitle": "Choose a workspace",
+    "selectDescription": "You belong to more than one workspace.",
+    "createAnother": "Create another workspace",
+    "signOut": "Sign out",
+    "status": {
+      "trialing": "Trial",
+      "suspended": "Suspended"
+    },
+    "createTitle": "Create a workspace",
+    "createDescription": "A workspace holds one organization's companies, people and payroll. Its 14-day trial starts now.",
+    "create": "Create workspace",
+    "creating": "Creating workspace…"
+  },
+  "invite": {
+    "title": "Invitation",
+    "signInFirst": "Sign in, or create an account with the invited email address, to see and accept this invitation.",
+    "signIn": "Sign in",
+    "createAccount": "Create an account",
+    "rateLimited": "Too many attempts from this network. Try again in a few minutes.",
+    "invalidTitle": "This invitation can't be used",
+    "invalid": "The link may have expired, been used already or been withdrawn. Ask the person who invited you for a new one.",
+    "goToWorkspaces": "Go to your workspaces",
+    "joinTitle": "Join {workspace}",
+    "joinDescription": "{inviter} invited you to this workspace.",
+    "wrongAccount": "This invitation is for <invited></invited>, but you're signed in as <current></current>. Sign out and sign in with the invited address.",
+    "accept": "Accept invitation",
+    "accepting": "Joining…"
+  },
+  "states": {
+    "notFound": {
+      "title": "Page not found",
+      "body": "It doesn't exist, or you don't have access to it.",
+      "action": "Go to your workspaces"
+    },
+    "forbidden": {
+      "title": "No access",
+      "body": "Your access to this workspace was removed or paused, or your session there was ended. Contact the workspace's account owner if you think this is a mistake.",
+      "action": "Go to your workspaces"
+    },
+    "error": {
+      "title": "Something went wrong",
+      "body": "We couldn't finish that. If you were saving something, check whether it saved before trying again.",
+      "retry": "Try again",
+      "reference": "Reference: <ref></ref>"
+    }
+  },
+  "nav": {
+    "home": "Home",
+    "approvals": "Approvals",
+    "notifications": "Notifications",
+    "members": "Members",
+    "roles": "Roles",
+    "audit": "Audit log",
+    "access": "Access history"
+  },
+  "shell": {
+    "skipToContent": "Skip to main content",
+    "product": "Dm HR",
+    "navLabel": "Main navigation",
+    "openNav": "Open navigation",
+    "closeNav": "Close navigation",
+    "notifications": "Notifications",
+    "unreadNotifications": "Notifications, {count, plural, one {# unread} other {# unread}}",
+    "userMenu": "Your account",
+    "account": "Account settings",
+    "switchWorkspace": "Switch workspace",
+    "signOut": "Sign out",
+    "trial": "{days, plural, =0 {Your trial ends today.} one {Your trial ends in # day.} other {Your trial ends in # days.}}",
+    "suspendedOwner": "This workspace is suspended. Members can't sign in until it's reactivated. Billing and data export open in a later release."
+  },
+  "home": {
+    "greeting": "Welcome, {name}",
+    "description": "You're in {workspace}.",
+    "approvalsTitle": "Approvals",
+    "approvalsWaiting": "{count, plural, one {# request is waiting for you.} other {# requests are waiting for you.}}",
+    "approvalsNone": "Nothing is waiting for you.",
+    "openApprovals": "Open approvals",
+    "notificationsTitle": "Notifications",
+    "notificationsUnread": "{count, plural, one {# unread notification.} other {# unread notifications.}}",
+    "notificationsNone": "You're all caught up.",
+    "openNotifications": "Open notifications"
+  },
+  "members": {
+    "title": "Members",
+    "description": "People who can sign in to this workspace, and the roles they hold.",
+    "membersHeading": "{count, plural, one {# member} other {# members}}",
+    "name": "Name",
+    "email": "Email",
+    "roles": "Roles",
+    "status": "Status",
+    "joined": "Joined",
+    "statuses": {
+      "active": "Active",
+      "invited": "Invited",
+      "deactivated": "Deactivated"
+    },
+    "invitationsHeading": "Open invitations",
+    "noInvitations": "No open invitations",
+    "invitedBy": "Invited by",
+    "expires": "Expires",
+    "expired": "Expired",
+    "actions": "Actions",
+    "detailTitle": "Member",
+    "back": "Back to members",
+    "owner": "Account owner",
+    "joinedOn": "Joined",
+    "rolesHeading": "Roles",
+    "rolesDescription": "Roles decide what this member can see and do. Company, branch and department scopes arrive with the organization structure.",
+    "noRoles": "No roles yet.",
+    "withSensitive": "includes sensitive data",
+    "scopes": {
+      "tenant": "Whole workspace",
+      "company": "One company",
+      "branch": "One branch",
+      "department": "One department"
+    },
+    "invite": {
+      "open": "Invite member",
+      "title": "Invite a member",
+      "description": "We'll email a link that's valid for 7 days. They get the roles you choose when they accept.",
+      "email": "Email",
+      "roles": "Roles",
+      "includeSensitive": "Include sensitive data (salaries, bank details, identity documents)",
+      "send": "Send invitation",
+      "sending": "Sending…",
+      "sent": "Invitation sent."
+    },
+    "invitation": {
+      "resend": "Resend",
+      "resendTitle": "Resend this invitation?",
+      "resendBody": "{email} gets a new link valid for 7 days. The old link stops working.",
+      "resending": "Resending…",
+      "resent": "Invitation resent.",
+      "revoke": "Withdraw",
+      "revokeTitle": "Withdraw this invitation?",
+      "revokeBody": "The link sent to {email} stops working.",
+      "revoking": "Withdrawing…",
+      "revoked": "Invitation withdrawn."
+    },
+    "manage": {
+      "deactivate": "Deactivate",
+      "deactivateTitle": "Deactivate {name}?",
+      "deactivateBody": "They're signed out of this workspace at once and can't sign in to it again until reactivated. Their other workspaces aren't affected.",
+      "deactivating": "Deactivating…",
+      "deactivated": "Member deactivated.",
+      "reactivate": "Reactivate",
+      "reactivateTitle": "Reactivate {name}?",
+      "reactivateBody": "They can sign in to this workspace again with the roles they had.",
+      "reactivating": "Reactivating…",
+      "reactivated": "Member reactivated.",
+      "revokeSessions": "Sign out everywhere",
+      "revokeSessionsTitle": "Sign {name} out of this workspace?",
+      "revokeSessionsBody": "Their current sessions stop working here. They can sign in again.",
+      "revoking": "Signing out…",
+      "sessionsRevoked": "Sessions ended.",
+      "removeRole": "Remove",
+      "removeRoleTitle": "Remove the {role} role?",
+      "removeRoleBody": "{name} loses what the {role} role allows, from their next page load.",
+      "removing": "Removing…",
+      "roleRemoved": "Role removed.",
+      "assignHeading": "Add a role",
+      "role": "Role",
+      "chooseRole": "Choose a role",
+      "includeSensitive": "Include sensitive data (salaries, bank details, identity documents)",
+      "assign": "Add role",
+      "assigning": "Adding…",
+      "roleAssigned": "Role added."
+    }
+  },
+  "roles": {
+    "title": "Roles",
+    "description": "What each role can see and do. Default roles can be edited or copied.",
+    "new": "New role",
+    "name": "Role",
+    "type": "Type",
+    "permissions": "Permissions",
+    "members": "Members",
+    "ownerRole": "Owner",
+    "defaultRole": "Default",
+    "customRole": "Custom",
+    "all": "All",
+    "newTitle": "New role",
+    "newDescription": "Choose what this role allows. You can only give permissions you hold yourself.",
+    "editTitle": "Role",
+    "back": "Back to roles",
+    "ownerLocked": "The account owner role always has every permission and can't be changed.",
+    "editor": {
+      "nameAr": "Name (Arabic)",
+      "nameEn": "Name (English)",
+      "description": "Description",
+      "sensitiveWarning": "{count, plural, one {# selected permission opens sensitive data.} other {# selected permissions open sensitive data.}} Give these only to people who need them.",
+      "save": "Save role",
+      "saving": "Saving…",
+      "saved": "Role saved."
+    },
+    "clone": {
+      "open": "Copy role",
+      "title": "Copy this role",
+      "description": "The copy starts with the same permissions. Change them after saving.",
+      "nameAr": "Name (Arabic)",
+      "nameEn": "Name (English)",
+      "submit": "Create copy",
+      "cloning": "Copying…"
+    }
+  },
+  "permissions": {
+    "modules": {
+      "core": "Workspace and access",
+      "organization": "Organization",
+      "employees": "Employees",
+      "documents": "Documents",
+      "shifts": "Shifts and schedules",
+      "attendance": "Attendance",
+      "leave": "Leave",
+      "payroll": "Payroll",
+      "loans": "Loans and advances",
+      "settlements": "Final settlements",
+      "engagement": "Announcements and HR requests",
+      "reports": "Reports"
+    },
+    "sensitive": {
+      "salary": "Salary",
+      "bank": "Bank",
+      "identity": "Identity",
+      "confidential": "Confidential",
+      "payroll": "Payroll",
+      "loans": "Loans",
+      "audit": "Audit"
+    },
+    "codes": {
+      "tenant_settings_manage": "Manage workspace settings",
+      "tenant_billing_manage": "Manage billing and plan",
+      "tenant_data_export": "Export all workspace data",
+      "company_profile_manage": "Manage company profiles",
+      "company_settings_manage": "Manage company settings",
+      "branch_manage": "Manage branches and locations",
+      "kiosk_manage": "Manage QR kiosks",
+      "org_structure_manage": "Manage departments and teams",
+      "org_calendar_manage": "Manage work calendars and holidays",
+      "org_chart_view": "View the organization chart",
+      "user_view": "View members",
+      "user_invite": "Invite members",
+      "user_manage": "Deactivate members and end their sessions",
+      "role_manage": "Create and edit roles",
+      "role_assign": "Assign roles to members",
+      "audit_login_view": "View access history",
+      "audit_view": "View the audit log",
+      "workflow_definition_manage": "Set up approval workflows",
+      "workflow_admin": "Reassign and manage approvals",
+      "announcement_manage": "Publish announcements",
+      "hr_request_type_manage": "Set up HR request types",
+      "hr_request_view": "View HR requests",
+      "hr_request_fulfil": "Fulfil HR requests",
+      "employee_view": "View employee records",
+      "employee_create": "Add employees",
+      "employee_update": "Edit employee records",
+      "employee_lifecycle_manage": "Promotions, transfers and exits",
+      "employee_import": "Import employees",
+      "employee_salary_view": "View salaries",
+      "employee_salary_manage": "Change salaries",
+      "employee_bank_view": "View bank details",
+      "employee_bank_manage": "Change bank details",
+      "employee_identity_view": "View identity documents",
+      "employee_identity_manage": "Change identity documents",
+      "document_view": "View documents",
+      "document_upload": "Upload documents",
+      "document_delete": "Delete documents",
+      "document_identity_view": "View identity document files",
+      "document_confidential_view": "View confidential documents",
+      "document_category_manage": "Manage document categories",
+      "shift_manage": "Manage shifts",
+      "schedule_assign": "Assign schedules",
+      "schedule_view": "View schedules",
+      "attendance_view": "View attendance",
+      "attendance_manual_create": "Record attendance manually",
+      "attendance_recalculate": "Recalculate attendance",
+      "overtime_view": "View overtime",
+      "overtime_manage": "Manage overtime",
+      "leave_view": "View leave",
+      "leave_calendar_view": "View the leave calendar",
+      "leave_request_onbehalf": "Request leave for others",
+      "leave_type_manage": "Manage leave types",
+      "leave_policy_manage": "Manage leave policies",
+      "leave_balance_adjust": "Adjust leave balances",
+      "payroll_view": "View payroll",
+      "payroll_setup_manage": "Set up payroll",
+      "payroll_input_manage": "Manage payroll inputs",
+      "payroll_run_process": "Calculate payroll runs",
+      "payroll_run_lock": "Lock payroll runs",
+      "payroll_adjustment_manage": "Manage payroll adjustments",
+      "payroll_export_payment": "Export payment files",
+      "loan_view": "View loans",
+      "loan_manage": "Manage loans",
+      "loan_type_manage": "Manage loan types",
+      "settlement_view": "View final settlements",
+      "settlement_calculate": "Calculate final settlements",
+      "settlement_override": "Override settlement lines",
+      "eos_ruleset_manage": "Manage end-of-service rules",
+      "report_employee_view": "Employee reports",
+      "report_attendance_view": "Attendance reports",
+      "report_leave_view": "Leave reports",
+      "report_payroll_view": "Payroll reports",
+      "report_loan_view": "Loan reports",
+      "report_turnover_view": "Turnover reports",
+      "report_analytics_view": "Analytics",
+      "report_export": "Export reports",
+      "self_profile_view": "View own profile",
+      "self_profile_request_change": "Request changes to own profile",
+      "self_attendance_punch": "Check in and out",
+      "self_attendance_view": "View own attendance",
+      "self_attendance_correction": "Request attendance corrections",
+      "self_leave_view": "View own leave",
+      "self_leave_request": "Request leave",
+      "self_payslip_view": "View own payslips",
+      "self_document_view": "View own documents",
+      "self_document_upload_requested": "Upload requested documents",
+      "self_loan_view": "View own loans",
+      "self_loan_request": "Request loans and advances",
+      "self_hr_request_submit": "Submit HR requests",
+      "self_delegation_manage": "Delegate own approvals",
+      "team_dashboard_view": "Team dashboard",
+      "team_employee_view": "View team members",
+      "team_attendance_view": "View team attendance",
+      "team_leave_view": "View team leave",
+      "team_schedule_view": "View team schedules",
+      "team_report_view": "Team reports"
+    }
+  },
+  "approvals": {
+    "title": "Approvals",
+    "description": "Requests waiting for your decision, and the ones you've sent.",
+    "tabsLabel": "Approvals",
+    "tabs": {
+      "inbox": "Waiting for me",
+      "requests": "My requests"
+    },
+    "allCaughtUp": "You're all caught up.",
+    "noRequests": "You haven't sent any requests.",
+    "request": "Request",
+    "status": "Status",
+    "submitted": "Submitted",
+    "from": "From {name}",
+    "received": "received {when}",
+    "due": "Due {when}",
+    "overdue": "Overdue: was due {when}",
+    "detailTitle": "Request",
+    "back": "Back to approvals",
+    "requestedBy": "Requested by {name}",
+    "timeline": "History",
+    "waitingFor": "Waiting for {name}",
+    "details": "Details",
+    "step": "Step",
+    "stepOf": "{current} of {total}",
+    "completed": "Completed",
+    "yourDecision": "Your decision",
+    "decide": {
+      "comment": "Comment",
+      "commentHint": "Required when you reject or ask for changes.",
+      "approve": "Approve",
+      "approving": "Approving…",
+      "reject": "Reject",
+      "rejecting": "Rejecting…",
+      "requestChanges": "Ask for changes",
+      "sending": "Sending…",
+      "done": {
+        "approved": "Approved.",
+        "rejected": "Rejected.",
+        "changes_requested": "Sent back for changes."
+      }
+    },
+    "requester": {
+      "title": "Your request",
+      "comment": "Comment",
+      "resubmit": "Resubmit",
+      "resubmitting": "Resubmitting…",
+      "resubmitted": "Request resubmitted.",
+      "cancel": "Withdraw request",
+      "cancelling": "Withdrawing…",
+      "cancelled": "Request withdrawn."
+    },
+    "reassign": {
+      "open": "Reassign {name}'s task",
+      "title": "Reassign {name}'s task",
+      "to": "New approver",
+      "choose": "Choose a member",
+      "reason": "Reason",
+      "submit": "Reassign",
+      "saving": "Reassigning…",
+      "done": "Task reassigned."
+    }
+  },
+  "workflow": {
+    "system": "Dm HR",
+    "onBehalfOf": "(for {name})",
+    "subjects": {
+      "unknown": "Request",
+      "test_subject": "Test request"
+    },
+    "statuses": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "changes_requested": "Changes requested",
+      "cancelled": "Withdrawn"
+    },
+    "actions": {
+      "submit": "{name} submitted the request",
+      "approve": "{name} approved",
+      "reject": "{name} rejected",
+      "request_changes": "{name} asked for changes",
+      "reassign": "{name} reassigned the task",
+      "delegate": "{name} delegated the task",
+      "cancel": "{name} withdrew the request",
+      "escalate": "Escalated after the due time",
+      "resubmit": "{name} resubmitted the request",
+      "skip": "A step was skipped by its rule"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "You're all caught up.",
+    "unread": "unread",
+    "markAllRead": "Mark all as read",
+    "allRead": "All notifications marked as read.",
+    "events": {
+      "generic": "You have an update.",
+      "workflow": {
+        "taskAssigned": "{subject} is waiting for your approval.",
+        "requestApproved": "Your {subject} was approved.",
+        "requestRejected": "Your {subject} was rejected.",
+        "changesRequested": "Changes were requested on your {subject}.",
+        "requestCancelled": "A {subject} you were approving was withdrawn."
+      }
+    }
+  },
+  "audit": {
+    "title": "Audit log",
+    "description": "Every change in this workspace, with before and after values. Viewing this log is recorded too.",
+    "empty": "Nothing recorded yet.",
+    "when": "When",
+    "who": "Who",
+    "action": "Action",
+    "changes": "Changes",
+    "ip": "IP address",
+    "actorTypes": {
+      "user": "Member",
+      "system": "Dm HR",
+      "support": "Dm HR support",
+      "platform": "Dm HR staff"
+    }
+  },
+  "access": {
+    "title": "Access history",
+    "description": "When members opened this workspace, and from where.",
+    "empty": "No access recorded yet.",
+    "when": "When",
+    "who": "Who",
+    "ip": "IP address",
+    "device": "Device"
+  },
+  "account": {
+    "title": "Account settings",
+    "backToWorkspaces": "Your workspaces",
+    "signOut": "Sign out",
+    "preferences": {
+      "title": "Preferences",
+      "language": "Language",
+      "digits": "Numbers",
+      "digitsLatn": "Western digits (0–9)",
+      "digitsArab": "Arabic-Indic digits (٠–٩)",
+      "showHijri": "Also show Hijri dates",
+      "save": "Save preferences",
+      "saving": "Saving…",
+      "saved": "Preferences saved."
+    },
+    "password": {
+      "title": "Password",
+      "description": "Changing your password signs you out on your other devices.",
+      "current": "Current password",
+      "new": "New password",
+      "hint": "At least 8 characters.",
+      "confirm": "Confirm new password",
+      "save": "Change password",
+      "saving": "Changing password…",
+      "changed": "Password changed."
+    },
+    "twoFactor": {
+      "title": "Two-step verification",
+      "on": "On",
+      "off": "Off",
+      "description": "After your password, sign-in asks for a code from an authenticator app. You can also get a code by email or use a backup code.",
+      "passwordToEnable": "Confirm your password to start",
+      "enable": "Set up two-step verification",
+      "starting": "Starting…",
+      "scan": "Scan this code with an authenticator app such as Google Authenticator or Microsoft Authenticator.",
+      "qrLabel": "QR code for your authenticator app",
+      "manual": "Or enter this key:",
+      "saveBackup": "Save these backup codes somewhere safe. Each works once if you lose your phone. They won't be shown again.",
+      "code": "Code from the app",
+      "confirm": "Turn on",
+      "confirming": "Turning on…",
+      "enabled": "Two-step verification is on.",
+      "passwordToDisable": "Confirm your password to turn it off",
+      "disable": "Turn off two-step verification",
+      "disabling": "Turning off…",
+      "disabled": "Two-step verification is off."
+    },
+    "sessions": {
+      "title": "Where you're signed in",
+      "description": "Sessions end after 12 hours without activity and after 30 days at most.",
+      "unknownDevice": "Unknown device",
+      "lastActive": "last active",
+      "current": "This device",
+      "revoke": "Sign out",
+      "revokeTitle": "Sign out of this device?",
+      "revokeBody": "That session stops working at once.",
+      "revoking": "Signing out…",
+      "revoked": "Signed out of that device.",
+      "revokeOthers": "Sign out of all other devices",
+      "revokeOthersTitle": "Sign out of all other devices?",
+      "revokeOthersBody": "Every session except this one stops working at once.",
+      "othersRevoked": "Signed out of other devices."
+    },
+    "history": {
+      "title": "Recent sign-ins",
+      "description": "The last 50 sign-in attempts on your account.",
+      "methods": {
+        "password": "Password",
+        "password_totp": "Password and authenticator",
+        "password_email_code": "Password and emailed code",
+        "password_backup_code": "Password and backup code",
+        "email_verification": "Email verification"
+      },
+      "outcomes": {
+        "success": "Signed in",
+        "failure": "Failed",
+        "two_factor_required": "Asked for a code"
+      }
+    }
+  },
+  "errors": {
+    "validation": {
+      "summary": "Check the highlighted fields.",
+      "required": "Required.",
+      "email": "Enter an email address like name@company.com.",
+      "tooShort": "Too short.",
+      "tooLong": "Too long.",
+      "passwordShort": "Use at least 8 characters.",
+      "passwordLong": "Use 128 characters or fewer.",
+      "passwordMismatch": "The passwords don't match.",
+      "code": "Enter the 6-digit code.",
+      "slugFormat": "Use 3–40 lowercase letters, numbers and single dashes, starting and ending with a letter or number.",
+      "slugReserved": "This address is reserved. Choose another.",
+      "slugTaken": "This address is taken. Choose another.",
+      "invalid": "This value isn't valid."
+    },
+    "unauthenticated": "Your session ended. Sign in again.",
+    "notFound": "We couldn't find that. It may have been removed, or you may not have access.",
+    "forbidden": "You don't have permission to do that.",
+    "featureDisabled": "This feature isn't in your plan.",
+    "limitReached": "You've reached your plan's limit.",
+    "conflict": "Someone changed this while you were working. Refresh and try again.",
+    "businessRule": "That isn't allowed here.",
+    "rateLimited": "Too many attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "rateLimitedShort": "Too many attempts. Wait a minute and try again.",
+    "tenantSuspended": "This workspace is suspended, so changes are paused.",
+    "auth": {
+      "invalidCredentials": "The email or password is wrong.",
+      "invalidCode": "That code isn't right.",
+      "codeExpired": "That code has expired. Ask for a new one.",
+      "tooManyAttempts": "Too many wrong codes. Ask for a new one.",
+      "flowExpired": "This step timed out. Start again.",
+      "wrongPassword": "The password is wrong."
+    },
+    "account": {
+      "currentSession": "To end this session, sign out."
+    },
+    "invitations": {
+      "invalid": "This invitation can't be used. Ask for a new one.",
+      "wrongAccount": "This invitation is for {email}. Sign in with that address to accept it."
+    },
+    "members": {
+      "alreadyMember": "This person is already a member.",
+      "alreadyInvited": "This person already has an open invitation. Resend it instead.",
+      "alreadyAssigned": "This member already has that role.",
+      "lastOwner": "A workspace needs at least one active account owner.",
+      "notActive": "Roles can only be added to active members.",
+      "notYourself": "You can't do that to your own membership."
+    },
+    "roles": {
+      "escalation": "{count, plural, one {# permission is} other {# permissions are}} beyond what you hold yourself, so you can't give {count, plural, one {it} other {them}}.",
+      "nameTaken": "Another role already has this name.",
+      "ownerOnly": "Only an account owner can do this.",
+      "ownerRoleLocked": "The account owner role can't be changed or copied."
+    },
+    "workflow": {
+      "noDefinition": "No approval route is set up for this kind of request.",
+      "noApprover": "Nobody can approve this request yet. Ask an administrator to check the approval route.",
+      "alreadyPending": "This already has a request waiting for approval.",
+      "taskClosed": "This was already decided. Refresh to see the result.",
+      "selfApproval": "Nobody can approve their own request.",
+      "sameAssignee": "Choose a different person."
+    }
+  },
+  "email": {
+    "footer": "Dm HR · You received this because of activity on your account.",
+    "verify_email": {
+      "subject": "Your Dm HR verification code: {code}",
+      "body": "Use this code to verify your email address:\n\n{code}\n\nIt expires in 10 minutes. If you didn't create a Dm HR account, ignore this email."
+    },
+    "reset_password": {
+      "subject": "Your Dm HR password reset code: {code}",
+      "body": "Use this code to choose a new password:\n\n{code}\n\nIt expires in 10 minutes. If you didn't ask to reset your password, ignore this email; your password hasn't changed."
+    },
+    "two_factor_code": {
+      "subject": "Your Dm HR sign-in code: {code}",
+      "body": "Use this code to finish signing in:\n\n{code}\n\nIt expires in 10 minutes. If you didn't try to sign in, change your password."
+    },
+    "security_notice": {
+      "subject": "Security notice for your Dm HR account",
+      "new_sign_in": "Your account was signed in to from a new browser or device.",
+      "password_changed": "Your password was changed, and you were signed out everywhere else.",
+      "two_factor_enabled": "Two-step verification was turned on.",
+      "two_factor_disabled": "Two-step verification was turned off.",
+      "existing_account_signup": "Someone tried to create a Dm HR account with your email address. You already have one, so nothing was created. To get back in, use \"Forgot your password?\" on the sign-in page.",
+      "details": "Time: {at}\nIP address: {ip}\nDevice: {userAgent}",
+      "advice": "If this was you, there's nothing to do. If not, reset your password and turn on two-step verification."
+    },
+    "invitation": {
+      "subject": "{inviterName} invited you to {tenantName} on Dm HR",
+      "body": "{inviterName} invited you to join {tenantName} on Dm HR.\n\nAccept the invitation:\n{link}\n\nThe link works for {expiresInDays} days."
+    }
   }
 }

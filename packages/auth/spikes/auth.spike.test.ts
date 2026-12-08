@@ -60,7 +60,7 @@ describe("spike 4: BetterAuth on Prisma 7", () => {
     const res = await auth.api.signUpEmail({ body: { email, password, name: "Noura Al-Otaibi" } });
     expect(res.user.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/);
     const account = await prisma.account.findFirstOrThrow({ where: { userId: res.user.id, providerId: "credential" } });
-    expect(account.password).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+    expect(account.password).toMatch(/^\$argon2id\$v=19\$m=65536,t=3,p=1\$/);
   });
 
   it("signs in with the right password and refuses the wrong one", async () => {

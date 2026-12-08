@@ -12,6 +12,8 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // forbidden() for suspended or deactivated memberships (ARCHITECTURE §5.2).
+  experimental: { authInterrupts: true },
   partialPrefetching: true,
   reactCompiler: true,
   // Self-contained server output for the Docker image (D10, ARCHITECTURE §3).

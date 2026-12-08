@@ -1,0 +1,114 @@
+// Tenancy (DATABASE.md §3.3). tenant and tenant_membership are class TM: visible to the
+// current tenant or, for the current user, across their own tenants (§5). invitation is class
+// T. Subscriptions and billing arrive in Phase 6 (D33).
+
+enum TenantStatus {
+  pending_verification
+  trialing
+  active
+  past_due
+  suspended
+  cancelled
+  purged
+
+  @@map("tenant_status")
+}
+
+model Tenant {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  /// URL-safe, unique, reserved words blocked (D4).
+  slug            String       @unique
+  name            String
+  status          TenantStatus @default(pending_verification)
+  trialEndsAt     DateTime?    @map("trial_ends_at") @db.Timestamptz
+  defaultLocale   String       @default("ar") @map("default_locale")
+  suspendedReason String?      @map("suspended_reason")
+  cancelledAt     DateTime?    @map("cancelled_at") @db.Timestamptz
+  purgeAfter      DateTime?    @map("purge_after") @db.Timestamptz
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  memberships         TenantMembership[]
+  invitations         Invitation[]
+  roles               Role[]
+  rolePermissions     RolePermission[]
+  membershipRoles     MembershipRole[]
+  accessEvents        TenantAccessEvent[]
+  auditLogs           AuditLog[]
+  workflowDefinitions WorkflowDefinition[]
+  workflowVersions    WorkflowDefinitionVersion[]
+  workflowInstances   WorkflowInstance[]
+  workflowTasks       WorkflowTask[]
+  workflowActions     WorkflowAction[]
+  notifications       Notification[]
+
+  @@map("tenant")
+}
+
+enum MembershipStatus {
+  invited
+  active
+  deactivated
+
+  @@map("membership_status")
+}
+
+model TenantMembership {
+  tenantId          String           @map("tenant_id") @db.Uuid
+  id                String           @id @default(uuid(7)) @db.Uuid
+  userId            String           @map("user_id") @db.Uuid
+  status            MembershipStatus @default(active)
+  /// Link to the member's employee record (foreign key added with employees, Phase 8).
+  employeeId        String?          @map("employee_id") @db.Uuid
+  isSupportGrant    Boolean          @default(false) @map("is_support_grant")
+  /// Sessions created before this instant no longer open this tenant (per-tenant revocation,
+  /// so revoking here never logs the user out of their other tenants).
+  sessionsRevokedAt DateTime?        @map("sessions_revoked_at") @db.Timestamptz
+  expiresAt         DateTime?        @map("expires_at") @db.Timestamptz
+  version           Int              @default(1)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy         String?          @map("created_by") @db.Uuid
+  updatedBy         String?          @map("updated_by") @db.Uuid
+
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user            User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  roles           MembershipRole[]
+  accessEvents    TenantAccessEvent[]
+  invitationsSent Invitation[]
+  notifications   Notification[]
+  requested       WorkflowInstance[]
+  assignedTasks   WorkflowTask[]
+  actions         WorkflowAction[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, userId])
+  @@unique([tenantId, employeeId], map: "tenant_membership_employee_key", where: raw("employee_id IS NOT NULL"))
+  @@index([userId])
+  @@map("tenant_membership")
+}
+
+model Invitation {
+  tenantId              String    @map("tenant_id") @db.Uuid
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  /// Lower-cased address the invitation was sent to.
+  email                 String
+  /// SHA-256 of the token in the link; the token itself is never stored.
+  tokenHash             String    @unique @map("token_hash")
+  /// Roles granted on acceptance: [{ roleId, scope }], validated by a Zod schema.
+  roleGrants            Json      @map("role_grants")
+  schemaVersion         Int       @default(1) @map("schema_version")
+  employeeId            String?   @map("employee_id") @db.Uuid
+  invitedByMembershipId String    @map("invited_by_membership_id") @db.Uuid
+  expiresAt             DateTime  @map("expires_at") @db.Timestamptz
+  acceptedAt            DateTime? @map("accepted_at") @db.Timestamptz
+  revokedAt             DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invitedBy TenantMembership @relation(fields: [tenantId, invitedByMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, email], map: "invitation_open_email_key", where: raw("accepted_at IS NULL AND revoked_at IS NULL"))
+  @@map("invitation")
+}

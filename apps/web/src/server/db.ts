@@ -6,6 +6,7 @@ import { serverEnv } from "@/env";
 // hot reload in development doesn't open a new pool on every edit.
 const globalForDb = globalThis as unknown as { dmhrAppDb?: DbClient };
 
+/** dmhr_app: row-level security applies. Every tenant read and write goes through withTenant. */
 export function appDb(): DbClient {
   globalForDb.dmhrAppDb ??= createClient({
     connectionString: serverEnv().DATABASE_URL_APP,

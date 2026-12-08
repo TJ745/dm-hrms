@@ -125,7 +125,7 @@ Reads use Server Components calling DAL functions directly. They are not actions
 ## 5. HTTP endpoints
 
 ### 5.1 Authentication: BetterAuth
-`/api/auth/[...all]` is BetterAuth's handler: sign-in (email or phone), sign-up, verification, reset, 2FA, session endpoints, Expo integration. Rate limited (ARCHITECTURE §7.1).
+`/api/auth/[...all]` is BetterAuth's handler: sign-in (email; phone postponed, D31), sign-up, verification, reset, 2FA, session endpoints, Expo integration. Rate limited (ARCHITECTURE §7.1).
 
 ### 5.2 Mobile API: `/api/mobile/v1/t/{tenantSlug}/...`
 - **Versioned.** Breaking changes create `/v2`. A `v1` stays supported for at least 6 months after `v2` ships, so app-store users can update.
@@ -160,11 +160,13 @@ Reads use Server Components calling DAL functions directly. They are not actions
 
 | Direction | Event | Payload |
 |---|---|---|
-| Client → server | handshake `auth: { token?, tenantSlug }` | Rejected unless the session and membership are valid |
+| Client → server | handshake `auth: { ticket }` | The ticket comes from the `realtimeTicket(slug)` Server Action, which resolves the session and membership, lasts 60 s, and is fetched on each (re)connection (ADR-0008 amendment). Anything else is refused with `unauthorized` |
 | Server → client | `notification:new` | `{ id, category }` (the client fetches the details) |
-| Server → client | `counts:update` | `{ unreadNotifications, openApprovals }` |
-| Server → client | `job:progress` | `{ jobKind, entityId, percent, status }` (payroll calculation, exports) |
-| Server → client | `session:revoked` | `{}`: the client logs out |
+| Server → client | `counts:update` | `{ unreadNotifications, openApprovals }` (not sent yet; the client refreshes on `notification:new`) |
+| Server → client | `job:progress` | `{ jobKind, entityId, percent, status }` (payroll calculation, exports; from Phase 12) |
+| Server → client | `session:revoked` | none. The client refreshes; a revoked session lands on sign-in. The server then disconnects the socket |
+
+Clients send no events; anything they emit is ignored. Worker → realtime runs over Postgres `NOTIFY` on channel `dmhr_realtime`, with `{ kind: "notification", userId, tenantId, notificationId, category }` or `{ kind: "session_revoked", userId, tenantId | null }` (`@dmhr/notifications/realtime`).
 
 Payloads never contain personal or financial data (ARCHITECTURE §13).
 
@@ -174,8 +176,11 @@ Payloads never contain personal or financial data (ARCHITECTURE §13).
 
 | Queue | Trigger | Notes |
 |---|---|---|
-| `outbox.relay` | Every few seconds | Moves outbox events into queues |
-| `notify.inapp`, `notify.email`, `notify.sms`, `notify.push` | Outbox | Idempotent per (event, recipient, channel) |
+| `outbox.relay` | Every second (an interval in the worker, not a queue) | Moves outbox events into queues with `FOR UPDATE SKIP LOCKED`. The job ID is the outbox ID and a job carries only that ID, so a relay retry never enqueues twice. Unknown event types are parked for an hour, not dropped |
+| `notify.email` | Outbox: `email.send` | Renders the template in the recipient's language and sends over SMTP. Retries with backoff, then `system.dead-letter`. Once sent, codes and links are removed from the stored payload |
+| `notify.realtime` | Outbox: `notification.created`, `session.revoked` | Publishes IDs only on `NOTIFY dmhr_realtime` |
+| `notify.push` | Outbox | Phase 14 (mobile). There's no SMS queue while one-time codes go by email (D32) |
+| `system.dead-letter` | Exhausted jobs | Kept for inspection and alerting |
 | `attendance.finalize-day` | Daily per branch time zone | Marks absences, calculates the day |
 | `attendance.recalculate` | Corrections, schedule changes | |
 | `leave.accrue` | Daily, per tenant | Writes accrual ledger entries (idempotent per employee, type and date) |

@@ -1,0 +1,122 @@
+// Access control (DATABASE.md §3.5, PERMISSIONS.md). permission is the global catalogue
+// (class G, seeded from @dmhr/permissions); the rest are tenant tables (class T).
+
+model Permission {
+  /// module.resource.action
+  code      String   @id
+  module    String
+  /// Sensitive group (PERMISSIONS §3), or null.
+  sensitive String?
+  /// assigned, self or reporting (PERMISSIONS §4.6).
+  scopeKind String   @map("scope_kind")
+  implies   String[] @default([])
+
+  rolePermissions RolePermission[]
+
+  @@map("permission")
+}
+
+model Role {
+  tenantId       String   @map("tenant_id") @db.Uuid
+  id             String   @id @default(uuid(7)) @db.Uuid
+  nameAr         String   @map("name_ar")
+  nameEn         String   @map("name_en")
+  description    String?
+  /// The template it was created from (PERMISSIONS §6), or null for a custom role.
+  templateCode   String?  @map("template_code")
+  /// The Account Owner role: always holds every permission and can't be edited.
+  isOwnerRole    Boolean  @default(false) @map("is_owner_role")
+  /// Sensitive permissions apply only on assignments that opt in (Auditor, Q11).
+  sensitiveOptIn Boolean  @default(false) @map("sensitive_opt_in")
+  active         Boolean  @default(true)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy      String?  @map("created_by") @db.Uuid
+  updatedBy      String?  @map("updated_by") @db.Uuid
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  permissions RolePermission[]
+  assignments MembershipRole[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, nameEn])
+  @@unique([tenantId, nameAr])
+  @@unique([tenantId], map: "role_one_owner_role_key", where: raw("is_owner_role"))
+  @@map("role")
+}
+
+model RolePermission {
+  tenantId       String @map("tenant_id") @db.Uuid
+  id             String @id @default(uuid(7)) @db.Uuid
+  roleId         String @map("role_id") @db.Uuid
+  permissionCode String @map("permission_code")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  role       Role       @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionCode], references: [code], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([roleId, permissionCode])
+  @@index([tenantId, roleId])
+  @@map("role_permission")
+}
+
+enum ScopeType {
+  tenant
+  company
+  branch
+  department
+
+  @@map("scope_type")
+}
+
+model MembershipRole {
+  tenantId         String    @map("tenant_id") @db.Uuid
+  id               String    @id @default(uuid(7)) @db.Uuid
+  membershipId     String    @map("membership_id") @db.Uuid
+  roleId           String    @map("role_id") @db.Uuid
+  scopeType        ScopeType @map("scope_type")
+  /// Exactly the column matching scope_type is set (CHECK). Foreign keys to the organization
+  /// tables are added with them in Phase 7.
+  companyId        String?   @map("company_id") @db.Uuid
+  branchId         String?   @map("branch_id") @db.Uuid
+  departmentId     String?   @map("department_id") @db.Uuid
+  /// For roles with sensitive_opt_in: whether this assignment includes the sensitive permissions.
+  includeSensitive Boolean   @default(false) @map("include_sensitive")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  createdBy        String?   @map("created_by") @db.Uuid
+
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  membership TenantMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
+  role       Role             @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  // The same role at the same scope only once per member.
+  @@unique([tenantId, membershipId, roleId], map: "membership_role_tenant_scope_key", where: raw("scope_type = 'tenant'"))
+  @@unique([tenantId, membershipId, roleId, companyId], map: "membership_role_company_scope_key", where: raw("company_id IS NOT NULL"))
+  @@unique([tenantId, membershipId, roleId, branchId], map: "membership_role_branch_scope_key", where: raw("branch_id IS NOT NULL"))
+  @@unique([tenantId, membershipId, roleId, departmentId], map: "membership_role_department_scope_key", where: raw("department_id IS NOT NULL"))
+  @@index([tenantId, membershipId])
+  @@index([tenantId, roleId])
+  @@map("membership_role")
+}
+
+/// Tenant-visible access history: the first access per session per tenant (MODULES D).
+model TenantAccessEvent {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  id           String   @id @default(uuid(7)) @db.Uuid
+  membershipId String   @map("membership_id") @db.Uuid
+  sessionId    String   @map("session_id") @db.Uuid
+  at           DateTime @default(now()) @db.Timestamptz
+  ip           String?
+  userAgent    String?  @map("user_agent")
+
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  membership TenantMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, sessionId])
+  @@index([tenantId, at(sort: Desc)])
+  @@map("tenant_access_event")
+}

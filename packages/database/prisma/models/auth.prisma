@@ -1,0 +1,129 @@
+// Identity (DATABASE.md §3.1). BetterAuth tables (class A, no RLS) follow BetterAuth's schema
+// with the two-factor and email-OTP plugins; Dm HR adds the preference fields. Login is email
+// only for now (D31). login_event is class U (rows of the current user only).
+
+enum DigitPreference {
+  latn
+  arab
+
+  @@map("digit_preference")
+}
+
+model User {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  name             String
+  email            String          @unique
+  emailVerified    Boolean         @default(false) @map("email_verified")
+  image            String?
+  twoFactorEnabled Boolean         @default(false) @map("two_factor_enabled")
+  /// Interface language; null until chosen (then the cookie or Arabic applies).
+  locale           String?
+  digitPreference  DigitPreference @default(latn) @map("digit_preference")
+  showHijri        Boolean         @default(false) @map("show_hijri")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  sessions    Session[]
+  accounts    Account[]
+  twoFactors  TwoFactor[]
+  loginEvents LoginEvent[]
+  memberships TenantMembership[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id") @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz
+  scope                 String?
+  /// Argon2id hash (ADR-0005). Never a plaintext password.
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model TwoFactor {
+  id                      String    @id @default(uuid(7)) @db.Uuid
+  secret                  String
+  backupCodes             String    @map("backup_codes")
+  userId                  String    @map("user_id") @db.Uuid
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0) @map("failed_verification_count")
+  lockedUntil             DateTime? @map("locked_until") @db.Timestamptz
+
+  @@index([userId])
+  @@index([secret])
+  @@map("two_factor")
+}
+
+/// BetterAuth's rate limiter (database storage, so limits hold across instances).
+model RateLimit {
+  id          String @id @default(uuid(7)) @db.Uuid
+  key         String @unique
+  count       Int
+  lastRequest BigInt @map("last_request")
+
+  @@map("rate_limit")
+}
+
+enum LoginOutcome {
+  success
+  failure
+  two_factor_required
+
+  @@map("login_outcome")
+}
+
+/// User-level login history (class U). Tenant-visible access history is tenant_access_event.
+model LoginEvent {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  at        DateTime     @default(now()) @db.Timestamptz
+  ip        String?
+  userAgent String?      @map("user_agent")
+  method    String
+  outcome   LoginOutcome
+
+  @@index([userId, at(sort: Desc)])
+  @@map("login_event")
+}

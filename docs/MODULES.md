@@ -104,7 +104,7 @@ Rules that apply to every module:
 **Purpose:** control who can log in and what they can do.
 
 **Features**
-- Invite users (email or phone), activate and deactivate memberships, link a membership to an employee record.
+- Invite users by email (phone postponed, D31), activate and deactivate memberships, link a membership to an employee record.
 - Roles: default role templates (PRD §2.2), custom roles, cloning a role.
 - Granular permissions (`module.resource.action`), grouped in the UI by module, with sensitive groups highlighted.
 - Role assignment with a scope: tenant, company, branch or department. Plus the implicit "own reporting line" (managers) and "self" (employees) scopes.

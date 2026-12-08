@@ -18,7 +18,7 @@
 ## 2. First-time setup
 
 1. **Install dependencies.** `pnpm install`. This also generates the Prisma clients. pnpm only runs the dependency build scripts approved in `pnpm-workspace.yaml` (`allowBuilds`).
-2. **Create `.env`.** Copy `.env.example` to `.env` at the repo root. One file serves every app. Set `BETTER_AUTH_SECRET`, for example with `openssl rand -base64 32`. `.env` is git-ignored and never enters a Docker image.
+2. **Create `.env`.** Copy `.env.example` to `.env` at the repo root. One file serves every app. Set `BETTER_AUTH_SECRET` and `REALTIME_TICKET_SECRET` to two different random values, for example with `openssl rand -base64 32`. Leave `TRUSTED_PROXY_HOPS=1` locally. `.env` is git-ignored and never enters a Docker image.
 3. **Start the local services.** Run `docker compose up -d`. This starts:
    - **RustFS** (S3-compatible storage): API at http://localhost:9000, console at http://localhost:9001 (`dmhr-dev` / `dmhr-dev-secret`). The storage integration test creates the `dmhr-dev` bucket on its first run.
    - **Mailpit**: SMTP on port 1025, inbox at http://localhost:8025.
@@ -33,9 +33,9 @@
    - the worker
    - realtime: http://localhost:4001
 
-   The web app opens in Arabic (RTL) by default. `/api/health` reports database reachability.
+   The web app opens on sign-in, in Arabic (RTL) by default. Create an account at `/signup`: the 6-digit verification code arrives in Mailpit (http://localhost:8025), sent by the worker. `/api/health` reports database reachability.
 
-The web server and the worker stop at startup with a readable list if a required variable is missing.
+The web server, the worker and realtime stop at startup with a readable list if a required variable is missing.
 
 ## 3. Everyday commands
 
@@ -56,9 +56,9 @@ Tests that need services:
 |---|---|---|
 | `pnpm --filter @dmhr/storage test:integration` | Docker | Signed uploads (type and length enforced, expiry), downloads, magic bytes |
 | `pnpm --filter @dmhr/notifications test:integration` | Docker | SMTP delivery to Mailpit |
-| `pnpm --filter @dmhr/worker test:integration` | Neon | pg-boss queues and schedules |
-| `pnpm --filter @dmhr/database spike` | Neon | Tenant isolation (RLS through the pooler), migration drift, composite FKs, constraints, BetterAuth. Uses a temporary `dmhr_spike` database. |
-| `pnpm --filter @dmhr/web test:e2e` | Neon and a web build | Smoke suite in Arabic RTL and English LTR, desktop and mobile widths, with axe checks |
+| `pnpm test:integration` | Neon (`NEON_BOOTSTRAP_URL`) | **The Phase 5 exit suites.** Creates a throwaway database, migrates it, fails on schema drift, then runs every package's database suites as the production roles: RLS and schema guard, permission catalogue, tenant isolation (DAL and SQL), permissions and grants, workflow engine, auth, outbox relay and email, realtime `LISTEN`, pg-boss. Drops the database afterwards (`--keep` to inspect it) |
+| `pnpm --filter @dmhr/database spike` | Neon | Phase 4 spikes: RLS through the pooler, drift, composite FKs, BetterAuth. Uses a temporary `dmhr_spike` database |
+| `pnpm --filter @dmhr/web test:e2e` | Neon, Mailpit, the worker and a web build | Public pages in Arabic RTL and English LTR at desktop and mobile widths, with axe checks; plus the flows (signup with the emailed code, invitation and Arabic signup, two-step sign-in). Start the worker first (`pnpm --filter @dmhr/worker dev`); without Mailpit the flows are skipped locally and fail in CI. They create accounts in the database they run against |
 | `pnpm --filter @dmhr/worker spike:pdf` | — | Renders a sample payslip in Arabic and English |
 
 Browsers for Playwright: `pnpm --filter @dmhr/web exec playwright install --only-shell chromium`.
@@ -98,7 +98,7 @@ docker build -f apps/realtime/Dockerfile -t dmhr-realtime .
 
 How the images are built:
 - Each image builds from a `turbo prune` of the workspace and runs as the unprivileged `node` user.
-- Configuration comes only from the environment.
+- Configuration comes only from the environment. Realtime needs `APP_URL`, `REALTIME_TICKET_SECRET` (the same value as web) and `DATABASE_URL_APP`; the worker also needs `DATABASE_URL_PLATFORM` and the `SMTP_*` and `EMAIL_FROM` settings.
 - The worker image contains Chromium's headless shell. Its `PLAYWRIGHT_VERSION` build argument must match `playwright-core` in `apps/worker/package.json`; the build fails if they differ.
 
 ## 7. Continuous integration
@@ -111,4 +111,4 @@ How the images are built:
 | Variable | `NEON_PROJECT_ID` | The Dm HR Neon project |
 | Variable | `NEON_OWNER_ROLE` | Optional. The project's owner role (default `neondb_owner`). |
 
-Each run creates a temporary branch from the project's default branch and deletes it at the end, even when the run fails.
+Each run creates a temporary branch from the project's default branch and deletes it at the end, even when the run fails. The run generates its own `BETTER_AUTH_SECRET` and `REALTIME_TICKET_SECRET`, runs `pnpm test:integration`, and starts the worker and a Mailpit service for the e2e flows.

@@ -1,0 +1,31 @@
+export {
+  expandImplied,
+  IMPLIES,
+  isPermissionCode,
+  MODULES,
+  type ModuleCode,
+  PERMISSION_CODES,
+  PERMISSIONS,
+  type PermissionCode,
+  type PermissionDef,
+  permissionDef,
+  REPORTING_COVERED_BY,
+  type ScopeKind,
+  SENSITIVE_GROUPS,
+  type SensitiveGroup,
+} from "./catalogue";
+export {
+  type Access,
+  can,
+  type Grant,
+  hasPermission,
+  resolveAccess,
+  type ResolvedGrant,
+  type Scope,
+  scopeContains,
+  type ScopeFilter,
+  scopeFilter,
+  type Target,
+  ungrantable,
+} from "./authorize";
+export { ROLE_TEMPLATE_CODES, ROLE_TEMPLATES, type RoleTemplate, type RoleTemplateCode } from "./templates";

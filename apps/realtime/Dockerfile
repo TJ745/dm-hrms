@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1.7
 # Dm HR realtime gateway (Socket.IO). Build from the repo root:
 #   docker build -f apps/realtime/Dockerfile -t dmhr-realtime .
-# Runtime configuration comes from the environment (REALTIME_PORT, APP_URL).
+# Runtime configuration comes from the environment (REALTIME_PORT, APP_URL, REALTIME_TICKET_SECRET,
+# DATABASE_URL_APP).
 
 ARG NODE_VERSION=24
 ARG PNPM_VERSION=12.8.1

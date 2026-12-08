@@ -1,7 +1,14 @@
+import { createMailer } from "@dmhr/notifications";
+import pg from "pg";
 import { PgBoss } from "pg-boss";
 import { loadEnv } from "./env";
 import { log } from "./log";
+import { handleEmail, handleRealtime } from "./outbox/handlers";
+import { relayBatch } from "./outbox/relay";
 import { QUEUES, SYSTEM_TZ } from "./queues";
+
+/** How often the relay looks for new outbox events (API_AND_SERVER_ACTIONS §7: "every few seconds"). */
+const RELAY_INTERVAL_MS = 1_000;
 
 async function main() {
   const env = loadEnv();
@@ -17,8 +24,41 @@ async function main() {
   });
   boss.on("error", (error: Error) => log("error", "pg-boss error", { error: error.message }));
 
+  // The platform role reads the outbox across tenants (BYPASSRLS, narrow grants).
+  const platform = new pg.Pool({
+    connectionString: env.DATABASE_URL_PLATFORM,
+    max: 4,
+    application_name: "dmhr-worker",
+  });
+  platform.on("error", (error) => log("error", "platform pool error", { error: error.message }));
+
+  const mailer = createMailer({
+    host: env.SMTP_HOST,
+    port: env.SMTP_PORT,
+    secure: env.SMTP_SECURE,
+    user: env.SMTP_USER,
+    password: env.SMTP_PASSWORD,
+    from: env.EMAIL_FROM,
+  });
+
   await boss.start();
   log("info", "worker started");
+
+  await boss.createQueue(QUEUES.deadLetter);
+  await boss.createQueue(QUEUES.email, {
+    retryLimit: 5,
+    retryDelay: 10,
+    retryBackoff: true,
+    deadLetter: QUEUES.deadLetter,
+    // Jobs hold only an outbox ID, but there's no reason to keep them long.
+    deleteAfterSeconds: 86_400,
+  });
+  await boss.createQueue(QUEUES.realtime, {
+    retryLimit: 2,
+    retryDelay: 2,
+    expireInSeconds: 60,
+    deleteAfterSeconds: 3_600,
+  });
 
   await boss.createQueue(QUEUES.heartbeat);
   await boss.schedule(QUEUES.heartbeat, "* * * * *", null, { tz: SYSTEM_TZ });
@@ -26,13 +66,42 @@ async function main() {
     for (const job of jobs) log("info", "heartbeat", { jobId: job.id });
   });
 
-  // Container platforms send SIGTERM before stopping: finish running jobs, then exit.
+  await boss.work<{ outboxId: string }>(QUEUES.email, { pollingIntervalSeconds: 1 }, async (jobs) => {
+    for (const job of jobs) {
+      const sent = await handleEmail(platform, mailer, job.data.outboxId);
+      log("info", sent ? "email sent" : "email skipped", { outboxId: job.data.outboxId });
+    }
+  });
+  await boss.work<{ outboxId: string }>(QUEUES.realtime, { pollingIntervalSeconds: 1 }, async (jobs) => {
+    for (const job of jobs) await handleRealtime(platform, job.data.outboxId);
+  });
+
+  // The relay: a short loop rather than a cron job, since cron's smallest step is a minute.
   let stopping = false;
+  let relaying: Promise<void> = Promise.resolve();
+  const tick = async () => {
+    try {
+      await relayBatch(platform, async (queue, outboxId) => {
+        await boss.send(queue, { outboxId }, { id: outboxId });
+      });
+    } catch (error) {
+      log("error", "outbox relay failed", { error: error instanceof Error ? error.message : String(error) });
+    }
+  };
+  const timer = setInterval(() => {
+    if (stopping) return;
+    relaying = relaying.then(tick);
+  }, RELAY_INTERVAL_MS);
+
+  // Container platforms send SIGTERM before stopping: finish running jobs, then exit.
   const shutdown = async (signal: string) => {
     if (stopping) return;
     stopping = true;
+    clearInterval(timer);
     log("info", "worker stopping", { signal });
+    await relaying;
     await boss.stop({ graceful: true, timeout: 30_000 });
+    await platform.end();
     log("info", "worker stopped");
     process.exit(0);
   };
