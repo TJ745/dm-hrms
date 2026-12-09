@@ -17,13 +17,17 @@ export const loadEmployee = cache(async (tenantSlug: string, employeeId: string)
   return { ctx, employee };
 });
 
-/** The record's tabs: the limited profile (a manager's report) has the summary only. */
-export function employeeTabs(employee: { level: string; can: { documents: boolean } }) {
-  const tabs: { key: "profile" | "employment" | "family" | "documents"; path: string }[] = [
-    { key: "profile", path: "" },
-  ];
+/** The record's tabs: the limited profile (a manager's report) has the summary only, plus attendance for their team. */
+export function employeeTabs(employee: {
+  level: string;
+  can: { documents: boolean; attendance: boolean; schedule: boolean };
+}) {
+  type Key = "profile" | "employment" | "family" | "documents" | "attendance" | "schedule";
+  const tabs: { key: Key; path: string }[] = [{ key: "profile", path: "" }];
   if (employee.level === "full") tabs.push({ key: "employment", path: "/employment" });
   if (employee.level !== "limited") tabs.push({ key: "family", path: "/family" });
   if (employee.can.documents) tabs.push({ key: "documents", path: "/documents" });
+  if (employee.can.attendance) tabs.push({ key: "attendance", path: "/attendance" });
+  if (employee.can.schedule) tabs.push({ key: "schedule", path: "/schedule" });
   return tabs;
 }

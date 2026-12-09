@@ -8,7 +8,8 @@ import { serverEnv } from "@/env";
 const SESSION_COOKIES = ["dmhr.session_token", "__Secure-dmhr.session_token"];
 
 /** Paths anyone may open. Everything else needs a session cookie (the DAL still checks it). */
-const PUBLIC_PREFIXES = ["/login", "/signup", "/verify-email", "/reset-password", "/two-factor", "/invite/"];
+// /kiosk: the QR display of a paired device, which has no session (D49).
+const PUBLIC_PREFIXES = ["/login", "/signup", "/verify-email", "/reset-password", "/two-factor", "/invite/", "/kiosk"];
 
 function isPublic(pathname: string): boolean {
   return (
@@ -74,7 +75,8 @@ export function proxy(request: NextRequest) {
   response.headers.set("x-content-type-options", "nosniff");
   response.headers.set("referrer-policy", "strict-origin-when-cross-origin");
   response.headers.set("x-frame-options", "DENY");
-  response.headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
+  // Location: web check-in asks for it on this origin only (D49).
+  response.headers.set("permissions-policy", "camera=(), microphone=(), geolocation=(self)");
   if (!dev) response.headers.set("strict-transport-security", "max-age=63072000; includeSubDomains; preload");
   return response;
 }

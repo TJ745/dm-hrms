@@ -158,7 +158,9 @@
     "orgChart": "Org chart",
     "me": "My profile",
     "employees": "Employees",
-    "documents": "Documents"
+    "documents": "Documents",
+    "attendance": "Attendance",
+    "shifts": "Shifts and schedules"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -511,6 +513,11 @@
       "submit": "Reassign",
       "saving": "Reassigning…",
       "done": "Task reassigned."
+    },
+    "attachment": {
+      "label": "Attachment",
+      "view": "View",
+      "download": "Download"
     }
   },
   "workflow": {
@@ -524,7 +531,9 @@
       "employee_promotion": "Promotion",
       "employee_transfer": "Transfer",
       "employee_resignation": "Resignation",
-      "employee_termination": "Termination"
+      "employee_termination": "Termination",
+      "attendance_correction": "Attendance correction",
+      "overtime": "Overtime"
     },
     "statuses": {
       "pending": "Pending",
@@ -570,6 +579,9 @@
       },
       "employees": {
         "probationEnding": "Probation for {employeeEn} ends on {probationEndDate}."
+      },
+      "attendance": {
+        "scheduleChanged": "Your work schedule changes from {from}. Check your new schedule."
       }
     }
   },
@@ -728,7 +740,14 @@
       "documentSize": "The file must be 20 MB or smaller.",
       "importType": "Upload an Excel workbook (.xlsx).",
       "importSize": "The workbook must be 5 MB or smaller.",
-      "birthDate": "The date of birth must be before the hire date."
+      "birthDate": "The date of birth must be before the hire date.",
+      "clock": "Enter a time as HH:MM (24-hour).",
+      "rotationDays": "A cycle has 1 to 62 days, with at least one shift.",
+      "weekly": "Give a shift to at least one day of the week.",
+      "scheduleKind": "Choose a fixed shift, a weekly pattern or a rotation.",
+      "employees": "Choose 1 to 500 employees.",
+      "correctionEvents": "Enter 1 to 12 punches.",
+      "location": "The location isn't valid."
     },
     "unauthenticated": "Your session ended. Sign in again.",
     "notFound": "We couldn't find that. It may have been removed, or you may not have access.",
@@ -818,7 +837,8 @@
       "notUploaded": "The file didn't arrive. Try uploading it again.",
       "typeMismatch": "The file isn't a real PNG or JPG image. Choose another file.",
       "documentMismatch": "The file isn't a real PDF, JPG or PNG. Choose another file.",
-      "importMismatch": "The file isn't a real Excel workbook (.xlsx). Choose another file."
+      "importMismatch": "The file isn't a real Excel workbook (.xlsx). Choose another file.",
+      "tooLarge": "The file is larger than allowed. Choose a smaller file."
     },
     "settings": {
       "pastDate": "Choose today or a later date. Settings already in effect can't change.",
@@ -894,6 +914,48 @@
       "unknownCode": "No active item has this code.",
       "unknownManager": "No current employee of the company has this number.",
       "unreadable": "The workbook can't be read. Save it again as .xlsx from the template."
+    },
+    "attendance": {
+      "noEmployee": "Your account isn't linked to an employee record.",
+      "notEmployed": "The employee isn't employed on that day.",
+      "methodNotAllowed": "Your company doesn't allow attendance this way.",
+      "breaksNotPunched": "Your company doesn't record breaks with punches.",
+      "dayLocked": "This day is locked for payroll and can't change.",
+      "mockLocation": "The device reported a mock location. Turn it off and try again.",
+      "locationRequired": "Allow your browser to share your location to check in.",
+      "outOfFence": "You are about {distance} m from the branch; check-in is allowed within {radius} m.",
+      "qrInvalid": "This code isn't valid. Scan the code on the kiosk again.",
+      "qrExpired": "This code has expired. Scan the new code on the kiosk.",
+      "qrReplayed": "This code was already used. Scan the new code on the kiosk.",
+      "branchNotAllowed": "You can't punch at this branch.",
+      "futurePunch": "A punch can't be in the future.",
+      "alreadyVoided": "This punch is already voided.",
+      "notPendingReview": "This punch isn't waiting for review any more.",
+      "futureDate": "You can't correct a day that hasn't come yet.",
+      "correctionPending": "A correction for this day is already waiting for approval.",
+      "pastDate": "Overtime can be asked for today or a later day only.",
+      "overtimeNoApproval": "Your company doesn't need overtime approval: it is approved as calculated.",
+      "noSchedule": "There is no schedule on that day.",
+      "overtimeAsked": "Overtime for that day was already asked for or decided.",
+      "noOvertime": "There is no overtime to send on that day.",
+      "nobodyToAssign": "Nobody in that branch or department to assign.",
+      "tooManyToAssign": "At most {max} employees at once. Assign by smaller groups.",
+      "otherCompany": "Employee {employeeNumber} doesn't work in this company on the first day.",
+      "assignmentStarted": "This assignment has started. End it instead of withdrawing it."
+    },
+    "shifts": {
+      "segmentTooShort": "Each block is at least 15 minutes and starts after the previous one ends.",
+      "segmentsForType": "These times don't fit the shift type (fixed: one block that day; night: one block past midnight; split: two to four blocks).",
+      "spanTooLong": "A shift spans at most 24 hours.",
+      "breakOutside": "A break must fall inside the working time.",
+      "breaksTooLong": "Breaks are longer than the working time.",
+      "versionInPast": "A new version can start tomorrow at the earliest.",
+      "versionExists": "A version already starts on that date.",
+      "versionStarted": "This version has started and can't be deleted.",
+      "lastVersion": "A shift keeps at least one version.",
+      "rotationInUse": "This pattern is used in schedules, so its days can't change.",
+      "unknownShift": "Choose an active shift of this company.",
+      "unknownRotation": "Choose an active rotation pattern of this company."
     }
   },
   "email": {
@@ -2093,14 +2155,85 @@
     "tabsLabel": "My pages",
     "tabs": {
       "profile": "Profile",
-      "documents": "Documents"
+      "documents": "Documents",
+      "attendance": "Attendance",
+      "schedule": "Schedule"
     },
     "number": "Employee number",
     "readOnly": "To change your details, contact HR.",
     "notLinked": "Your account isn't linked to an employee record",
     "notLinkedBody": "Ask HR to invite you from your employee record.",
     "noDocuments": "You have no documents yet.",
-    "requestedNotice": "{count, plural, one {HR asked you to upload # document.} other {HR asked you to upload # documents.}}"
+    "requestedNotice": "{count, plural, one {HR asked you to upload # document.} other {HR asked you to upload # documents.}}",
+    "scheduleTitle": "My schedule",
+    "attendance": {
+      "title": "My attendance",
+      "today": "Today",
+      "scheduled": "Your shift:",
+      "dayKind": {
+        "rest": "Today is a rest day.",
+        "holiday": "Today is a holiday.",
+        "unscheduled": "You have no shift today."
+      },
+      "noPunchesToday": "No punches yet today.",
+      "webOff": "Your company records attendance at the kiosk or in the mobile app, not in the browser.",
+      "days": "Days",
+      "daysEmptyBody": "Days appear here once you have a schedule or punches.",
+      "punch": {
+        "types": {
+          "check_in": "Check in",
+          "check_out": "Check out",
+          "break_start": "Start break",
+          "break_end": "End break"
+        },
+        "done": {
+          "check_in": "Checked in at {time}.",
+          "check_out": "Checked out at {time}.",
+          "break_start": "Break started at {time}.",
+          "break_end": "Break ended at {time}."
+        },
+        "duplicate": "Already recorded at {time}.",
+        "flagged": "Recorded at {time}. It was outside the allowed area, so HR will review it before it counts.",
+        "sending": "Recording…",
+        "locationNote": "Your browser asks for your location. It is checked against your branch's area and kept with the punch."
+      },
+      "correction": {
+        "trigger": "Request a correction",
+        "fix": "Correct",
+        "title": "Request an attendance correction",
+        "description": "Enter the day's punches as they should be. Your manager, then HR, approve it; the day's punches are then replaced.",
+        "workDate": "Day",
+        "punches": "Punches",
+        "punchesHint": "Leave a row's time empty to skip it. Tick “Next day” for a time after midnight (a night shift).",
+        "type": "Punch {n}",
+        "time": "Time {n}",
+        "nextDay": "Next day",
+        "reason": "Reason",
+        "file": "Supporting file (optional)",
+        "fileHint": "PDF, JPG or PNG, up to 20 MB.",
+        "fileRule": "Choose a PDF, JPG or PNG file of 20 MB or less.",
+        "sending": "Sending…",
+        "submit": "Send request",
+        "submitted": "Correction request sent for approval.",
+        "applied": "Correction applied.",
+        "heading": "My correction requests",
+        "none": "You haven't requested any corrections.",
+        "status": "Status",
+        "actions": "Actions",
+        "statuses": {
+          "pending": "Pending",
+          "approved": "Approved",
+          "rejected": "Rejected",
+          "cancelled": "Withdrawn"
+        },
+        "nextDayShort": "(next day)",
+        "cancel": "Withdraw",
+        "cancelTitle": "Withdraw this correction request?",
+        "cancelBody": "Your approvers stop seeing it. You can send a new one later.",
+        "cancelling": "Withdrawing…",
+        "cancelled": "Request withdrawn."
+      }
+    }
   },
   "employees": {
     "title": "Employees",
@@ -2126,7 +2259,9 @@
       "profile": "Profile",
       "employment": "Employment",
       "family": "Family and contacts",
-      "documents": "Documents"
+      "documents": "Documents",
+      "attendance": "Attendance",
+      "schedule": "Schedule"
     },
     "statuses": {
       "pre_boarding": "Starting soon",
@@ -2762,6 +2897,492 @@
       "save": "Save",
       "saving": "Saving…",
       "saved": "Category saved."
+    }
+  },
+  "kiosk": {
+    "title": "Attendance kiosk",
+    "pairTitle": "Pair this display",
+    "pairBody": "Enter the kiosk credential HR received when the station was created. It is kept on this device only.",
+    "unpaired": "This display isn't paired: the credential is wrong, or the station, branch or attendance module is off.",
+    "credential": "Kiosk credential",
+    "pair": "Pair",
+    "qrLabel": "Attendance QR code",
+    "scan": "Scan with the Dm HR app to check in or out.",
+    "rotates": "The code changes every {seconds} seconds.",
+    "loading": "Loading the code…",
+    "offline": "No connection. Trying again…",
+    "unpair": "Unpair this display"
+  },
+  "attendance": {
+    "title": "Attendance",
+    "description": "Who is in, late or absent, punches waiting for review, and overtime.",
+    "tabsLabel": "Attendance pages",
+    "tabs": {
+      "board": "Daily board",
+      "reviews": "Flagged punches",
+      "overtime": "Overtime"
+    },
+    "status": {
+      "present": "Present",
+      "late": "Late",
+      "partial": "Partial",
+      "incomplete": "Missing punch",
+      "absent": "Absent",
+      "not_in": "Not in yet",
+      "leave": "On leave",
+      "holiday": "Holiday",
+      "rest_day": "Rest day",
+      "unscheduled": "No shift",
+      "open": "In progress"
+    },
+    "duration": {
+      "minutes": "{m} min",
+      "hours": "{h} h",
+      "both": "{h} h {m} min"
+    },
+    "punch": {
+      "check_in": "Check-in",
+      "check_out": "Check-out",
+      "break_start": "Break start",
+      "break_end": "Break end"
+    },
+    "method": {
+      "gps": "Mobile (GPS)",
+      "qr": "Kiosk QR",
+      "web": "Browser",
+      "manual": "Entered by HR",
+      "correction": "Correction"
+    },
+    "flags": {
+      "voided": "Voided",
+      "pendingReview": "Waiting for review",
+      "accepted": "Accepted by HR",
+      "outOfFence": "Outside the area",
+      "mockLocation": "Mock location"
+    },
+    "monthNav": "Months",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "board": {
+      "dateNav": "Days",
+      "previousDay": "Previous day",
+      "today": "Today",
+      "nextDay": "Next day",
+      "filter": "Filter the board",
+      "date": "Date",
+      "company": "Company",
+      "branch": "Branch",
+      "department": "Department",
+      "all": "All",
+      "apply": "Apply",
+      "statuses": "Statuses",
+      "everyone": "Everyone",
+      "empty": "Nobody here",
+      "emptyBody": "No employees match these filters on this day.",
+      "employee": "Employee",
+      "statusHead": "Status",
+      "shift": "Shift",
+      "in": "In",
+      "out": "Out",
+      "late": "Late",
+      "worked": "Worked",
+      "notes": "Notes",
+      "stillIn": "Still in",
+      "pendingReview": "{count, plural, one {# punch to review} other {# punches to review}}"
+    },
+    "reviews": {
+      "title": "Flagged punches",
+      "empty": "Nothing to review",
+      "emptyBody": "Punches outside the allowed area or from a mock location appear here.",
+      "workDate": "Day",
+      "punch": "Punch",
+      "why": "Why it was flagged",
+      "decide": "Decide"
+    },
+    "overtime": {
+      "title": "Overtime",
+      "statusFilter": "Overtime status",
+      "all": "All",
+      "empty": "No overtime this month",
+      "noneThisMonth": "No overtime this month.",
+      "employee": "Employee",
+      "workDate": "Day",
+      "kind": "Type",
+      "candidate": "Calculated",
+      "requested": "Asked for",
+      "approved": "Approved",
+      "statusHead": "Status",
+      "actions": "Actions",
+      "inApproval": "In approval",
+      "statuses": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "kinds": {
+        "workday": "Workday",
+        "rest_day": "Rest day",
+        "holiday": "Holiday"
+      },
+      "request": {
+        "trigger": "Ask for overtime",
+        "title": "Ask for overtime ahead of a day",
+        "description": "Approved overtime is paid up to the minutes approved. The request goes to the manager, then HR.",
+        "submit": "Send request",
+        "saving": "Sending…",
+        "done": "Overtime request sent.",
+        "workDate": "Day",
+        "minutes": "Minutes",
+        "minutesHint": "15 to 720 minutes.",
+        "reason": "Reason"
+      },
+      "submit": {
+        "trigger": "Send for approval",
+        "title": "Send this overtime for approval",
+        "description": "The manager, then HR, approve it. Only approved overtime is paid.",
+        "submit": "Send",
+        "saving": "Sending…",
+        "done": "Sent for approval.",
+        "reason": "Note (optional)"
+      }
+    },
+    "days": {
+      "date": "Day",
+      "statusHead": "Status",
+      "worked": "Worked",
+      "late": "Late",
+      "early": "Left early",
+      "overtime": "Overtime",
+      "punches": "Punches",
+      "actions": "Actions",
+      "locked": "Locked for payroll",
+      "of": "of {minutes} min scheduled",
+      "noPunches": "No punches",
+      "voidReason": "Voided: {reason}",
+      "missingPunch": "A punch is missing",
+      "empty": "No attendance this month",
+      "emptyBody": "Days appear here once the employee has a schedule or punches."
+    },
+    "manual": {
+      "add": "Add a punch",
+      "title": "Add a punch by hand",
+      "description": "For a missed or failed punch. The reason is kept with the punch and in the audit log.",
+      "submit": "Add punch",
+      "saving": "Adding…",
+      "done": "Punch added.",
+      "workDate": "Day",
+      "type": "Punch",
+      "time": "Time",
+      "nextDay": "The time is on the next day",
+      "nextDayHint": "For a night shift's check-out after midnight.",
+      "note": "Reason"
+    },
+    "void": {
+      "trigger": "Void",
+      "title": "Void this punch?",
+      "description": "{punch} stops counting. It stays in the record, crossed out, with your reason.",
+      "submit": "Void punch",
+      "saving": "Voiding…",
+      "done": "Punch voided.",
+      "reason": "Reason"
+    },
+    "review": {
+      "accept": "Accept",
+      "acceptTitle": "Accept this punch?",
+      "acceptBody": "{punch} will count towards the day.",
+      "accepted": "Punch accepted.",
+      "reject": "Reject",
+      "rejectTitle": "Reject this punch?",
+      "rejectBody": "{punch} is voided with your reason and doesn't count.",
+      "rejected": "Punch rejected.",
+      "saving": "Saving…",
+      "reason": "Reason"
+    },
+    "recalculate": {
+      "trigger": "Recalculate",
+      "title": "Recalculate days",
+      "description": "Runs the calculation again for these days, after a schedule, calendar or settings change. Days locked for payroll stay as they are. Up to 62 days at a time.",
+      "submit": "Recalculate",
+      "saving": "Recalculating…",
+      "done": "Days recalculated.",
+      "from": "From",
+      "to": "To"
+    }
+  },
+  "shifts": {
+    "title": "Shifts and schedules",
+    "description": "Shift times and rules, rotation patterns, and who works when.",
+    "tabsLabel": "Shift pages",
+    "tabs": {
+      "schedule": "Schedule",
+      "shifts": "Shifts",
+      "rotations": "Rotations"
+    },
+    "grid": {
+      "weekOf": "{from} – {to}",
+      "span": "View",
+      "spans": {
+        "week": "Week",
+        "month": "Month"
+      },
+      "dateNav": "Dates",
+      "previous": "Previous",
+      "current": "Current",
+      "next": "Next",
+      "filter": "Filter the schedule",
+      "company": "Company",
+      "branch": "Branch",
+      "department": "Department",
+      "all": "All",
+      "apply": "Apply",
+      "empty": "Nobody here",
+      "emptyBody": "No employees match these filters.",
+      "assign": "Assign a schedule",
+      "assignSelected": "Assign to {count, plural, one {# employee} other {# employees}}",
+      "selectedEmployees": "The {count, plural, one {# chosen employee} other {# chosen employees}}",
+      "selectHint": "Choose employees in the grid to assign them together, or assign to a whole branch or department.",
+      "caption": "Schedule by employee and day",
+      "selectAll": "Choose everyone on this page",
+      "select": "Choose {name}",
+      "employee": "Employee",
+      "cells": {
+        "rest": "Off",
+        "holiday": "Hol.",
+        "unscheduled": "None",
+        "override": "Changed for this day",
+        "seasonal": "Seasonal schedule",
+        "notEmployed": "Not employed"
+      }
+    },
+    "list": {
+      "empty": "No shifts yet",
+      "emptyBody": "Create a shift with its times and rules, then assign it to employees.",
+      "code": "Code",
+      "name": "Name",
+      "type": "Type",
+      "times": "Times today",
+      "company": "Company",
+      "status": "Status",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "version": {
+      "breakPaid": "{minutes} min paid break{at, select, yes { at {start}} other {}}",
+      "breakUnpaid": "{minutes} min unpaid break{at, select, yes { at {start}} other {}}",
+      "scheduled": "Scheduled:"
+    },
+    "detail": {
+      "title": "Shift",
+      "back": "All shifts",
+      "versions": "Versions",
+      "versionsHint": "Each change of times or rules starts on a date. Past days keep the version they were worked under.",
+      "from": "From",
+      "times": "Times and breaks",
+      "graceLate": "Late grace",
+      "graceEarly": "Early-leave grace",
+      "graceMode": "Grace mode",
+      "minOvertime": "Minimum overtime",
+      "earlyCheckin": "Early check-in counts",
+      "actions": "Actions",
+      "inEffect": "In effect",
+      "upcoming": "Upcoming",
+      "companySetting": "Company setting",
+      "minutes": "{n} min"
+    },
+    "form": {
+      "create": "New shift",
+      "createTitle": "New shift",
+      "createDescription": "A shift's times and rules apply from the date you choose. Later changes are new versions.",
+      "createSubmit": "Create shift",
+      "created": "Shift created.",
+      "company": "Company",
+      "type": "Type",
+      "types": {
+        "fixed": "Fixed",
+        "night": "Night (past midnight)",
+        "split": "Split"
+      },
+      "effectiveFrom": "Applies from",
+      "effectiveFromHint": "The shift has no times before this date.",
+      "segments": "Working time",
+      "segmentsHint": {
+        "fixed": "One block that ends on the same day.",
+        "night": "One block that ends after midnight.",
+        "split": "Two to four blocks; leave unused rows empty."
+      },
+      "start": "Start {n}",
+      "end": "End {n}",
+      "breaks": "Breaks",
+      "breaksHint": "Up to three. A break without a start time can be taken any time in the shift.",
+      "breakMinutes": "Break {n} (minutes)",
+      "breakStart": "Starts at",
+      "paid": "Paid",
+      "rules": "Rules",
+      "rulesHint": "Leave empty to use the company's attendance settings.",
+      "graceLate": "Late grace (minutes)",
+      "graceEarly": "Early-leave grace (minutes)",
+      "minOvertime": "Minimum overtime (minutes)",
+      "graceMode": "Grace mode",
+      "graceModes": {
+        "threshold": "Threshold: late beyond the grace counts in full",
+        "deductible": "Deductible: only minutes beyond the grace count"
+      },
+      "earlyCheckin": "Time before the shift start counts as worked",
+      "companySetting": "Company setting",
+      "yes": "Yes",
+      "no": "No",
+      "newVersion": "Change times or rules",
+      "newVersionTitle": "Change times or rules from a date",
+      "newVersionDescription": "Days before the date keep the current version. Schedules using this shift pick up the change.",
+      "newVersionSubmit": "Save version",
+      "versionAdded": "New version saved.",
+      "edit": "Edit",
+      "editTitle": "Edit shift",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Shift saved.",
+      "active": "Active",
+      "activeHint": "An inactive shift can't be given in new schedules; existing ones keep it.",
+      "deleteVersion": "Delete",
+      "deleteVersionTitle": "Delete the version from {from}?",
+      "deleteVersionBody": "Only a version that hasn't started can be deleted.",
+      "deleting": "Deleting…",
+      "versionDeleted": "Version deleted."
+    },
+    "rotations": {
+      "create": "New rotation",
+      "edit": "Edit",
+      "createTitle": "New rotation pattern",
+      "editTitle": "Edit rotation pattern",
+      "description": "A cycle of days, each a shift or a rest day, repeated from an anchor date when assigned.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Rotation saved.",
+      "company": "Company",
+      "inUseNote": "This pattern is used in schedules, so its days can't change. Create a new pattern for a different cycle.",
+      "cycleDays": "Days in the cycle",
+      "cycleDaysHint": "1 to {max} days.",
+      "days": "The cycle",
+      "day": "Day {n}",
+      "rest": "Rest day",
+      "active": "Active",
+      "empty": "No rotation patterns yet",
+      "emptyBody": "Create one for shifts that repeat over a cycle, like four days on and four off.",
+      "code": "Code",
+      "name": "Name",
+      "cycle": "Cycle",
+      "cycleLength": "{days, plural, one {# day} other {# days}}",
+      "pattern": "Pattern",
+      "statusHead": "Status",
+      "actions": "Actions",
+      "inactive": "Inactive",
+      "inUse": "In use"
+    },
+    "assign": {
+      "title": "Assign a schedule",
+      "description": "From the first day, this schedule replaces what the employees had on the same layer for those dates.",
+      "submit": "Assign",
+      "saving": "Assigning…",
+      "done": "Schedule assigned.",
+      "who": "Who",
+      "targets": {
+        "branch": "Everyone in a branch",
+        "department": "Everyone in a department"
+      },
+      "company": "Company",
+      "branch": "Branch",
+      "branchHint": "Employees placed in this branch on the first day.",
+      "department": "Department",
+      "departmentHint": "Employees placed in this department or below it on the first day.",
+      "layer": "Layer",
+      "layers": {
+        "base": "Regular",
+        "seasonal": "Seasonal (Ramadan)"
+      },
+      "baseHint": "The employee's usual schedule.",
+      "seasonalHint": "Overrides the regular schedule for its dates, then the regular one resumes.",
+      "ramadan": "Use Ramadan dates",
+      "ramadanFilled": "Estimated Ramadan dates (Umm al-Qura) filled in. Check them against the official announcement.",
+      "from": "First day",
+      "lastDay": "Last day",
+      "lastDayHint": "Leave empty for no end.",
+      "kind": "Schedule",
+      "kinds": {
+        "fixed_shift": "The same shift every working day",
+        "weekly": "A weekly pattern",
+        "rotation": "A rotation"
+      },
+      "shift": "Shift",
+      "fixedHint": "Rest days and holidays follow the work calendar.",
+      "weekly": "The week",
+      "weeklyHint": "A shift or a rest day for each day of the week.",
+      "rest": "Rest day",
+      "rotation": "Rotation pattern",
+      "anchor": "Day 1 of the cycle",
+      "anchorHint": "The date the pattern's first day falls on.",
+      "label": "Label (optional)",
+      "labelHint": "For example, “Ramadan 1448”."
+    },
+    "assignments": {
+      "title": "Assignments",
+      "none": "No schedule assigned.",
+      "from": "From",
+      "to": "Last day",
+      "layer": "Layer",
+      "kind": "Schedule",
+      "what": "Details",
+      "actions": "Actions",
+      "anchor": "from",
+      "openEnded": "No end",
+      "end": "End",
+      "endTitle": "End this assignment",
+      "endDescription": "The days before stay as they were.",
+      "lastDay": "Last day",
+      "saving": "Saving…",
+      "ended": "Assignment ended.",
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw this assignment?",
+      "withdrawBody": "It hasn't started yet, so it is removed completely.",
+      "withdrawn": "Assignment withdrawn."
+    },
+    "overrides": {
+      "heading": "One-day changes",
+      "none": "No one-day changes.",
+      "add": "Change a day",
+      "title": "Change one day",
+      "description": "Give the employee another shift or a rest day on one date, with a reason.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Day changed.",
+      "date": "Date",
+      "shift": "Shift",
+      "rest": "Rest day",
+      "reason": "Reason",
+      "actions": "Actions",
+      "remove": "Remove",
+      "removeTitle": "Remove this change?",
+      "removeBody": "The day goes back to the regular schedule.",
+      "removed": "Change removed."
+    },
+    "branches": {
+      "heading": "Other branches",
+      "hint": "The employee can always punch at their own branch. Add other branches they may punch at.",
+      "none": "No other branches.",
+      "add": "Add a branch",
+      "title": "Allow another branch",
+      "description": "The employee may check in at this branch's geofence and kiosks too.",
+      "save": "Add",
+      "saving": "Saving…",
+      "saved": "Branch added.",
+      "branch": "Branch",
+      "remove": "Remove",
+      "removeTitle": "Stop allowing {branch}?",
+      "removeBody": "The employee can no longer punch there.",
+      "removed": "Branch removed."
+    },
+    "employee": {
+      "coming": "The next {weeks} weeks",
+      "assign": "Assign a schedule"
     }
   }
 }

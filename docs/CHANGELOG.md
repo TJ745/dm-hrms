@@ -5,6 +5,15 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-09 — Phase 9: attendance and shift management (approved):
+  - **Shifts.** Fixed, night and split shifts with paid and unpaid, fixed and floating breaks, grace periods, a minimum overtime block and the early check-in rule; dated versions, so past days keep the rules that applied then. Rotation patterns of up to 62 days.
+  - **Schedules.** A fixed shift, a weekly template or a rotation from an anchor date, for chosen employees or a whole branch or department. A seasonal layer (with a Ramadan estimate from the Umm al-Qura calendar) on top of the base, and one-day overrides on top of both. A week or month grid with filters. Extra branches where an employee may punch.
+  - **Punches.** GPS check-in against branch geofences, with an accuracy allowance, out-of-fence and mock-location rules, and an HR review queue for flagged punches. Rotating, signed kiosk QR codes with replay protection; a kiosk display page for paired devices (D49). Web check-in with the browser's location, off until the company turns it on (D49). The server's clock decides; repeats inside the duplicate window are ignored.
+  - **Calculated days.** Worked, late, early-departure, short and overtime minutes per day; night shifts count on the date they start. Statuses: present, partial, incomplete, absent, rest day and holiday. Recalculated on every change, and closed by an hourly job so absences and missing check-outs count. Payroll-locked days are frozen.
+  - **HR tools.** An attendance board for any date (who is in, late, not in yet, absent) with filters; manual punches and voids with reasons, kept on record; recalculation of a range.
+  - **Corrections and overtime (D50, D51).** Employees request corrections with optional evidence, and overtime for themselves; HR can request overtime for an employee. Both go to the manager, then HR. Approved corrections replace the day's punches. Only approved overtime minutes count, up to any limit set when it was requested; overtime is paid for now.
+  - **Self-service.** My attendance (punch card, month of days, corrections, overtime) and my schedule. The employee record gains attendance and schedule tabs.
+  - **Tests.** Golden cases ATT-01 to ATT-03, the MODULES G and H acceptance criteria, attendance boundaries and QR unit tests; an attendance integration suite; Phase 9 rows in the isolation suite; e2e for shifts, schedules, punching and the board in Arabic and English with axe.
 - 2026-12-09 — Phase 8: employee and document management (approved):
   - **Employee records.** Bilingual names, personal and contact details, photo, national address; numbers from the company's numbering. Identity documents (national ID and Iqama with check digits, passport, border number, visa) with Gregorian or Hijri expiry, and effective-dated bank accounts with IBAN checks, shown only to those allowed and audited on every read. Emergency contacts and dependants.
   - **Employment and lifecycle (D45).** Effective-dated employment records, so any date has one answer for where someone worked. Hire and rehire apply directly; confirmation, probation extension, promotion, transfer, resignation and termination go through the approval workflow and apply on approval. Exits record the notice date, last working day, exit date, type and reason. Contracts with renewal history. Status follows the dates, with a daily status job.
@@ -54,6 +63,8 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 - 2026-12-08 — Phase 1 documentation drafts: `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md`.
 
 ### Decided
+- 2026-12-09 — Phase 9 approved: Modules G and H, the kiosk QR and geofences; the ATT-* golden cases, the shift acceptance criteria, the attendance, isolation and RLS suites and the end-to-end flows pass. The 13 implementation decisions in ARCHITECTURE §23 approved.
+- 2026-12-09 — Phase 9 decisions: D49 (web check-in as a company setting, off by default, and a kiosk QR display; scanning comes with the mobile app), D50 (overtime is paid now; time off in lieu comes with leave in Phase 10) and D51 (corrections and overtime approved by the manager, then HR).
 - 2026-12-09 — Phase 8 approved: Modules E and F, the Excel import and expiry reminders; the employee, reminder, isolation and permission suites and the end-to-end flows pass. The 18 implementation decisions in ARCHITECTURE §22 approved.
 - 2026-12-09 — Phase 8 decisions: D45 (the lifecycle except salary, approved through the workflow), D46 (employee accounts linked from the record), D47 (PDF, JPG and PNG documents up to 20 MB) and D48 (read-only organization pages).
 - 2026-12-09 — Phase 7 approved: Modules B and C and the onboarding wizard; the organization, isolation and permission suites pass. The 17 implementation decisions in ARCHITECTURE §21 approved.

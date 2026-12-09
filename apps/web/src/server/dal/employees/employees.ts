@@ -2,7 +2,7 @@ import "server-only";
 import { addDays, canAdd, probationEnd, statusOn } from "@dmhr/business-logic";
 import { BILLABLE_EMPLOYEE } from "@dmhr/billing";
 import { type DbClient, Prisma, type Tx } from "@dmhr/database";
-import type { PermissionCode } from "@dmhr/permissions";
+import { type PermissionCode, moduleEnabled } from "@dmhr/permissions";
 import {
   type BankAccountInput,
   type ContractInput,
@@ -38,6 +38,7 @@ import {
   requireView,
   todayOf,
 } from "./access";
+import { readerOf } from "../attendance/access";
 import { syncContractDocument, syncIdentityDocument } from "./identity-documents";
 
 // ---------------------------------------------------------------------------------------
@@ -361,6 +362,9 @@ export type EmployeeDetail = {
     bankManage: boolean;
     documents: boolean;
     invite: boolean;
+    /** Phase 9: the attendance and schedule tabs (plan module and the member's reach). */
+    attendance: boolean;
+    schedule: boolean;
   };
 };
 
@@ -525,6 +529,8 @@ export async function getEmployee(db: DbClient, ctx: TenantContext, employeeId: 
       bankManage: may(ctx, "employee.bank.manage", target),
       documents: may(ctx, "document.view", target) || (level === "self" && allows(ctx, "self.document.view")),
       invite: may(ctx, "employee.update", target) && result.membership === 0 && found.status !== "exited",
+      attendance: moduleEnabled(ctx.access, "attendance.view") && readerOf(ctx, "attendance", target) !== null,
+      schedule: moduleEnabled(ctx.access, "schedule.view") && readerOf(ctx, "schedule", target) !== null,
     },
   };
 }

@@ -41,9 +41,34 @@ import {
   reassignTask,
   resubmitInstance,
   saveWorkflowDefinition,
+  instanceAttachmentLink,
 } from "@/server/dal/workflow";
 import { listAuditLog } from "@/server/dal/audit-log";
 import "@/server/dal/subjects";
+import { attendanceBoard, employeeDays, recalculateRange } from "@/server/dal/attendance/days";
+import { employeeOvertime, listOvertime, requestOvertime, submitOvertime } from "@/server/dal/attendance/overtime";
+import { addManualPunch, reviewPunch, voidPunch } from "@/server/dal/attendance/punches";
+import {
+  addAttendanceBranch,
+  assignSchedule,
+  deleteOverride,
+  employeeSchedule,
+  endAssignment,
+  removeAttendanceBranch,
+  scheduleGrid,
+  setOverride,
+  withdrawAssignment,
+} from "@/server/dal/attendance/schedules";
+import {
+  addShiftVersion,
+  createShift,
+  deleteShiftVersion,
+  getShift,
+  listRotations,
+  listShifts,
+  saveRotation,
+  updateShift,
+} from "@/server/dal/attendance/shifts";
 import {
   confirmDocumentUpload,
   deleteDocument,
@@ -185,6 +210,15 @@ type Foreign = {
   versionId: string;
   fileId: string;
   batchId: string;
+  // Phase 9: shifts, schedules and attendance.
+  shiftId: string;
+  shiftVersionId: string;
+  rotationId: string;
+  scheduleAssignmentId: string;
+  overrideId: string;
+  attendanceBranchId: string;
+  attendanceEventId: string;
+  overtimeId: string;
 };
 
 /** Tenant A's own company and department, for operations that mix in one foreign ID. */
@@ -195,6 +229,8 @@ let ownCalendarA: string;
 let ownBranchA: string;
 let ownEmployeeA: string;
 let ownCategoryA: string;
+/** Tenant A's own shift (Phase 9). */
+let ownShiftA: string;
 
 /** Business dates are Riyadh dates (D45). */
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
@@ -441,7 +477,110 @@ beforeAll(async () => {
     },
   );
 
+  // Tenant B's shifts and attendance (Phase 9): a shift with a coming version, a rotation, the
+  // employee's schedule, a one-day change, an extra branch, a manual punch and asked-for overtime.
+  const SHIFT_DEF = {
+    segments: [{ start: "08:00", end: "17:00" }],
+    breaks: [{ minutes: 60, paid: false, start: null }],
+    graceLateMin: null,
+    graceEarlyMin: null,
+    graceMode: null,
+    minOvertimeMin: null,
+    earlyCheckinCounts: null,
+  };
+  const { id: shiftId } = await createShift(db(), ctxB, {
+    companyId,
+    code: "DAY",
+    nameAr: "نهاري",
+    nameEn: "Day",
+    type: "fixed",
+    effectiveFrom: addDays(today(), -30),
+    ...SHIFT_DEF,
+  });
+  const { id: shiftVersionId } = await addShiftVersion(db(), ctxB, {
+    shiftId,
+    effectiveFrom: addDays(today(), 60),
+    ...SHIFT_DEF,
+  });
+  const { id: rotationId } = await saveRotation(db(), ctxB, {
+    companyId,
+    code: "ROT",
+    nameAr: "تناوب",
+    nameEn: "Rotation",
+    days: [shiftId, null],
+    active: true,
+  });
+  await assignSchedule(db(), ctxB, {
+    target: "employees",
+    employeeIds: [employeeId],
+    branchId: null,
+    departmentId: null,
+    companyId,
+    layer: "base",
+    effectiveFrom: addDays(today(), -30),
+    lastDay: null,
+    kind: "fixed_shift",
+    shiftId,
+    weekly: null,
+    rotationId: null,
+    rotationAnchorDate: null,
+    label: null,
+  });
+  await setOverride(db(), ctxB, { employeeId, date: addDays(today(), 5), shiftId: null, reason: "Swap" });
+  const { branchId: branch2 } = await saveBranch(db(), ctxB, {
+    companyId,
+    code: "BR2",
+    nameAr: "فرع",
+    nameEn: "Branch 2",
+    timezone: null,
+    address: NO_ADDRESS,
+    workCalendarId: null,
+  });
+  await addAttendanceBranch(db(), ctxB, { employeeId, branchId: branch2 });
+  const { id: attendanceEventId } = await addManualPunch(db(), ctxB, {
+    employeeId,
+    workDate: addDays(today(), -1),
+    type: "check_in",
+    time: "08:00",
+    nextDay: false,
+    note: "Missed",
+  });
+  const { overtimeId } = await requestOvertime(db(), ctxB, {
+    employeeId,
+    workDate: addDays(today(), 7),
+    minutes: 60,
+    reason: "Stock count",
+  });
+  const { scheduleAssignmentId, overrideId, attendanceBranchId } = await withTenant(
+    db(),
+    { tenantId: B.tenantId, userId: B.owner.id },
+    async (tx) => ({
+      scheduleAssignmentId: (await tx.scheduleAssignment.findFirstOrThrow({ where: { employeeId } })).id,
+      overrideId: (await tx.scheduleOverride.findFirstOrThrow({ where: { employeeId } })).id,
+      attendanceBranchId: (await tx.attendanceBranch.findFirstOrThrow({ where: { employeeId } })).id,
+    }),
+  );
+  ownShiftA = (
+    await createShift(db(), ctxA, {
+      companyId: ownCompanyA,
+      code: "DAY",
+      nameAr: "نهاري",
+      nameEn: "Day",
+      type: "fixed",
+      effectiveFrom: addDays(today(), -30),
+      ...SHIFT_DEF,
+    })
+  ).id;
+
   foreign = {
+    shiftId,
+    shiftVersionId,
+    rotationId,
+    scheduleAssignmentId,
+    overrideId,
+    attendanceBranchId,
+    attendanceEventId,
+    overtimeId,
     companyId,
     branchId,
     geofenceId,
@@ -1116,6 +1255,162 @@ const OPERATIONS: [string, (ctx: TenantContext, f: Foreign) => Promise<unknown>]
         requestNote: null,
       }),
   ],
+  // Phase 9: shifts, schedules and attendance.
+  ["getShift", (ctx, f) => getShift(db(), ctx, f.shiftId)],
+  [
+    "updateShift",
+    (ctx, f) => updateShift(db(), ctx, { shiftId: f.shiftId, nameAr: "س", nameEn: "Hijacked", active: false }),
+  ],
+  [
+    "createShift: foreign company",
+    (ctx, f) =>
+      createShift(db(), ctx, {
+        companyId: f.companyId,
+        code: "X",
+        nameAr: "س",
+        nameEn: "X",
+        type: "fixed",
+        effectiveFrom: addDays(today(), 1),
+        segments: [{ start: "08:00", end: "17:00" }],
+        breaks: [],
+        graceLateMin: null,
+        graceEarlyMin: null,
+        graceMode: null,
+        minOvertimeMin: null,
+        earlyCheckinCounts: null,
+      }),
+  ],
+  [
+    "addShiftVersion",
+    (ctx, f) =>
+      addShiftVersion(db(), ctx, {
+        shiftId: f.shiftId,
+        effectiveFrom: addDays(today(), 90),
+        segments: [{ start: "09:00", end: "18:00" }],
+        breaks: [],
+        graceLateMin: null,
+        graceEarlyMin: null,
+        graceMode: null,
+        minOvertimeMin: null,
+        earlyCheckinCounts: null,
+      }),
+  ],
+  ["deleteShiftVersion", (ctx, f) => deleteShiftVersion(db(), ctx, f.shiftVersionId)],
+  [
+    "saveRotation: foreign rotation",
+    (ctx, f) =>
+      saveRotation(db(), ctx, {
+        rotationId: f.rotationId,
+        companyId: ownCompanyA,
+        code: "ROT",
+        nameAr: "س",
+        nameEn: "Hijacked",
+        days: [ownShiftA],
+        active: true,
+      }),
+  ],
+  [
+    "saveRotation: foreign company",
+    (ctx, f) =>
+      saveRotation(db(), ctx, {
+        companyId: f.companyId,
+        code: "ROT2",
+        nameAr: "س",
+        nameEn: "X",
+        days: [f.shiftId],
+        active: true,
+      }),
+  ],
+  [
+    "assignSchedule: foreign employee",
+    (ctx, f) =>
+      assignSchedule(db(), ctx, {
+        target: "employees",
+        employeeIds: [f.employeeId],
+        branchId: null,
+        departmentId: null,
+        companyId: ownCompanyA,
+        layer: "base",
+        effectiveFrom: today(),
+        lastDay: null,
+        kind: "fixed_shift",
+        shiftId: ownShiftA,
+        weekly: null,
+        rotationId: null,
+        rotationAnchorDate: null,
+        label: null,
+      }),
+  ],
+  [
+    "assignSchedule: foreign branch",
+    (ctx, f) =>
+      assignSchedule(db(), ctx, {
+        target: "branch",
+        employeeIds: [],
+        branchId: f.branchId,
+        departmentId: null,
+        companyId: ownCompanyA,
+        layer: "base",
+        effectiveFrom: today(),
+        lastDay: null,
+        kind: "fixed_shift",
+        shiftId: ownShiftA,
+        weekly: null,
+        rotationId: null,
+        rotationAnchorDate: null,
+        label: null,
+      }),
+  ],
+  ["endAssignment", (ctx, f) => endAssignment(db(), ctx, { assignmentId: f.scheduleAssignmentId, lastDay: today() })],
+  ["withdrawAssignment", (ctx, f) => withdrawAssignment(db(), ctx, f.scheduleAssignmentId)],
+  [
+    "setOverride: foreign employee",
+    (ctx, f) => setOverride(db(), ctx, { employeeId: f.employeeId, date: today(), shiftId: null, reason: "x" }),
+  ],
+  ["deleteOverride", (ctx, f) => deleteOverride(db(), ctx, f.overrideId)],
+  [
+    "addAttendanceBranch: foreign employee",
+    (ctx, f) => addAttendanceBranch(db(), ctx, { employeeId: f.employeeId, branchId: ownBranchA }),
+  ],
+  [
+    "addAttendanceBranch: foreign branch",
+    (ctx, f) => addAttendanceBranch(db(), ctx, { employeeId: ownEmployeeA, branchId: f.branchId }),
+  ],
+  ["removeAttendanceBranch", (ctx, f) => removeAttendanceBranch(db(), ctx, f.attendanceBranchId)],
+  ["employeeSchedule", (ctx, f) => employeeSchedule(db(), ctx, f.employeeId, { from: today(), to: today() })],
+  ["employeeDays", (ctx, f) => employeeDays(db(), ctx, f.employeeId, { from: today(), to: today() })],
+  [
+    "recalculateRange",
+    (ctx, f) => recalculateRange(db(), ctx, { employeeId: f.employeeId, from: today(), to: today() }),
+  ],
+  [
+    "addManualPunch: foreign employee",
+    (ctx, f) =>
+      addManualPunch(db(), ctx, {
+        employeeId: f.employeeId,
+        workDate: addDays(today(), -1),
+        type: "check_out",
+        time: "17:00",
+        nextDay: false,
+        note: "x",
+      }),
+  ],
+  ["voidPunch", (ctx, f) => voidPunch(db(), ctx, { eventId: f.attendanceEventId, reason: "x" })],
+  [
+    "reviewPunch",
+    (ctx, f) => reviewPunch(db(), ctx, { eventId: f.attendanceEventId, decision: "reject", reason: "x" }),
+  ],
+  ["employeeOvertime", (ctx, f) => employeeOvertime(db(), ctx, f.employeeId, { from: today(), to: today() })],
+  [
+    "requestOvertime: foreign employee",
+    (ctx, f) =>
+      requestOvertime(db(), ctx, { employeeId: f.employeeId, workDate: addDays(today(), 8), minutes: 60, reason: "x" }),
+  ],
+  ["submitOvertime", (ctx, f) => submitOvertime(db(), ctx, { overtimeId: f.overtimeId, reason: null })],
+  [
+    "instanceAttachmentLink",
+    (ctx, f) => instanceAttachmentLink(db(), ctx, { instanceId: f.instanceId, disposition: "inline" }),
+  ],
 ];
 
 describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
@@ -1165,6 +1460,21 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
       expect(await tx.employeeIdentity.count({ where: { employeeId: foreign.employeeId, retiredAt: null } })).toBe(1);
       expect(await tx.emergencyContact.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
       expect(await tx.dependant.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
+      const shift = await tx.shift.findUniqueOrThrow({ where: { id: foreign.shiftId } });
+      expect(shift).toMatchObject({ nameEn: "Day", active: true });
+      expect(await tx.shiftVersion.count({ where: { shiftId: foreign.shiftId } })).toBe(2);
+      const rotation = await tx.rotationPattern.findUniqueOrThrow({ where: { id: foreign.rotationId } });
+      expect(rotation.nameEn).toBe("Rotation");
+      const assignment = await tx.scheduleAssignment.findUniqueOrThrow({ where: { id: foreign.scheduleAssignmentId } });
+      expect(assignment.effectiveTo).toBeNull();
+      expect(await tx.scheduleAssignment.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
+      expect(await tx.scheduleOverride.count({ where: { id: foreign.overrideId } })).toBe(1);
+      expect(await tx.attendanceBranch.count({ where: { id: foreign.attendanceBranchId } })).toBe(1);
+      const punch = await tx.attendanceEvent.findUniqueOrThrow({ where: { id: foreign.attendanceEventId } });
+      expect(punch.voidedAt).toBeNull();
+      expect(await tx.attendanceEvent.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
+      const overtime = await tx.overtimeRecord.findUniqueOrThrow({ where: { id: foreign.overtimeId } });
+      expect(overtime.status).toBe("pending");
     });
   });
 
@@ -1182,6 +1492,14 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
     });
     expect(employees.items.map((e) => e.id)).not.toContain(foreign.employeeId);
     expect((await listDocumentCategories(db(), ctxA)).map((c) => c.id)).not.toContain(foreign.categoryId);
+    expect((await listShifts(db(), ctxA)).map((x) => x.id)).not.toContain(foreign.shiftId);
+    expect((await listRotations(db(), ctxA)).map((x) => x.id)).not.toContain(foreign.rotationId);
+    const overtime = await listOvertime(db(), ctxA, { from: addDays(today(), -60), to: addDays(today(), 60) });
+    expect(overtime.map((o) => o.id)).not.toContain(foreign.overtimeId);
+    const board = await attendanceBoard(db(), ctxA, { date: addDays(today(), -1), page: 1 });
+    expect(board.rows.map((r) => r.employeeId)).not.toContain(foreign.employeeId);
+    const grid = await scheduleGrid(db(), ctxA, { from: today(), to: addDays(today(), 6), page: 1 });
+    expect(grid.rows.map((r) => r.employeeId)).not.toContain(foreign.employeeId);
     const log = await listAuditLog(db(), ctxA, { page: 1 });
     expect(log.items.every((e) => e.entityId !== foreign.instanceId)).toBe(true);
   });

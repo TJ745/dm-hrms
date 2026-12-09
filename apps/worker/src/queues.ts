@@ -20,6 +20,8 @@ export const QUEUES = {
   employeeStatus: "employees.status",
   /** Daily: document expiry and probation reminders (Phase 8, MODULES F AC2). */
   reminders: "employees.reminders",
+  /** Hourly: attendance days past their close time are closed (Phase 9, CALCULATIONS §4.1). */
+  attendanceClose: "attendance.close",
   /** Jobs that failed every retry, kept for inspection. */
   deadLetter: "system.dead-letter",
 } as const;

@@ -9,8 +9,16 @@ import {
   rejectTaskInput,
   requestChangesInput,
   resubmitInstanceInput,
+  uuid,
 } from "@dmhr/validation";
-import { cancelInstance, decideTask, reassignTask, resubmitInstance } from "@/server/dal/workflow";
+import { z } from "zod";
+import {
+  cancelInstance,
+  decideTask,
+  instanceAttachmentLink,
+  reassignTask,
+  resubmitInstance,
+} from "@/server/dal/workflow";
 import { appDb } from "@/server/db";
 import { tenantAction } from "@/server/tenant-action";
 
@@ -78,4 +86,11 @@ export async function resubmitInstanceAction(slug: string, _prev: unknown, fd: F
 
 export async function reassignTaskAction(slug: string, _prev: unknown, fd: FormData) {
   return tenantAction(slug, reassignTaskInput, fields(fd), (ctx, d) => reassignTask(appDb(), ctx, d), "/approvals");
+}
+
+const attachmentInput = z.object({ instanceId: uuid, disposition: z.enum(["inline", "attachment"]) });
+
+/** A short-lived link to the file attached to a request (a correction's evidence). */
+export async function attachmentLinkAction(slug: string, input: unknown) {
+  return tenantAction(slug, attachmentInput, input, (ctx, d) => instanceAttachmentLink(appDb(), ctx, d));
 }

@@ -228,6 +228,42 @@ The "own reporting line" (manager) and "self" (employee) scopes are **implicit**
 | `attendance_correction` (v) | employee_id, work_date, requested_events jsonb, reason, attachment_file_id, status, workflow_instance_id, applied_at | |
 | `overtime_record` (v) | employee_id, work_date, kind (`workday`, `rest_day`, `holiday`), candidate_minutes, approved_minutes, compensation (`pay`, `time_off`), status (`pending`, `approved`, `rejected`), workflow_instance_id, consumed_by_run_employee_id, toil_ledger_entry_id | `UNIQUE(tenant_id, employee_id, work_date, kind)` |
 
+**As built in Phase 9** (migration `20261209100000_attendance_shifts`; differences from the tables in §3.8 and §3.9):
+
+- `shift` and `rotation_pattern` both have `code` (unique per company; CHECK `^[A-Z0-9][A-Z0-9_-]{0,19}$`), `active` and `version`. Neither is ever deleted: they are deactivated.
+- `shift_version`: `shift_id` is the only link (the shift's type lives on `shift`). The rule columns are nullable: null means "use the company setting". `schema_version` records the shape of `segments` and `breaks`. CHECKs: 1–4 segments, at most 6 breaks, `scheduled_minutes` 0–1440, grace 0–120 minutes, minimum overtime 0–240 minutes. The `shift_version_guard` trigger stops updates. It also stops a version that is already in effect (by the company's local date) from being deleted, and stops a later version from starting in the past.
+- `rotation_pattern`: CHECKs that `cycle_days` is 1–62 and that `days` has exactly `cycle_days` entries.
+- `schedule_assignment` and `schedule_override` add `company_id`. Composite foreign keys keep the shift or rotation in the same company. `schedule_assignment_kind_check` requires the columns that match the kind and nothing else: a weekly template has exactly 7 entries. `effective_to` is **exclusive**. The no-overlap rule is a GiST exclusion constraint on (tenant, employee, layer, date range). Overrides need a reason of 1–500 characters.
+- New: `attendance_branch` (employee_id, branch_id; unique per pair). These are extra branches where an employee may punch on top of their own.
+- `attendance_event` adds:
+  - `work_date`, fixed at punch time (ARCHITECTURE §23 #3);
+  - `branch_id`;
+  - `review` (`pending`, `accepted`) with `reviewed_at` and `reviewed_by`;
+  - `note` and `recorded_by`, for manual punches.
+
+  CHECKs: latitude and longitude come together and must be in range; a QR punch has a station, a manual punch has a note, and a correction punch has its correction; a void has a reason. The `attendance_event_guard` trigger stops deletes. It allows only the void columns (once) and a `pending` to `accepted` review (once) to change. The app role can update only those columns.
+- `qr_token_use` adds `used_at`.
+- `attendance_day` adds:
+  - `company_id` and `branch_id` (where the day counted, for filtering);
+  - `closed` (the day-close job has passed it, so missing punches and absences count);
+  - `version`.
+
+  CHECK: no negative minutes. The `attendance_day_lock_guard` trigger stops a payroll-locked day from changing or being deleted, except to clear the lock.
+- `attendance_correction` adds `requested_by` and `version`, and the status `cancelled`. A partial unique index allows only one `pending` correction per employee and day. CHECKs: 1–12 requested events, and a reason of 1–1000 characters. `file_purpose` adds `attendance_correction`.
+- `overtime_record` adds:
+  - `requested_minutes` (1–1440);
+  - `limit_minutes` (the approved cap);
+  - `reason`, `requested_by`, `decided_at` and `version`.
+
+  `consumed_by_run_employee_id` (payroll, Phase 11) and `toil_ledger_entry_id` (D50, Phase 10) aren't created. CHECKs: only an approved record has approved minutes, and a decided record has `decided_at`.
+- Grants (`dmhr_app`):
+  - Shifts, patterns, days and corrections are never deleted.
+  - Versions and extra branches are inserted or deleted, never updated.
+  - Events and QR uses are insert-only, except for the void and review columns.
+- Grants (`dmhr_platform`):
+  - The day-close job reads schedules, events, calendars and settings. It writes `attendance_day` and `overtime_record`.
+  - The kiosk display reads `qr_station` and may update only its `last_seen_at`.
+
 ### 3.10 Leave (class T)
 | Table | Key columns | Constraints and notes |
 |---|---|---|

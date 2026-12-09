@@ -35,7 +35,8 @@
     "decimal.js": "10.6.0",
     "@aws-sdk/client-s3": "3.1186.0",
     "@aws-sdk/s3-request-presigner": "3.1186.0",
-    "@dmhr/permissions": "workspace:*"
+    "@dmhr/permissions": "workspace:*",
+    "@dmhr/attendance": "workspace:*"
   },
   "devDependencies": {
     "@dmhr/config": "workspace:*",

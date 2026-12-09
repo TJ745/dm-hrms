@@ -1,7 +1,6 @@
 import "server-only";
 import { addDays, PROBATION_MAX_DAYS, probationEnd, probationLength, statusOn } from "@dmhr/business-logic";
 import { type DbClient, type Prisma, type Tx } from "@dmhr/database";
-import type { Step } from "@dmhr/workflows";
 import {
   EXIT_TYPES,
   type EmploymentChangeInput,
@@ -14,7 +13,13 @@ import { audit } from "../../audit";
 import { type TenantContext, allows, inTenant, requirePermission } from "../../context";
 import { DomainError } from "../../result";
 import { branchTarget, departmentTarget, isUniqueViolation, reachCompanyIds, reachOf } from "../organization/scope";
-import { type SubjectDetail, ensureDefaultDefinition, registerSubject, startWorkflow } from "../workflow";
+import {
+  type SubjectDetail,
+  ensureDefaultDefinition,
+  managerThenHrSteps,
+  registerSubject,
+  startWorkflow,
+} from "../workflow";
 import { day, employeeFor, employeeTarget, iso, isoOrNull, positionsOf, todayOf } from "./access";
 import { syncContractDocument } from "./identity-documents";
 import {
@@ -82,22 +87,6 @@ const payloads = {
   }),
 };
 
-/**
- * The preset flow (MODULES O "preset flows"): the employee's manager, then HR admins. Nobody
- * found at a step falls back to HR admins, then account owners; the requester never approves
- * their own request.
- */
-async function presetSteps(tx: Tx, tenantId: string): Promise<Step[]> {
-  const hrAdmin = await tx.role.findFirst({
-    where: { tenantId, templateCode: "hr_admin", active: true },
-    select: { id: true },
-  });
-  const fallback = hrAdmin ? { fallbackRoleId: hrAdmin.id } : {};
-  const steps: Step[] = [{ resolver: { kind: "manager", levels: 1 }, mode: "single", ...fallback }];
-  if (hrAdmin) steps.push({ resolver: { kind: "role", roleId: hrAdmin.id }, mode: "single" });
-  return steps;
-}
-
 /** The employee's open (or last) period, locked. */
 async function openPeriod(tx: Tx, tenantId: string, employeeId: string) {
   const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -163,7 +152,7 @@ async function submitForApproval(
   await ensureDefaultDefinition(tx, ctx, {
     subjectType,
     ...PRESET_NAMES[input.type],
-    steps: await presetSteps(tx, ctx.tenantId),
+    steps: await managerThenHrSteps(tx, ctx.tenantId),
   });
   const started = await startWorkflow(tx, ctx, {
     subjectType,

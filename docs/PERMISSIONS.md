@@ -243,6 +243,18 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 - **Self-service invitations (D46).** Inviting an employee needs `employee.update` for that employee; the account gets the Employee role, so it counts as an admin user only if more roles are added later.
 - **Organization heads.** Branch managers need `branch.manage` for the branch; department heads and team leads need `org.structure.manage` for the department.
 
+**As built in Phase 9 (approved 2026-12-09).** No permissions were added. This is how the existing ones apply:
+
+- **Shifts and rotations.** `shift.manage` for the company adds, edits, versions and deactivates shifts and rotation patterns. `schedule.view` (or `shift.manage`, which implies it) lists them.
+- **Schedules.** `schedule.assign` is checked at each employee's current position for assigning, ending or withdrawing a schedule, overrides and extra punch branches. A bulk assignment by branch or department also needs it for that branch or department. The schedule grid shows employees in `schedule.view` scope, plus a manager's reports with `team.schedule.view` (read only).
+- **Attendance.** The board and an employee's days need `attendance.view` in scope, or `team.attendance.view` for a manager's reports (read only). Manual punches, voids and the review of flagged punches need `attendance.manual.create` for the employee. The review queue lists only employees in that scope. `attendance.recalculate` re-runs a range of days (at most 62).
+- **Overtime.** `overtime.view` in scope (or `team.attendance.view`) lists records. `overtime.manage` requests and submits overtime for someone else. Employees request and submit their own with `self.attendance.correction`. Approving is the workflow's job (D51), not a permission.
+- **Self-service.** `self.attendance.punch` covers web check-in, and only when the company has turned it on (D49). `self.attendance.view` shows the member's own days, schedule and overtime. `self.attendance.correction` covers correction requests and their evidence upload.
+- **Correction evidence.** The file opens from the approval request, through a short-lived signed link. Only the requester, the request's assignees and holders of `workflow.admin` can open it. Each view or download is audited.
+- **Who sees what.** Outside every one of these routes, the employee answers `NOT_FOUND`. The scope is where the employee works today (as in Phase 8).
+- **Kiosk display.** It holds no member session. The paired device authenticates with its station credential, which is stored hashed. It can only fetch its own rotating QR token.
+- **Plan.** Every page and action also needs the `shifts` or `attendance` module in the tenant's plan. Navigation hides what the plan leaves out.
+
 ---
 
 ## 7. Integrity rules

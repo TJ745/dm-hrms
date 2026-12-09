@@ -267,6 +267,108 @@ test("hires an employee and keeps their documents, in English and Arabic", async
   await arContext.close();
 });
 
+/** Now on the company's clock (Asia/Riyadh, UTC+3, no daylight saving), less five minutes. */
+function minutesAgoInRiyadh(): string {
+  const now = new Date(Date.now() + 3 * 3_600_000);
+  const minutes = Math.max(0, now.getUTCHours() * 60 + now.getUTCMinutes() - 5);
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+test("sets up a shift, schedules the employee and records their attendance, in English and Arabic", async ({
+  browser,
+  baseURL,
+}) => {
+  // Two languages and a dozen pages and dialogs, each checked with axe.
+  test.setTimeout(420_000);
+  const context = await newContext(browser, baseURL!, "en");
+  const page = await context.newPage();
+  const s = en.shifts;
+  const o = en.organization;
+
+  // A day shift: 08:00–17:00 with an hour's unpaid break, from today.
+  await signIn(page, en, `/${owner.slug}/shifts/definitions`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(s.title);
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: s.form.create }).first().click();
+  const create = page.getByRole("dialog");
+  await create.getByRole("textbox", { name: o.fields.code, exact: true }).fill("DAY");
+  await create.getByLabel(o.fields.nameAr).fill("الوردية الصباحية");
+  await create.getByLabel(o.fields.nameEn).fill("Day shift");
+  await create.getByLabel(s.form.start.replace("{n}", "1")).fill("08:00");
+  await create.getByLabel(s.form.end.replace("{n}", "1")).fill("17:00");
+  await create.getByLabel(s.form.breakMinutes.replace("{n}", "1")).fill("60");
+  await expectNoAxeViolations(page);
+  await create.getByRole("button", { name: s.form.createSubmit }).click();
+  await expect(page).toHaveURL(new RegExp(`/${owner.slug}/shifts/definitions/[0-9a-f-]{36}$`));
+  await expect(page.getByRole("heading", { level: 2, name: s.detail.versions })).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  // The schedule from the employee's record.
+  await page.goto(`/${owner.slug}/employees`);
+  await page.getByRole("link", { name: /Sara/ }).first().click();
+  const tabs = page.getByRole("navigation", { name: en.employees.tabsLabel });
+  await tabs.getByRole("link", { name: en.employees.tabs.schedule }).click();
+  await expect(tabs.getByRole("link", { name: en.employees.tabs.schedule })).toHaveAttribute("aria-current", "page");
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: s.employee.assign }).click();
+  const assign = page.getByRole("dialog");
+  await choose(assign, page, s.assign.shift, "DAY · Day shift");
+  await expectNoAxeViolations(page);
+  await assign.getByRole("button", { name: s.assign.submit }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("cell", { name: "DAY", exact: true }).first()).toBeVisible();
+
+  // A missed check-in added by hand, with its reason.
+  await tabs.getByRole("link", { name: en.employees.tabs.attendance }).click();
+  await expect(tabs.getByRole("link", { name: en.employees.tabs.attendance })).toHaveAttribute("aria-current", "page");
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: en.attendance.manual.add }).click();
+  const manual = page.getByRole("dialog");
+  await manual.getByRole("textbox", { name: en.attendance.manual.time, exact: true }).fill(minutesAgoInRiyadh());
+  await manual.getByLabel(en.attendance.manual.note).fill("The kiosk was offline");
+  await expectNoAxeViolations(page);
+  await manual.getByRole("button", { name: en.attendance.manual.submit }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByText("The kiosk was offline")).toBeVisible();
+
+  // The board, the review queue and overtime.
+  await page.goto(`/${owner.slug}/attendance`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.attendance.title);
+  await expect(page.getByRole("row", { name: /Sara/ })).toBeVisible();
+  await expectNoAxeViolations(page);
+  const attTabs = page.getByRole("navigation", { name: en.attendance.tabsLabel });
+  for (const tab of ["reviews", "overtime"] as const) {
+    await attTabs.getByRole("link", { name: en.attendance.tabs[tab] }).click();
+    await expect(attTabs.getByRole("link", { name: en.attendance.tabs[tab] })).toHaveAttribute("aria-current", "page");
+    await expectNoAxeViolations(page);
+  }
+
+  // The schedule grid shows the shift for the week.
+  await page.goto(`/${owner.slug}/shifts`);
+  await expect(page.getByRole("table", { name: s.grid.caption })).toContainText("DAY");
+  await expectNoAxeViolations(page);
+  await page.goto(`/${owner.slug}/shifts/rotations`);
+  await expectNoAxeViolations(page);
+  await context.close();
+
+  // The same pages, right to left.
+  const arContext = await newContext(browser, baseURL!, "ar");
+  const arPage = await arContext.newPage();
+  await signIn(arPage, ar, `/${owner.slug}/shifts`);
+  await expect(arPage.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.shifts.title);
+  await expect(arPage.getByRole("table", { name: ar.shifts.grid.caption })).toContainText("DAY");
+  await expectNoAxeViolations(arPage);
+  await arPage.goto(`/${owner.slug}/attendance`);
+  await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.attendance.title);
+  await expect(arPage.getByRole("row", { name: /سارة/ })).toBeVisible();
+  await expectNoAxeViolations(arPage);
+  await arPage.getByRole("row", { name: /سارة/ }).getByRole("link").first().click();
+  await expect(arPage.getByText("The kiosk was offline")).toBeVisible();
+  await expectNoAxeViolations(arPage);
+  await arContext.close();
+});
+
 test("invites a member, who creates an account in Arabic and joins", async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
   const invitee = { name: "خالد العتيبي", email: uniqueEmail("member") };

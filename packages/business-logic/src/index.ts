@@ -12,3 +12,4 @@ export * from "./organization/dates";
 export * from "./employees/identity";
 export * from "./employees/lifecycle";
 export * from "./documents/expiry";
+export * from "./attendance";

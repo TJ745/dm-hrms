@@ -1,10 +1,10 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { EmptyState } from "@/components/page-header";
-import { allows } from "@/server/context";
+import { allows, usable } from "@/server/context";
 import { CompanyNav } from "../organization/[companyId]/company-nav";
 import { loadMe } from "./load";
 
-/** The employee's own pages (D46): profile and documents. */
+/** The employee's own pages (D46): profile, documents, attendance and schedule. */
 export default async function MeLayout({ children, params }: LayoutProps<"/[tenantSlug]/me">) {
   const { tenantSlug } = await params;
   const { ctx, employee } = await loadMe(tenantSlug);
@@ -22,6 +22,10 @@ export default async function MeLayout({ children, params }: LayoutProps<"/[tena
   const items = [{ href: base, label: t("tabs.profile"), exact: true }];
   if (allows(ctx, "self.document.view"))
     items.push({ href: `${base}/documents`, label: t("tabs.documents"), exact: false });
+  if (usable(ctx, "self.attendance.view")) {
+    items.push({ href: `${base}/attendance`, label: t("tabs.attendance"), exact: false });
+    items.push({ href: `${base}/schedule`, label: t("tabs.schedule"), exact: false });
+  }
   return (
     <>
       <div className="flex flex-col gap-1">

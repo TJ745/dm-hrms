@@ -19,6 +19,7 @@ import { cancelInstanceAction, decideTaskAction, reassignTaskAction, resubmitIns
 import { DecisionForm } from "../decision-form";
 import { STATUS_VARIANT } from "../status";
 import { subjectLabel } from "../subject";
+import { AttachmentButtons } from "./attachment-buttons";
 import { InstanceControls, ReassignForm } from "./instance-controls";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -125,6 +126,14 @@ export default async function InstancePage({ params }: PageProps<"/[tenantSlug]/
                         current: f.number(Math.min(inst.currentStep + 1, inst.stepCount)),
                         total: f.number(inst.stepCount),
                       })}
+                    </dd>
+                  </>
+                ) : null}
+                {inst.hasAttachment ? (
+                  <>
+                    <dt className="text-muted-foreground">{t("attachment.label")}</dt>
+                    <dd>
+                      <AttachmentButtons slug={slug} instanceId={inst.id} />
                     </dd>
                   </>
                 ) : null}

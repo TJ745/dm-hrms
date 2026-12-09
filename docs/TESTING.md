@@ -125,6 +125,24 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
 - `permissions.integration.test.ts`: the Phase 8 rows (employees, the sensitive groups, lifecycle, invitations, import, heads, the people chart, document categories and the expiry dashboard) and the D48 changes to the Phase 7 rows.
 - Unit: `packages/business-logic/test/employees.test.ts` (Saudi ID and Iqama check digits, IBAN, Hijri entry, probation end and status from dates, document expiry status and due reminders), `packages/validation/test/employees.test.ts` (hire defaults, fixed-term end dates, the probation cap, Hijri expiry, exits, D47 file types and size), `packages/notifications/test/render.test.ts` (document and probation reminder emails in both languages, dates formatted as dates).
 
+**Added in Phase 9 (approved 2026-12-09):**
+- Unit: `packages/business-logic/test/attendance.test.ts`:
+  - **Golden cases:** `ATT-01`, `ATT-02` (counted on the date the shift starts) and `ATT-03`.
+  - **MODULES H AC1 and AC2:** a 4-on-4-off rotation from 2026-03-01 on any date; Ramadan's 6-hour seasonal schedule, with overtime counted against it.
+  - **Precedence:** a holiday beats the schedule, and an override beats both layers; the Umm al-Qura Ramadan estimate.
+  - **Geofence (MODULES G AC2):** 300 m from a 100 m fence with 20 m accuracy is refused; the accuracy allowance is capped.
+  - **The §3.2 boundaries:** a night shift across midnight and the month end; split shifts; duplicate punches; a missing check-out before and after the day closes; THRESHOLD against DEDUCTIBLE grace; holiday punches; the minimum overtime block and early check-in; punched breaks; days without a schedule.
+  - **Which work date a punch belongs to, and the shape checks for each shift type.**
+- Unit: `packages/attendance/test/qr.test.ts`: a token is valid in its own window and the next one only; the window start used for the replay check; another station's or secret's token refused; tampering refused.
+- `apps/web/test/integration/attendance.integration.test.ts`:
+  - **Punches:** a GPS day (late, worked, short; repeats inside the duplicate window ignored); a check-in outside the fence refused under the preset (MODULES G AC2), or flagged for HR and counted once accepted when the company allows it; web check-in refused until the company turns it on (D49); a kiosk QR accepted once per window, a 2-minute-old or replayed one refused (MODULES G AC3); a night shift's check-out after midnight on the day it started.
+  - **HR entries and guards:** manual punches and voids need a reason, employees can't make them, and voided punches stay on record; the database refuses changing or deleting a punch and changing a payroll-locked day.
+  - **Workflow (D51):** an approved correction replaces the day's punches and recalculates; only those involved can open the evidence, through a short audited link; overtime candidates, only approved minutes paid, capped at a pre-approved limit.
+  - **Schedules (MODULES H AC1 and AC2):** a rotation from its anchor with a seasonal layer and overrides on top; Ramadan days and their overtime; past days keep the shift version that applied then.
+  - **Board, close job and kiosk:** who is in, late and not in yet; the close job marks absences once the day is over; a paired kiosk gets its token, and an unknown credential gets nothing; one tenant's attendance stays out of another's reach.
+- `isolation.integration.test.ts`: every Phase 9 read and write (shifts, versions, rotations, assignments, overrides, extra branches, punches, voids, reviews, corrections, overtime, recalculation, the grid and the board) called with tenant B's IDs returns `NOT_FOUND` and writes nothing; tenant A's lists don't show tenant B's rows.
+- `packages/database/test/rls.integration.test.ts`: the 11 new tables have forced row-level security (65 tenant tables in all).
+
 ---
 
 ## 5. Database integrity tests
@@ -170,6 +188,8 @@ Phase 6 adds `apps/web/e2e/billing.spec.ts`: an owner subscribes through the tes
 Phase 7 extends `apps/web/e2e/flows.spec.ts`: after signup the owner lands in the setup wizard, creates the company, adds a branch, skips a step and finds the checklist on the home page; then the organization pages (companies, each company tab, a calendar with the Saudi holiday estimate, the org chart) are opened in English and Arabic with axe checks. `billing.spec.ts` expects the wizard after signup. Journey 9 stays at the integration level until employees exist (Phase 8).
 
 Phase 8 adds to `flows.spec.ts`: the owner adds a department, hires an employee through the form, opens each tab of the record, uploads a PDF to their documents (checked by its bytes), and opens the expiry dashboard and the import page; then the list, the record and the dashboard in Arabic. Axe checks on every page and dialog.
+
+Phase 9 adds to `flows.spec.ts`: the owner creates a day shift, assigns it from the employee's schedule tab, adds a missed check-in by hand with its reason, and opens the attendance board, the review queue, overtime, the schedule grid and rotations; then the grid, the board and the employee's days in Arabic. Axe checks on every page and dialog. Web check-in and the kiosk QR are covered by the integration suite: the owner has no employee record to punch with, and the browser's location isn't available in CI.
 
 Visual snapshots of key screens in RTL and LTR catch layout-direction regressions.
 

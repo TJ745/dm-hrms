@@ -19,7 +19,8 @@
 | 6 | SaaS administration and subscriptions | ✅ Approved 2026-12-08 |
 | 7 | Company and organization management | ✅ Approved 2026-12-09 |
 | 8 | Employee and document management | ✅ Approved 2026-12-09 |
-| 9–18 | — | ⏳ Not started |
+| 9 | Attendance and shift management | ✅ Approved 2026-12-09 |
+| 10–18 | — | ⏳ Not started |
 
 ## Phases
 

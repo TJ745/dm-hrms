@@ -71,6 +71,17 @@ model Tenant {
   employees           Employee[]
   documentCategories  DocumentCategory[]
   importBatches       ImportBatch[]
+  shifts              Shift[]
+  shiftVersions       ShiftVersion[]
+  rotationPatterns    RotationPattern[]
+  scheduleAssignments ScheduleAssignment[]
+  scheduleOverrides   ScheduleOverride[]
+  attendanceBranches  AttendanceBranch[]
+  attendanceEvents    AttendanceEvent[]
+  qrTokenUses         QrTokenUse[]
+  attendanceDays      AttendanceDay[]
+  attendanceRequests  AttendanceCorrection[]
+  overtimeRecords     OvertimeRecord[]
 
   @@map("tenant")
 }

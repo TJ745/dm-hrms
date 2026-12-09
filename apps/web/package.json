@@ -36,7 +36,8 @@
     "@dmhr/billing": "workspace:*",
     "@dmhr/business-logic": "workspace:*",
     "@dmhr/storage": "workspace:*",
-    "exceljs": "4.4.0"
+    "exceljs": "4.4.0",
+    "@dmhr/attendance": "workspace:*"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

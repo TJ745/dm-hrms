@@ -4,8 +4,10 @@ import { cn } from "@dmhr/ui/lib/utils";
 import {
   ActivityIcon,
   BellIcon,
+  CalendarClockIcon,
   Building2Icon,
   ClipboardCheckIcon,
+  ClockIcon,
   ContactRoundIcon,
   CreditCardIcon,
   DownloadIcon,
@@ -49,6 +51,8 @@ const ICONS: Record<NavIcon, typeof HouseIcon> = {
   orgChart: NetworkIcon,
   employees: ContactRoundIcon,
   documents: FileTextIcon,
+  attendance: ClockIcon,
+  shifts: CalendarClockIcon,
   me: UserRoundIcon,
 };
 

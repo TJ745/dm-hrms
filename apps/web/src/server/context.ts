@@ -274,6 +274,11 @@ export function allows(ctx: TenantContext, code: PermissionCode): boolean {
   return hasPermission(ctx.access, code);
 }
 
+/** allows, and the code's module is in the plan: for navigation and page sections of plan modules. */
+export function usable(ctx: TenantContext, code: PermissionCode): boolean {
+  return allows(ctx, code) && moduleEnabled(ctx.access, code);
+}
+
 /** Runs `fn` in the context's tenant transaction (RLS on, as the member's user). */
 export function inTenant<T>(db: DbClient, ctx: TenantContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return withTenant(db, { tenantId: ctx.tenantId, userId: ctx.userId }, fn);

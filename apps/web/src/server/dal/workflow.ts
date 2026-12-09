@@ -27,6 +27,7 @@ import { audit } from "../audit";
 import { type TenantContext, allows, inTenant, requirePermission, toScope } from "../context";
 import { DomainError } from "../result";
 import { EMPLOYEE_TZ, positionsOf } from "./employees/access";
+import { signedLink } from "./files";
 import { notify } from "./notifications";
 
 // ---------------------------------------------------------------------------------------
@@ -46,6 +47,12 @@ export type SubjectHandler = {
    * workflow admins only). Labels are i18n keys; values are plain text, dates or i18n keys.
    */
   describe?: (tx: Tx, ctx: TenantContext, subjectId: string) => Promise<SubjectDetail[]>;
+  /** A file the requester attached (a correction's evidence), opened by those involved. */
+  attachment?: (
+    tx: Tx,
+    ctx: TenantContext,
+    subjectId: string,
+  ) => Promise<{ storageKey: string; mimeType: string; originalName: string } | null>;
   onFinished?: (
     tx: Tx,
     ctx: TenantContext,
@@ -294,6 +301,22 @@ export async function ensureDefaultDefinition(
     entityId: definition.id,
     changes: { subjectType: preset.subjectType, version: [null, 1], steps },
   });
+}
+
+/**
+ * The preset flow (MODULES O "preset flows", D51): the employee's manager, then HR admins. Nobody
+ * found at a step falls back to HR admins, then account owners; the requester never approves
+ * their own request.
+ */
+export async function managerThenHrSteps(tx: Tx, tenantId: string): Promise<Step[]> {
+  const hrAdmin = await tx.role.findFirst({
+    where: { tenantId, templateCode: "hr_admin", active: true },
+    select: { id: true },
+  });
+  const fallback = hrAdmin ? { fallbackRoleId: hrAdmin.id } : {};
+  const steps: Step[] = [{ resolver: { kind: "manager", levels: 1 }, mode: "single", ...fallback }];
+  if (hrAdmin) steps.push({ resolver: { kind: "role", roleId: hrAdmin.id }, mode: "single" });
+  return steps;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -844,6 +867,7 @@ export type InstanceDetail = {
   }[];
   linkPath: string;
   details: SubjectDetail[];
+  hasAttachment: boolean;
 };
 
 /**
@@ -881,11 +905,7 @@ export async function getInstance(db: DbClient, ctx: TenantContext, instanceId: 
     }),
   );
   if (!row) throw new DomainError("NOT_FOUND");
-  const involved =
-    row.requesterMembershipId === ctx.membershipId ||
-    row.tasks.some((t) => t.assigneeMembershipId === ctx.membershipId) ||
-    allows(ctx, "workflow.admin");
-  if (!involved) throw new DomainError("NOT_FOUND");
+  assertInvolved(ctx, row);
 
   const names = new Map(row.tasks.map((t) => [t.assigneeMembershipId, t.assignee.user.name]));
   const snapshot = snapshotSchema.safeParse(row.snapshot);
@@ -919,7 +939,56 @@ export async function getInstance(db: DbClient, ctx: TenantContext, instanceId: 
     })),
     linkPath: handlerFor(row.subjectType).linkPath(row.subjectId),
     details: await describeSubject(db, ctx, row.subjectType, row.subjectId),
+    hasAttachment:
+      handlerFor(row.subjectType).attachment !== undefined &&
+      (await inTenant(db, ctx, (tx) => handlerFor(row.subjectType).attachment!(tx, ctx, row.subjectId))) !== null,
   };
+}
+
+/** The requester, anyone who had a task on the request, and workflow admins. */
+function assertInvolved(
+  ctx: TenantContext,
+  row: { requesterMembershipId: string; tasks: { assigneeMembershipId: string }[] },
+): void {
+  const involved =
+    row.requesterMembershipId === ctx.membershipId ||
+    row.tasks.some((t) => t.assigneeMembershipId === ctx.membershipId) ||
+    allows(ctx, "workflow.admin");
+  if (!involved) throw new DomainError("NOT_FOUND");
+}
+
+/**
+ * A short-lived link to the request's attachment for someone involved in it, or NOT_FOUND.
+ * Each opening is audited, like a document's (MODULES F).
+ */
+export async function instanceAttachmentLink(
+  db: DbClient,
+  ctx: TenantContext,
+  input: { instanceId: string; disposition: "inline" | "attachment" },
+): Promise<{ url: string }> {
+  const file = await inTenant(db, ctx, async (tx) => {
+    const row = await tx.workflowInstance.findFirst({
+      where: { tenantId: ctx.tenantId, id: input.instanceId },
+      select: {
+        subjectType: true,
+        subjectId: true,
+        requesterMembershipId: true,
+        tasks: { select: { assigneeMembershipId: true } },
+      },
+    });
+    if (!row) throw new DomainError("NOT_FOUND");
+    assertInvolved(ctx, row);
+    const found = await handlerFor(row.subjectType).attachment?.(tx, ctx, row.subjectId);
+    if (!found) throw new DomainError("NOT_FOUND");
+    await audit(tx, ctx, {
+      action: input.disposition === "inline" ? "workflow.attachment.view" : "workflow.attachment.download",
+      entityType: "workflow_instance",
+      entityId: input.instanceId,
+      changes: { subjectType: row.subjectType },
+    });
+    return found;
+  });
+  return { url: await signedLink(ctx.tenantId, file, input.disposition) };
 }
 
 async function describeSubject(db: DbClient, ctx: TenantContext, type: string, id: string): Promise<SubjectDetail[]> {

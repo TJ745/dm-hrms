@@ -153,6 +153,17 @@ Data export is not an action: it's a download route (§5.3), so the browser save
 
 ⓘ: the dialog sends an `idempotencyKey`; a repeated submission is refused because one request already waits for that employee (a unique index), so it can't start a second approval. `startLifecycleEvent` became one action per event; `requestProfileChange` is the self-service portal (Phase 13).
 
+**As built in Phase 9 (approved 2026-12-09).** The "Shifts" and "Attendance" rows above were planned; the built actions are below. Each returns the result shape of §2.3 and calls a DAL function in `apps/web/src/server/dal/attendance/`, where the permission, scope and plan checks live (PERMISSIONS, Phase 9 note). Every change to a schedule or punch recalculates the affected days in the same request (ARCHITECTURE §23 #4).
+
+| Where | Actions |
+|---|---|
+| `/{tenantSlug}/shifts/…` | `createShiftAction` (the shift and its first version), `updateShiftAction` (names, type, active; with `expectedVersion`), `addShiftVersionAction` (from today or later), `deleteShiftVersionAction` (only a version not yet in effect), `saveRotationAction` (a new pattern, or edit one; the days are fixed once the pattern is in use), `assignScheduleAction` (a fixed shift, weekly template or rotation, base or seasonal layer, to chosen employees or a whole branch or department), `endAssignmentAction`, `withdrawAssignmentAction` (only one that hasn't started), `setOverrideAction`, `deleteOverrideAction`, `addAttendanceBranchAction`, `removeAttendanceBranchAction` |
+| `/{tenantSlug}/attendance/…` | `manualPunchAction` (with a note), `voidPunchAction` (with a reason), `reviewPunchAction` (accept or reject a flagged punch; rejecting voids it), `recalculateAction` (a range of at most 62 days), `requestOvertimeAction` and `submitOvertimeAction` (for an employee; the request starts the D51 workflow) |
+| `/{tenantSlug}/me/attendance` | `webPunchAction` (D49: check in or out with the browser's location; the server takes the time and IP), `requestCorrectionUploadAction` (a signed upload link for the evidence) and `submitCorrectionAction` (starts the D51 workflow), `cancelCorrectionAction`, `requestMyOvertimeAction` and `submitMyOvertimeAction` |
+| `/{tenantSlug}/approvals/{instanceId}` | `attachmentLinkAction` (a 5-minute signed link to view or download a request's evidence; audited) |
+
+`saveShift` and `publishShiftVersion` became create, update and version actions. `setOvertimeCompensation` wasn't built: overtime is paid for now (D50), and time off in lieu comes with leave (Phase 10). The workflow applies approved corrections and overtime, so there are no approve actions here.
+
 ---
 
 ## 5. HTTP endpoints
@@ -187,7 +198,7 @@ Data export is not an action: it's a download route (§5.3), so the browser save
 | `GET /{tenantSlug}/billing/invoices/{invoiceId}/pdf` | Invoice or credit-note PDF | `tenant.billing.manage`; the document must belong to the tenant; redirects (303) to a short-lived pre-signed link. Exists only once ZATCA has cleared the document |
 | `GET /{tenantSlug}/billing/invoices/{invoiceId}/xml` | The cleared ZATCA XML | As above |
 | `GET /{tenantSlug}/export/{dataset}` | Excel export of one dataset | `tenant.data.export` plus the dataset's own permission (PERMISSIONS §6); audited; at most 50,000 rows |
-| `GET /api/kiosk/token` | The current rotating QR token for the kiosk display | Kiosk device credential; returns an HMAC token valid for the current window |
+| `GET /api/kiosk/token` | The current rotating QR token for the kiosk display | Kiosk device credential as `Authorization: Bearer dmk_…`, looked up by its SHA-256 hash. Built in Phase 9: returns `{ token, expiresAt, rotationSeconds, stationName, branchNameAr, branchNameEn }` with `cache-control: no-store`. 401 when the credential is unknown, or the station, its branch or the tenant isn't active, or the plan has no attendance module. The token is `dmq1.<station>.<window>.<HMAC>` (ARCHITECTURE §23 #8). The display page is `/kiosk` |
 | `GET /api/health`, `/api/health/ready` | Liveness and readiness | Public, no data |
 
 ---
@@ -217,8 +228,8 @@ Payloads never contain personal or financial data (ARCHITECTURE §13).
 | `notify.realtime` | Outbox: `notification.created`, `session.revoked` | Publishes IDs only on `NOTIFY dmhr_realtime` |
 | `notify.push` | Outbox | Phase 14 (mobile). There's no SMS queue while one-time codes go by email (D32) |
 | `system.dead-letter` | Exhausted jobs | Kept for inspection and alerting |
-| `attendance.finalize-day` | Daily per branch time zone | Marks absences, calculates the day |
-| `attendance.recalculate` | Corrections, schedule changes | |
+| `attendance.close` | Hourly at :05 (platform) | Built in Phase 9; replaces the planned `attendance.finalize-day`. Calculates every day whose close time has passed as closed, so absences and missing check-outs count, looking back 7 days. Skips tenants without the attendance module. Singleton queue |
+| `attendance.recalculate` | Not built as a queue | Corrections and schedule changes recalculate in the request; recalculation of a range is an action (§4) |
 | `leave.accrue` | Daily, per tenant | Writes accrual ledger entries (idempotent per employee, type and date) |
 | `leave.year-end` | Leave-year boundary | Carry-forward, expiry, encashment entries |
 | `employees.reminders` | Daily (platform) | Built in Phase 8, 07:00 Riyadh time; replaces the planned `documents.expiry-scan` and `hr.reminders`. Document expiry reminders, exactly once per document, expiry date and offset (`document_reminder_log`), only the most urgent sent; probation reminders 14 days before the end and on the last day (`probation_reminder_log`). Contract end dates are reminded through their mirrored documents (ARCHITECTURE §22 #8) |

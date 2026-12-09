@@ -9,7 +9,7 @@ import { NotificationBell } from "@/components/shell/notification-bell";
 import { SidebarNav } from "@/components/shell/sidebar-nav";
 import { UserMenu } from "@/components/shell/user-menu";
 import { serverEnv } from "@/env";
-import { allows, type TenantContext } from "@/server/context";
+import { allows, type TenantContext, usable } from "@/server/context";
 import { getMaintenanceBanner } from "@/server/dal/banners";
 import { isPlatformStaff } from "@/server/dal/platform/context";
 import { unreadCount } from "@/server/dal/notifications";
@@ -44,6 +44,17 @@ function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number,
     items.push({ href: `${base}/employees`, label: t("employees"), icon: "employees" });
   }
   if (allows(ctx, "document.view")) items.push({ href: `${base}/documents`, label: t("documents"), icon: "documents" });
+  // Attendance and shifts (Phase 9): plan modules, so the plan must include them too.
+  const attendanceCodes = [
+    "attendance.view",
+    "team.attendance.view",
+    "attendance.manual.create",
+    "overtime.view",
+  ] as const;
+  if (attendanceCodes.some((c) => usable(ctx, c)))
+    items.push({ href: `${base}/attendance`, label: t("attendance"), icon: "attendance" });
+  if (usable(ctx, "schedule.view") || usable(ctx, "team.schedule.view") || usable(ctx, "shift.manage"))
+    items.push({ href: `${base}/shifts`, label: t("shifts"), icon: "shifts" });
   // Organization (Phase 7, read-only views D48): the pages for view or manage; the chart for everyone with it.
   const orgAdmin = (
     ["company.view", "branch.view", "kiosk.manage", "org.structure.view", "org.calendar.view"] as const

@@ -118,6 +118,26 @@ Shift 22:00–06:30, 30-minute break → scheduled 480 min. Attendance date **20
 - **QR:** the code shown on a kiosk changes every 30 s (configurable). It is signed and contains (station, time window). It is valid for the current window and the one before it. Replaying a token for the same employee is rejected.
 - Every check-in stores: method, coordinates, accuracy, the mock-location flag (on Android), device ID, IP, and the UTC time from the server. **The server's clock is authoritative.** The device time is stored for reference only.
 
+### 4.3 As built in Phase 9 (approved 2026-12-09)
+The rules in §4.1 and §4.2 are in `packages/business-logic/src/attendance/`. The golden cases `ATT-01` to `ATT-03` pass as written. Where §4.1 left something open, the code does this:
+- **Grace-excused minutes count as worked.** Lateness or early departure that the grace period forgives is added back to the worked time, as long as the day has a check-out. This is what makes `ATT-03` come to 485 worked minutes (08:02–17:05 less a 60-minute break would otherwise be 483). In THRESHOLD mode nothing is excused once the grace is exceeded (`ATT-01`: 435). In DEDUCTIBLE mode the grace minutes are excused, and the rest count.
+- **Statuses.**
+  - Before a day closes, a working day with no punches has no status yet; a day with an open check-in shows as present (or partial, if late).
+  - Once the day closes, no check-in makes it **absent**, and a missing check-in or check-out makes it **incomplete** (no worked time is counted).
+  - A finished day with short minutes or a missed segment of a split shift is **partial**; otherwise it is **present**.
+  - Rest days and holidays keep their status, with worked time recorded.
+  - A day with no schedule records the time worked but expects nothing, and creates no overtime.
+- **When a day closes.** 240 minutes after the end of its last segment. For a day off, 240 minutes after midnight that ends it. The hourly `attendance.close` job calculates closed days, looking back 7 days.
+- **Which date a punch belongs to** is decided once, when it is recorded, and stored with it:
+  - A check-in belongs to last night's shift while that shift can still be closed, unless today's shift starts within 120 minutes.
+  - A check-out belongs to yesterday when yesterday has an open check-in and is still within reach. For a day off, that means up to 06:00.
+- **Split shifts.** Punches go to the nearest segment, split at the midpoint of the gap between segments. Each segment has its own grace.
+- **Breaks.** A floating unpaid break is taken first from time already spent away between a check-out and a check-in. A fixed break is deducted only where it overlaps time worked. When the company punches breaks, the punched breaks beyond the paid allowance are deducted instead.
+- **Duplicates.** A punch of the same type within the company's duplicate window is ignored and not stored. The window's preset is 2 minutes (set in Phase 7), while MODULES G says 1.
+- **Geofence.** A device that doesn't report its accuracy, or reports a negative one, gets no allowance. Branches without an active geofence accept any location, and the location is still recorded. The employee's extra punch branches count too: the first fence the punch is inside wins.
+- **QR.** A token is valid in the window it was issued for and the next one, so with the 30-second preset a scan is good for 30–60 seconds. Each employee may use a station once per window.
+- **Payroll lock.** Days locked by payroll (Phase 11) are never recalculated. Corrections and manual punches on them are refused for now; payroll adjustments come with payroll.
+
 ---
 
 ## 5. Overtime

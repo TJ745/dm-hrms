@@ -11,6 +11,12 @@ export type Formatter = {
   /** "15 Mar 2026, 08:00" (24-hour), plus the Umm al-Qura date when the user turned it on. */
   dateTime(value: Date): string;
   date(value: Date): string;
+  /** "08:05" (24-hour), in the display time zone. */
+  time(value: Date): string;
+  /** "December 2026": a month view's heading. */
+  month(value: Date): string;
+  /** "Sun 14": a schedule grid's column head. */
+  weekday(value: Date): string;
   number(value: number): string;
   /** An exact decimal amount ("1150.00") with two decimals and the currency: never via a float. */
   money(value: string, currency?: string): string;
@@ -33,6 +39,8 @@ export const getFormatter = cache(async (): Promise<Formatter> => {
   const base = { timeZone: DISPLAY_TIME_ZONE } as const;
   const dateFmt = new Intl.DateTimeFormat(tag, { ...base, day: "numeric", month: "short", year: "numeric" });
   const timeFmt = new Intl.DateTimeFormat(tag, { ...base, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const monthFmt = new Intl.DateTimeFormat(tag, { ...base, month: "long", year: "numeric" });
+  const weekdayFmt = new Intl.DateTimeFormat(tag, { ...base, weekday: "short", day: "numeric" });
   const hijriFmt = user?.showHijri
     ? new Intl.DateTimeFormat(`${lang}-u-nu-${digits}-ca-islamic-umalqura`, {
         ...base,
@@ -57,6 +65,9 @@ export const getFormatter = cache(async (): Promise<Formatter> => {
     locale,
     date,
     dateTime: (d) => `${date(d)}${locale === "ar" ? "، " : ", "}${timeFmt.format(d)}`,
+    time: (d) => timeFmt.format(d),
+    month: (d) => monthFmt.format(d),
+    weekday: (d) => weekdayFmt.format(d),
     number: (n) => numberFmt.format(n),
     // Intl formats a decimal string exactly (ECMA-402 StringNumericLiteral).
     money: (v, currency = "SAR") => moneyFmt(currency).format(v as Intl.StringNumericLiteral),

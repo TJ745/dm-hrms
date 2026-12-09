@@ -1,0 +1,442 @@
+// Shifts, schedules and attendance (Phase 9; MODULES G and H, DATABASE §3.8–3.9).
+
+// ---------------------------------------------------------------------------------------------
+// Shifts and schedules
+// ---------------------------------------------------------------------------------------------
+
+enum ShiftType {
+  fixed
+  night
+  split
+
+  @@map("shift_type")
+}
+
+enum GraceMode {
+  threshold
+  deductible
+
+  @@map("grace_mode")
+}
+
+enum ScheduleLayer {
+  base
+  /// Overrides the base layer for its dates (Ramadan, MODULES H).
+  seasonal
+
+  @@map("schedule_layer")
+}
+
+enum ScheduleKind {
+  fixed_shift
+  weekly
+  rotation
+
+  @@map("schedule_kind")
+}
+
+/// A shift of one company. Its times and rules live in versions (MODULES H: a change is a new version).
+model Shift {
+  tenantId  String    @map("tenant_id") @db.Uuid
+  id        String    @id @default(uuid(7)) @db.Uuid
+  companyId String    @map("company_id") @db.Uuid
+  code      String
+  nameAr    String    @map("name_ar")
+  nameEn    String    @map("name_en")
+  type      ShiftType
+  active    Boolean   @default(true)
+  version   Int       @default(1)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+
+  tenant      Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company     Company              @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  versions    ShiftVersion[]
+  assignments ScheduleAssignment[]
+  overrides   ScheduleOverride[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
+  @@unique([tenantId, companyId, code])
+  @@index([tenantId, companyId])
+  @@map("shift")
+}
+
+/// Times and rules of a shift from a date. Never updated; one not yet in effect can be deleted.
+model ShiftVersion {
+  tenantId           String     @map("tenant_id") @db.Uuid
+  id                 String     @id @default(uuid(7)) @db.Uuid
+  shiftId            String     @map("shift_id") @db.Uuid
+  effectiveFrom      DateTime   @map("effective_from") @db.Date
+  /// [{ start: "HH:MM", end: "HH:MM" }]; a segment ending at or before its start crosses midnight.
+  segments           Json
+  /// [{ minutes, paid, start: "HH:MM" | null }]; null start is a floating break.
+  breaks             Json       @default("[]")
+  /// Segment time minus unpaid breaks, from the definition (CALCULATIONS §4.1).
+  scheduledMinutes   Int        @map("scheduled_minutes") @db.SmallInt
+  /// Null: the company's attendance setting on the work date.
+  graceLateMin       Int?       @map("grace_late_min") @db.SmallInt
+  graceEarlyMin      Int?       @map("grace_early_min") @db.SmallInt
+  graceMode          GraceMode? @map("grace_mode")
+  minOvertimeMin     Int?       @map("min_overtime_min") @db.SmallInt
+  earlyCheckinCounts Boolean?   @map("early_checkin_counts")
+  schemaVersion      Int        @default(1) @map("schema_version")
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  createdBy          String?    @map("created_by") @db.Uuid
+
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  shift  Shift           @relation(fields: [tenantId, shiftId], references: [tenantId, id], onDelete: Restrict)
+  days   AttendanceDay[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, shiftId, effectiveFrom])
+  @@map("shift_version")
+}
+
+/// A cycle of shifts and rest days (for example 4 on, 4 off), counted from each assignment's anchor date.
+model RotationPattern {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  code      String
+  nameAr    String   @map("name_ar")
+  nameEn    String   @map("name_en")
+  /// One entry per day of the cycle: a shift ID of the same company, or null for a rest day.
+  days      Json
+  cycleDays Int      @map("cycle_days") @db.SmallInt
+  active    Boolean  @default(true)
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy String?  @map("created_by") @db.Uuid
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  tenant      Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company     Company              @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  assignments ScheduleAssignment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
+  @@unique([tenantId, companyId, code])
+  @@map("rotation_pattern")
+}
+
+/// An employee's schedule for a date range, per layer. No overlaps per (employee, layer) (exclusion constraint).
+model ScheduleAssignment {
+  tenantId           String        @map("tenant_id") @db.Uuid
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  employeeId         String        @map("employee_id") @db.Uuid
+  /// The company whose shifts and patterns the assignment uses.
+  companyId          String        @map("company_id") @db.Uuid
+  layer              ScheduleLayer @default(base)
+  effectiveFrom      DateTime      @map("effective_from") @db.Date
+  /// Exclusive; null is open-ended.
+  effectiveTo        DateTime?     @map("effective_to") @db.Date
+  kind               ScheduleKind
+  shiftId            String?       @map("shift_id") @db.Uuid
+  /// weekly: seven entries, Sunday first, each a shift ID or null (rest).
+  weeklyTemplate     Json?         @map("weekly_template")
+  rotationId         String?       @map("rotation_id") @db.Uuid
+  rotationAnchorDate DateTime?     @map("rotation_anchor_date") @db.Date
+  label              String?
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy          String?       @map("created_by") @db.Uuid
+  updatedBy          String?       @map("updated_by") @db.Uuid
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee Employee         @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  company  Company          @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  shift    Shift?           @relation(fields: [tenantId, companyId, shiftId], references: [tenantId, companyId, id], onDelete: Restrict)
+  rotation RotationPattern? @relation(fields: [tenantId, companyId, rotationId], references: [tenantId, companyId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, employeeId, effectiveFrom])
+  @@map("schedule_assignment")
+}
+
+/// One date set by hand: a shift, or a rest day (null shift).
+model ScheduleOverride {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  id         String   @id @default(uuid(7)) @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  date       DateTime @db.Date
+  shiftId    String?  @map("shift_id") @db.Uuid
+  reason     String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  company  Company  @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  shift    Shift?   @relation(fields: [tenantId, companyId, shiftId], references: [tenantId, companyId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId, date])
+  @@map("schedule_override")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Attendance
+// ---------------------------------------------------------------------------------------------
+
+enum AttendanceEventType {
+  check_in
+  check_out
+  break_start
+  break_end
+
+  @@map("attendance_event_type")
+}
+
+enum AttendanceMethod {
+  gps
+  qr
+  web
+  manual
+  correction
+
+  @@map("attendance_method")
+}
+
+/// A flagged punch (out of the fence, mock location) waits for HR (CALCULATIONS §4.2).
+enum AttendanceReview {
+  pending
+  accepted
+
+  @@map("attendance_review")
+}
+
+enum AttendanceDayStatus {
+  present
+  absent
+  partial
+  incomplete
+  leave
+  holiday
+  rest_day
+
+  @@map("attendance_day_status")
+}
+
+enum AttendanceCorrectionStatus {
+  pending
+  approved
+  rejected
+  cancelled
+
+  @@map("attendance_correction_status")
+}
+
+enum OvertimeKind {
+  workday
+  rest_day
+  holiday
+
+  @@map("overtime_kind")
+}
+
+enum OvertimeStatus {
+  pending
+  approved
+  rejected
+
+  @@map("overtime_status")
+}
+
+enum OvertimeCompensation {
+  pay
+  /// Time off in lieu: offered with leave balances in Phase 10 (D50).
+  time_off
+
+  @@map("overtime_compensation")
+}
+
+/// Branches an employee may punch at besides the one they work at (MODULES G).
+model AttendanceBranch {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  id         String   @id @default(uuid(7)) @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  createdBy  String?  @map("created_by") @db.Uuid
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  branch   Branch   @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId, branchId])
+  @@map("attendance_branch")
+}
+
+/// A punch. Append-only: only the void and review columns change, once (trigger).
+model AttendanceEvent {
+  tenantId     String              @map("tenant_id") @db.Uuid
+  id           String              @id @default(uuid(7)) @db.Uuid
+  employeeId   String              @map("employee_id") @db.Uuid
+  /// The attendance day it belongs to, decided when it is recorded (a night shift's date).
+  workDate     DateTime            @map("work_date") @db.Date
+  type         AttendanceEventType
+  /// Server time: authoritative (CALCULATIONS §4.2).
+  occurredAt   DateTime            @map("occurred_at") @db.Timestamptz
+  /// The device's clock, for reference only.
+  deviceTime   DateTime?           @map("device_time") @db.Timestamptz
+  method       AttendanceMethod
+  latitude     Decimal?            @db.Decimal(9, 6)
+  longitude    Decimal?            @db.Decimal(9, 6)
+  accuracyM    Int?                @map("accuracy_m")
+  mockLocation Boolean?            @map("mock_location")
+  outOfFence   Boolean             @default(false) @map("out_of_fence")
+  branchId     String?             @map("branch_id") @db.Uuid
+  geofenceId   String?             @map("geofence_id") @db.Uuid
+  qrStationId  String?             @map("qr_station_id") @db.Uuid
+  deviceId     String?             @map("device_id")
+  ip           String?
+  /// Null: no review needed. Pending punches don't count until accepted.
+  review       AttendanceReview?
+  reviewedAt   DateTime?           @map("reviewed_at") @db.Timestamptz
+  reviewedBy   String?             @map("reviewed_by") @db.Uuid
+  correctionId String?             @map("correction_id") @db.Uuid
+  /// Why HR entered or voided it (manual entries need a reason).
+  note         String?
+  recordedBy   String?             @map("recorded_by") @db.Uuid
+  voidedAt     DateTime?           @map("voided_at") @db.Timestamptz
+  voidedBy     String?             @map("voided_by") @db.Uuid
+  voidReason   String?             @map("void_reason")
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee   Employee              @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  branch     Branch?               @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  geofence   Geofence?             @relation(fields: [tenantId, geofenceId], references: [tenantId, id], onDelete: Restrict)
+  qrStation  QrStation?            @relation(fields: [tenantId, qrStationId], references: [tenantId, id], onDelete: Restrict)
+  correction AttendanceCorrection? @relation(fields: [tenantId, correctionId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, employeeId, occurredAt])
+  @@index([tenantId, employeeId, workDate])
+  @@map("attendance_event")
+}
+
+/// One use of a kiosk QR window by an employee: a second use is a replay (CALCULATIONS §4.2).
+model QrTokenUse {
+  tenantId    String   @map("tenant_id") @db.Uuid
+  id          String   @id @default(uuid(7)) @db.Uuid
+  qrStationId String   @map("qr_station_id") @db.Uuid
+  employeeId  String   @map("employee_id") @db.Uuid
+  windowStart DateTime @map("window_start") @db.Timestamptz
+  usedAt      DateTime @default(now()) @map("used_at") @db.Timestamptz
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  qrStation QrStation @relation(fields: [tenantId, qrStationId], references: [tenantId, id], onDelete: Restrict)
+  employee  Employee  @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([qrStationId, employeeId, windowStart])
+  @@map("qr_token_use")
+}
+
+/// The calculated day (CALCULATIONS §4.1). Recalculated from the punches; frozen while payroll-locked (trigger).
+model AttendanceDay {
+  tenantId                 String              @map("tenant_id") @db.Uuid
+  id                       String              @id @default(uuid(7)) @db.Uuid
+  employeeId               String              @map("employee_id") @db.Uuid
+  workDate                 DateTime            @map("work_date") @db.Date
+  /// Where the employee worked on the date (for scoped lists).
+  companyId                String              @map("company_id") @db.Uuid
+  branchId                 String              @map("branch_id") @db.Uuid
+  shiftVersionId           String?             @map("shift_version_id") @db.Uuid
+  scheduledMinutes         Int                 @default(0) @map("scheduled_minutes")
+  workedMinutes            Int                 @default(0) @map("worked_minutes")
+  lateMinutes              Int                 @default(0) @map("late_minutes")
+  earlyMinutes             Int                 @default(0) @map("early_minutes")
+  shortMinutes             Int                 @default(0) @map("short_minutes")
+  overtimeCandidateMinutes Int                 @default(0) @map("overtime_candidate_minutes")
+  status                   AttendanceDayStatus
+  firstIn                  DateTime?           @map("first_in") @db.Timestamptz
+  lastOut                  DateTime?           @map("last_out") @db.Timestamptz
+  flags                    Json                @default("{}")
+  /// The day's close time has passed: missing punches count.
+  closed                   Boolean             @default(false)
+  calculatedAt             DateTime            @map("calculated_at") @db.Timestamptz
+  payrollLocked            Boolean             @default(false) @map("payroll_locked")
+  version                  Int                 @default(1)
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee     Employee      @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  shiftVersion ShiftVersion? @relation(fields: [tenantId, shiftVersionId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId, workDate])
+  @@index([tenantId, workDate])
+  @@map("attendance_day")
+}
+
+/// An employee asks to add or change the punches of a day, through the workflow (MODULES G).
+model AttendanceCorrection {
+  tenantId           String                     @map("tenant_id") @db.Uuid
+  id                 String                     @id @default(uuid(7)) @db.Uuid
+  employeeId         String                     @map("employee_id") @db.Uuid
+  workDate           DateTime                   @map("work_date") @db.Date
+  /// [{ type, at: "HH:MM", nextDay }]: the day's punches as they should be.
+  requestedEvents    Json                       @map("requested_events")
+  reason             String
+  attachmentFileId   String?                    @map("attachment_file_id") @db.Uuid
+  status             AttendanceCorrectionStatus @default(pending)
+  workflowInstanceId String?                    @map("workflow_instance_id") @db.Uuid
+  requestedBy        String?                    @map("requested_by") @db.Uuid
+  appliedAt          DateTime?                  @map("applied_at") @db.Timestamptz
+  version            Int                        @default(1)
+  createdAt          DateTime                   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                   @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee   Employee          @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  attachment FileObject?       @relation("AttendanceCorrectionFile", fields: [tenantId, attachmentFileId], references: [tenantId, id], onDelete: Restrict)
+  events     AttendanceEvent[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId, workDate], map: "attendance_correction_pending_key", where: raw("(status = 'pending'::attendance_correction_status)"))
+  @@index([tenantId, employeeId, workDate])
+  @@map("attendance_correction")
+}
+
+/// Overtime of a day (CALCULATIONS §5.1): calculated, or asked for ahead; paid only after approval (D50).
+model OvertimeRecord {
+  tenantId           String               @map("tenant_id") @db.Uuid
+  id                 String               @id @default(uuid(7)) @db.Uuid
+  employeeId         String               @map("employee_id") @db.Uuid
+  workDate           DateTime             @map("work_date") @db.Date
+  kind               OvertimeKind
+  /// From the attendance day; updated on every recalculation.
+  candidateMinutes   Int                  @default(0) @map("candidate_minutes")
+  /// Asked for ahead of the day (pre-approval).
+  requestedMinutes   Int?                 @map("requested_minutes")
+  /// The most that was approved; null with approval switched off (no cap).
+  limitMinutes       Int?                 @map("limit_minutes")
+  /// Approved: min(candidate, limit). Otherwise 0.
+  approvedMinutes    Int                  @default(0) @map("approved_minutes")
+  compensation       OvertimeCompensation @default(pay)
+  status             OvertimeStatus       @default(pending)
+  reason             String?
+  workflowInstanceId String?              @map("workflow_instance_id") @db.Uuid
+  requestedBy        String?              @map("requested_by") @db.Uuid
+  decidedAt          DateTime?            @map("decided_at") @db.Timestamptz
+  version            Int                  @default(1)
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime             @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId, workDate, kind])
+  @@index([tenantId, workDate])
+  @@map("overtime_record")
+}
