@@ -5,8 +5,10 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const repoRoot = path.resolve(import.meta.dirname, "../..");
 
-// One .env at the repo root serves every app (see .env.example).
-loadEnvConfig(repoRoot);
+// One .env at the repo root serves every app (see .env.example). Next has already loaded
+// apps/web's own env files (there are none) by now, and @next/env returns that cached result
+// unless told to reload, so without forceReload `next dev` never sees the root .env.
+loadEnvConfig(repoRoot, process.env.NODE_ENV !== "production", console, true);
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
