@@ -36,6 +36,21 @@ function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number,
     { href: `${base}/approvals`, label: t("approvals"), icon: "approvals", count: openTasks },
     { href: `${base}/notifications`, label: t("notifications"), icon: "notifications" },
   ];
+  // Organization (Phase 7): admin pages for the manage permissions; the chart for everyone with it.
+  const orgAdmin = (
+    [
+      "company.profile.manage",
+      "company.settings.manage",
+      "branch.manage",
+      "kiosk.manage",
+      "org.structure.manage",
+      "org.calendar.manage",
+    ] as const
+  ).some((c) => allows(ctx, c));
+  if (orgAdmin) items.push({ href: `${base}/organization`, label: t("organization"), icon: "organization" });
+  if (allows(ctx, "org.chart.view")) {
+    items.push({ href: `${base}/organization/chart`, label: t("orgChart"), icon: "orgChart" });
+  }
   if (["user.view", "user.manage", "user.invite", "role.assign"].some((c) => allows(ctx, c as "user.view"))) {
     items.push({ href: `${base}/members`, label: t("members"), icon: "members" });
   }

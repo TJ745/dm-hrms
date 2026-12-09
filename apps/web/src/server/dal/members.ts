@@ -7,6 +7,7 @@ import {
   MODULES,
   PERMISSION_CODES,
   type PermissionCode,
+  type Target,
   isPermissionCode,
   permissionDef,
   resolveAccess,
@@ -28,6 +29,7 @@ import { enqueue } from "../outbox";
 import { invitationTenant } from "../platform/lookups";
 import { consume } from "../rate-limit";
 import { DomainError } from "../result";
+import { departmentPath } from "./organization/scope";
 
 /** Invitation links stay valid for seven days. */
 export const INVITATION_TTL_DAYS = 7;
@@ -47,6 +49,8 @@ export type MemberSummary = {
     nameAr: string;
     nameEn: string;
     scope: ScopeInput;
+    /** The company, branch or department of a narrower scope. */
+    scopeName: { nameAr: string; nameEn: string; active: boolean } | null;
     includeSensitive: boolean;
   }[];
 };
@@ -74,6 +78,9 @@ const memberSelect = {
       departmentId: true,
       includeSensitive: true,
       role: { select: { nameAr: true, nameEn: true, isOwnerRole: true } },
+      company: { select: { nameAr: true, nameEn: true, active: true } },
+      branch: { select: { nameAr: true, nameEn: true, active: true } },
+      department: { select: { nameAr: true, nameEn: true, active: true } },
     },
     orderBy: { createdAt: "asc" },
   },
@@ -97,6 +104,7 @@ function toSummary(m: MemberRow): MemberSummary {
       nameAr: r.role.nameAr,
       nameEn: r.role.nameEn,
       scope: toScope(r),
+      scopeName: r.company ?? r.branch ?? r.department ?? null,
       includeSensitive: r.includeSensitive,
     })),
   };
@@ -166,9 +174,51 @@ export async function listOpenInvitations(db: DbClient, ctx: TenantContext): Pro
 // Grant validation (PERMISSIONS §7)
 // ---------------------------------------------------------------------------------------
 
+/** The membership_role columns of a scope. */
+export function scopeColumns(scope: ScopeInput) {
+  return {
+    scopeType: scope.type,
+    companyId: scope.type === "company" ? scope.companyId : null,
+    branchId: scope.type === "branch" ? scope.branchId : null,
+    departmentId: scope.type === "department" ? scope.departmentId : null,
+  };
+}
+
+/**
+ * Where a scope sits in the organization, for the escalation check. The company, branch or
+ * department must exist in this tenant and be active (with an active company); otherwise
+ * NOT_FOUND.
+ */
+async function scopeTarget(tx: Tx, tenantId: string, scope: ScopeInput): Promise<Target & { tenantWide?: boolean }> {
+  switch (scope.type) {
+    case "tenant":
+      return { tenantWide: true };
+    case "company": {
+      const c = await tx.company.findFirst({ where: { tenantId, id: scope.companyId, active: true } });
+      if (!c) throw new DomainError("NOT_FOUND");
+      return { companyId: c.id };
+    }
+    case "branch": {
+      const b = await tx.branch.findFirst({
+        where: { tenantId, id: scope.branchId, active: true, company: { active: true } },
+      });
+      if (!b) throw new DomainError("NOT_FOUND");
+      return { companyId: b.companyId, branchId: b.id };
+    }
+    case "department": {
+      const d = await tx.department.findFirst({
+        where: { tenantId, id: scope.departmentId, active: true, company: { active: true } },
+      });
+      if (!d) throw new DomainError("NOT_FOUND");
+      return { companyId: d.companyId, departmentPath: await departmentPath(tx, tenantId, d.id) };
+    }
+  }
+}
+
 /**
  * Checks that `grantor` may give this role at this scope, and returns what to store.
- * - Companies, branches and departments arrive in Phase 7: until then they can't be found.
+ * - The scope's company, branch or department must exist and be active.
+ * - The owner role is tenant-wide only: it holds every permission everywhere.
  * - Only account owners grant the owner role (§7.3).
  * - No escalation: every permission must be one the grantor holds at that scope (§7.1).
  * - `includeSensitive` only means something for roles that opt in (Auditor, Q11).
@@ -178,24 +228,26 @@ async function validateGrant(
   tenantId: string,
   grantor: Access,
   grant: RoleGrantInput,
-): Promise<{ roleId: string; includeSensitive: boolean; isOwnerRole: boolean }> {
-  if (grant.scope.type !== "tenant") throw new DomainError("NOT_FOUND");
+): Promise<{ roleId: string; includeSensitive: boolean; isOwnerRole: boolean; scope: ScopeInput }> {
+  const target = await scopeTarget(tx, tenantId, grant.scope);
   const role = await tx.role.findFirst({
     where: { tenantId, id: grant.roleId, active: true },
     include: { permissions: { select: { permissionCode: true } } },
   });
   if (!role) throw new DomainError("NOT_FOUND");
   if (role.isOwnerRole && !grantor.isOwner) throw new DomainError("FORBIDDEN", "errors.roles.ownerOnly");
+  if (role.isOwnerRole && grant.scope.type !== "tenant")
+    throw new DomainError("BUSINESS_RULE", "errors.roles.ownerTenantWide");
 
   const includeSensitive = role.sensitiveOptIn && grant.includeSensitive;
   let codes: PermissionCode[] = role.isOwnerRole
     ? [...PERMISSION_CODES]
     : role.permissions.map((p) => p.permissionCode).filter(isPermissionCode);
   if (role.sensitiveOptIn && !includeSensitive) codes = codes.filter((c) => !permissionDef(c).sensitive);
-  const missing = ungrantable(grantor, codes, { tenantWide: true });
+  const missing = ungrantable(grantor, codes, target);
   if (missing.length > 0) throw new DomainError("FORBIDDEN", "errors.roles.escalation", { count: missing.length });
 
-  return { roleId: role.id, includeSensitive, isOwnerRole: role.isOwnerRole };
+  return { roleId: role.id, includeSensitive, isOwnerRole: role.isOwnerRole, scope: grant.scope };
 }
 
 /**
@@ -542,7 +594,7 @@ export async function acceptInvitation(
         tenantId: found.tenantId,
         membershipId,
         roleId: g.roleId,
-        scopeType: "tenant" as const,
+        ...scopeColumns(g.scope),
         includeSensitive: g.includeSensitive,
         createdBy: input.user.id,
       })),
@@ -666,7 +718,7 @@ export async function assignRole(
           tenantId: ctx.tenantId,
           membershipId: target.id,
           roleId: grant.roleId,
-          scopeType: "tenant",
+          ...scopeColumns(input.scope),
           includeSensitive: grant.includeSensitive,
           createdBy: ctx.userId,
         },
@@ -697,7 +749,16 @@ export async function removeRoleAssignment(db: DbClient, ctx: TenantContext, ass
   await inTenant(db, ctx, async (tx) => {
     const a = await tx.membershipRole.findFirst({
       where: { tenantId: ctx.tenantId, id: assignmentId },
-      select: { id: true, membershipId: true, roleId: true, scopeType: true, role: { select: { isOwnerRole: true } } },
+      select: {
+        id: true,
+        membershipId: true,
+        roleId: true,
+        scopeType: true,
+        companyId: true,
+        branchId: true,
+        departmentId: true,
+        role: { select: { isOwnerRole: true } },
+      },
     });
     if (!a) throw new DomainError("NOT_FOUND");
     if (a.role.isOwnerRole) {
@@ -709,7 +770,7 @@ export async function removeRoleAssignment(db: DbClient, ctx: TenantContext, ass
       action: "membership_role.revoke",
       entityType: "membership",
       entityId: a.membershipId,
-      changes: { roleId: [a.roleId, null], scope: [a.scopeType, null] },
+      changes: { roleId: [a.roleId, null], scope: [toScope(a), null] },
     });
   });
 }

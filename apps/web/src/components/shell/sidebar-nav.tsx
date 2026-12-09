@@ -11,6 +11,8 @@ import {
   HistoryIcon,
   HouseIcon,
   KeyRoundIcon,
+  LandmarkIcon,
+  NetworkIcon,
   LifeBuoyIcon,
   PackageIcon,
   ReceiptTextIcon,
@@ -40,18 +42,25 @@ const ICONS: Record<NavIcon, typeof HouseIcon> = {
   settings: SettingsIcon,
   staff: ShieldCheckIcon,
   activity: ActivityIcon,
+  organization: LandmarkIcon,
+  orgChart: NetworkIcon,
 };
 
 /** Sidebar links. Active item: white text on teal-900 with a teal-300 start bar (DESIGN_SYSTEM §6). */
 export function SidebarNav({ items, label, onNavigate }: { items: NavItem[]; label: string; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const matches = (item: NavItem) =>
+    item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  // Nested entries (Organization and its chart): only the most specific match is current.
+  const activeHref = items
+    .filter(matches)
+    .map((i) => i.href)
+    .sort((a, b) => b.length - a.length)[0];
   return (
     <nav aria-label={label}>
       <ul className="flex flex-col gap-0.5">
         {items.map((item) => {
-          const active = item.exact
-            ? pathname === item.href
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const active = item.href === activeHref;
           const Icon = ICONS[item.icon];
           return (
             <li key={item.href}>

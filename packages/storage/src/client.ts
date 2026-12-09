@@ -1,4 +1,10 @@
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { MAGIC_BYTES_NEEDED } from "./magic";
 
@@ -61,6 +67,20 @@ export function createStorage(config: StorageConfig) {
       return getSignedUrl(s3, command, { expiresIn: ttl(expiresIn) });
     },
 
+    /**
+     * Pre-signed GET shown inline (an <img> source), with the content type fixed by us rather
+     * than the uploader. Only for types the app has verified by magic bytes.
+     */
+    presignView(key: string, contentType: string, expiresIn = MAX_URL_SECONDS): Promise<string> {
+      const command = new GetObjectCommand({
+        Bucket,
+        Key: key,
+        ResponseContentType: contentType,
+        ResponseContentDisposition: "inline",
+      });
+      return getSignedUrl(s3, command, { expiresIn: ttl(expiresIn) });
+    },
+
     /** Size and declared type of a stored object, or null when it doesn't exist. */
     async head(key: string): Promise<{ size: number; contentType: string | undefined } | null> {
       try {
@@ -76,6 +96,11 @@ export function createStorage(config: StorageConfig) {
     async readHead(key: string, bytes = MAGIC_BYTES_NEEDED): Promise<Uint8Array> {
       const res = await s3.send(new GetObjectCommand({ Bucket, Key: key, Range: `bytes=0-${bytes - 1}` }));
       return res.Body ? new Uint8Array(await res.Body.transformToByteArray()) : new Uint8Array();
+    },
+
+    /** Deletes an object. Deleting one that doesn't exist succeeds (S3 semantics). */
+    async remove(key: string): Promise<void> {
+      await s3.send(new DeleteObjectCommand({ Bucket, Key: key }));
     },
 
     /** Server-side write for generated documents (payslips, statements). */

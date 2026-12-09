@@ -8,6 +8,8 @@ import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmAction } from "@/components/confirm-action";
 import { FormError, type FormState, SubmitButton, useFieldErrors } from "@/components/form";
+import type { ScopeChoice } from "../scope-choices";
+import { ScopeSelect } from "../scope-select";
 
 type Action = () => Promise<FormState>;
 
@@ -87,9 +89,11 @@ export function RemoveRoleButton({ action, role, name }: { action: Action; role:
 export function AssignRoleForm({
   action,
   roles,
+  scopes,
 }: {
   action: (prev: unknown, fd: FormData) => Promise<FormState>;
   roles: { id: string; name: string; sensitiveOptIn: boolean }[];
+  scopes: ScopeChoice[];
 }) {
   const t = useTranslations("members.manage");
   const [state, formAction] = useActionState<FormState, FormData>(action, null);
@@ -99,7 +103,7 @@ export function AssignRoleForm({
     if (state?.ok) toast.success(t("roleAssigned"));
   }, [state, t]);
   if (roles.length === 0) return null;
-  // After an assignment the role leaves the list, which clears the choice.
+  // A role the member can't hold twice (the owner role) leaves the list, which clears the choice.
   const chosen = roles.find((r) => r.id === roleId);
   const value = chosen ? roleId : "";
   const roleErrors = errors("roleId");
@@ -124,6 +128,7 @@ export function AssignRoleForm({
           </Select>
           {roleErrors ? <p className="text-caption text-danger">{roleErrors.join(" ")}</p> : null}
         </div>
+        <ScopeSelect choices={scopes} errors={errors("scope.type") ?? errors("scope")} />
         <SubmitButton pendingLabel={t("assigning")} disabled={!value}>
           {t("assign")}
         </SubmitButton>

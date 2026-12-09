@@ -21,6 +21,7 @@ import {
 } from "@/server/dal/members";
 import { appDb } from "@/server/db";
 import { tenantAction } from "@/server/tenant-action";
+import { parseScope } from "./scope-field";
 
 // Users and roles (API_AND_SERVER_ACTIONS §4). Each action re-resolves the member's context
 // from the session and the slug; the DAL checks permissions, scope and escalation.
@@ -32,7 +33,7 @@ export async function inviteMemberAction(slug: string, _prev: unknown, fd: FormD
     email: fd.get("email"),
     roleGrants: roleIds.map((roleId) => ({
       roleId,
-      scope: { type: "tenant" as const },
+      scope: parseScope(fd.get("scope")),
       includeSensitive: fd.get(`sensitive:${roleId}`) === "on",
     })),
   };
@@ -103,7 +104,7 @@ export async function assignRoleAction(slug: string, membershipId: string, _prev
   const input = {
     membershipId,
     roleId: fd.get("roleId"),
-    scope: { type: "tenant" },
+    scope: parseScope(fd.get("scope")),
     includeSensitive: fd.get("includeSensitive"),
   };
   return tenantAction(slug, assignRoleInput, input, (ctx, d) => assignRole(appDb(), ctx, d), "/members");

@@ -47,6 +47,7 @@ const owner = {
 };
 
 test("signs up, verifies the emailed code and lands in the new workspace", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
   const context = await newContext(browser, baseURL!, "en");
   const page = await context.newPage();
   const started = new Date();
@@ -67,10 +68,88 @@ test("signs up, verifies the emailed code and lands in the new workspace", async
   await page.getByLabel(en.auth.verify.code).fill(code!);
   await page.getByRole("button", { name: en.auth.verify.submit }).click();
 
-  await expect(page).toHaveURL(new RegExp(`/${owner.slug}$`));
+  // A new workspace has no company, so the owner lands in the setup wizard (D42).
+  await expect(page).toHaveURL(new RegExp(`/${owner.slug}/setup$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.setup.title);
+  await expectNoAxeViolations(page);
+  await page.goto(`/${owner.slug}`);
+  await expect(page).toHaveURL(new RegExp(`/${owner.slug}/setup$`));
+
+  // The company step is required; the rest can be skipped.
+  const o = en.organization;
+  await page.getByLabel(o.fields.nameAr).fill("شركة التجارة التجريبية");
+  await page.getByLabel(o.fields.nameEn).fill("E2E Trading Co");
+  await page.getByLabel(o.company.crNumber).fill(`7${String(Date.now()).slice(-9)}`);
+  await page.getByRole("button", { name: o.company.create }).click();
+  await expect(page).toHaveURL(new RegExp(`/${owner.slug}/setup\\?step=branches$`));
+  await expectNoAxeViolations(page);
+
+  await page.getByRole("textbox", { name: o.fields.code, exact: true }).fill("RUH");
+  await page.getByLabel(o.fields.nameAr).fill("فرع الرياض");
+  await page.getByLabel(o.fields.nameEn).fill("Riyadh branch");
+  await page.getByRole("button", { name: en.setup.addBranch }).click();
+  await expect(page.getByRole("list", { name: en.setup.added })).toContainText("Riyadh branch");
+  await page.getByRole("link", { name: en.setup.continue }).click();
+  await expect(page).toHaveURL(/step=departments$/);
+  await page.getByRole("link", { name: en.setup.skip }).click();
+  await expect(page).toHaveURL(/step=holidays$/);
+  await expectNoAxeViolations(page);
+
+  // Home now shows the welcome and the checklist of what's left.
+  await page.goto(`/${owner.slug}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Welcome, ${owner.name}`);
+  await expect(page.getByText(en.setup.checklistTitle)).toBeVisible();
   await expectNoAxeViolations(page);
   await context.close();
+});
+
+test("shows the organization pages in English and Arabic", async ({ browser, baseURL }) => {
+  test.setTimeout(180_000);
+  for (const locale of ["en", "ar"] as const) {
+    const m = locale === "en" ? en : ar;
+    const context = await newContext(browser, baseURL!, locale);
+    const page = await context.newPage();
+    await page.goto(`/${owner.slug}/organization`);
+    await page.getByLabel(m.auth.login.email).fill(owner.email);
+    await page.getByLabel(m.auth.login.password).fill(PASSWORD);
+    await page.getByRole("button", { name: m.auth.login.submit }).click();
+    await expect(page).toHaveURL(new RegExp(`/${owner.slug}/organization$`));
+    await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.organization.title);
+    await expectNoAxeViolations(page);
+
+    // The company's pages, each through its tab.
+    await page.getByRole("link", { name: locale === "en" ? "E2E Trading Co" : "شركة التجارة التجريبية" }).click();
+    await expect(page.getByRole("heading", { level: 2, name: m.organization.company.profileTitle })).toBeVisible();
+    await expectNoAxeViolations(page);
+    const tabs = page.getByRole("navigation", { name: m.organization.tabsLabel });
+    for (const tab of ["settings", "branches", "departments", "jobs", "calendars"] as const) {
+      await tabs.getByRole("link", { name: m.organization.tabs[tab] }).click();
+      await expect(tabs.getByRole("link", { name: m.organization.tabs[tab] })).toHaveAttribute("aria-current", "page");
+      await expectNoAxeViolations(page);
+    }
+
+    // The default calendar, and the Saudi holiday estimate for HR to confirm (D43).
+    const calendar = locale === "en" ? "Main calendar" : "التقويم الرئيسي";
+    await page.getByRole("link", { name: calendar }).click();
+    await expect(page.getByRole("heading", { level: 2, name: calendar })).toBeVisible();
+    await expectNoAxeViolations(page);
+    if (locale === "en") {
+      await page.getByRole("button", { name: /^Saudi holidays \d{4}$/ }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByText(en.organization.preset.estimateNote)).toBeVisible();
+      await expect(dialog.getByLabel("National Day")).toBeChecked();
+      await expectNoAxeViolations(page);
+      await dialog.getByRole("button", { name: en.organization.preset.save }).click();
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await expect(page.getByRole("cell", { name: "National Day", exact: true })).toBeVisible();
+    }
+
+    await page.goto(`/${owner.slug}/organization/chart`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.organization.chart.title);
+    await expectNoAxeViolations(page);
+    await context.close();
+  }
 });
 
 test("invites a member, who creates an account in Arabic and joins", async ({ browser, baseURL }) => {

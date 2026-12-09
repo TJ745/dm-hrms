@@ -53,7 +53,8 @@ test("subscribes to a plan through the test checkout", async ({ browser, baseURL
   const [, code] = await waitForMail(owner.email, CODE, started);
   await page.getByLabel(en.auth.verify.code).fill(code!);
   await page.getByRole("button", { name: en.auth.verify.submit }).click();
-  await expect(page).toHaveURL(new RegExp(`/${owner.slug}$`));
+  // No company yet, so the owner lands in the setup wizard (D42).
+  await expect(page).toHaveURL(new RegExp(`/${owner.slug}/setup$`));
 
   // The console doesn't exist for customers.
   await page.goto("/platform");

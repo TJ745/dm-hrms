@@ -150,6 +150,18 @@ Prisma schema files (`packages/database/prisma/models/`): `platform.prisma`, `au
 | `work_calendar` | company_id, name_ar/en, work_week_override smallint[] | |
 | `holiday` | work_calendar_id, date_from, date_to, name_ar/en, kind (`public`, `company`), source_preset_code | No overlapping holidays within one calendar |
 
+**As built in Phase 7** (migration `20261208300000_organization`; differences from the tables above):
+
+- `company` adds `fiscal_year_start_month`, `employee_number_padding`, `employee_numbers_locked` and `version`; `UNIQUE(tenant_id, employee_number_prefix)`. CHECKs on the CR number (10 digits), VAT number (15 digits, starting and ending with 3), prefix, padding and working days. Trigger `company_employee_number_guard()`: once numbers are issued, the prefix and padding are fixed and the next number never goes down.
+- `company_setting_version`: area is the `settings_area` enum. Trigger `company_setting_version_guard()`: versions are never updated; one already in effect (in the company's time zone) can't be deleted; a new one starts today or later, except each area's first, which starts at `2000-01-01` ("from the start"). The app role has no UPDATE grant on it.
+- Phase 8 adds the people columns: `branch.manager_employee_id`, `department.head_employee_id` and `team.lead_employee_id` are not created yet (D41). `branch` and `department` carry `version` for optimistic locking.
+- `qr_station.secret_enc` is text (`v1.<iv>.<tag>.<ciphertext>`, AES-256-GCM under `DATA_ENCRYPTION_KEY`); `device_credential_hash` is globally unique; `device_credential_issued_at` added.
+- `work_calendar` adds `is_default` (one per company, partial unique index) and `active`. `holiday` CHECK: `date_to >= date_from`, at most 31 days; the overlap exclusion constraint is in place.
+- `department` CHECK: not its own parent; trigger `department_no_cycle()` rejects cycles. `position.headcount >= 1`; `grade` band CHECK (non-negative, min ≤ max); geofence ranges (radius 20–5,000 m, allowance 0–500 m); QR rotation 15–300 s. Codes are upper-case letters, digits, `_` and `-`.
+- `file_object` (§3.7) is created here, with `deleted_at` and **`purged_at`** (when the stored object was removed by the daily cleanup), `purpose` (`company_logo` for now) and no `sha256` (the magic-byte check replaces it for logos). `tenant.setup_dismissed_at` records a hidden setup checklist.
+- `membership_role` gets its company, branch and department foreign keys (composite, `ON DELETE RESTRICT`).
+- The platform role reads `company` and `branch` (usage counts) and reads and updates `file_object` (cleanup).
+
 ### 3.5 Access control (classes G and T)
 | Table | Class | Key columns | Notes |
 |---|---|---|---|

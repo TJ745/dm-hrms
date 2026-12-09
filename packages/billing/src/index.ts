@@ -33,6 +33,16 @@ export {
   sellerSchema,
   type SettingKey,
 } from "./settings";
-export { activeEmployees, countAdminUsers, isAdminRole, measureUsage, type QuantityMeter, type Usage } from "./usage";
+export {
+  activeEmployees,
+  BYTES_PER_GB,
+  bytesToGb,
+  countAdminUsers,
+  isAdminRole,
+  measureUsage,
+  type QuantityMeter,
+  storedBytes,
+  type Usage,
+} from "./usage";
 export { type ProcessOutcome, qrFromXml, type ZatcaApi, type ZatcaDeps, ZatcaService } from "./zatca";
 export { ZatcaApiError } from "@dmhr/zatca";

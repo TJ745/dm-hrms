@@ -7,15 +7,16 @@ import {
   TestPaymentProvider,
   ZatcaService,
 } from "@dmhr/billing";
-import { createStorage, type Storage } from "@dmhr/storage";
 import { serverEnv } from "@/env";
 import { platformDb } from "./db";
+
+// Private storage moved to server/storage.ts (Phase 7); kept here for the billing callers.
+export { storage } from "../storage";
 
 const g = globalThis as unknown as {
   dmhrBilling?: BillingService;
   dmhrZatca?: ZatcaService;
   dmhrProvider?: PaymentProvider;
-  dmhrStorage?: Storage;
 };
 
 /** The configured payment provider (D34). */
@@ -51,20 +52,6 @@ export function zatcaService(): ZatcaService {
     encryptionKey: parseEncryptionKey(serverEnv().BILLING_ENCRYPTION_KEY),
   });
   return g.dmhrZatca;
-}
-
-/** Private storage, for signed download links to invoice PDFs. */
-export function storage(): Storage {
-  const env = serverEnv();
-  g.dmhrStorage ??= createStorage({
-    endpoint: env.S3_ENDPOINT,
-    region: env.S3_REGION,
-    bucket: env.S3_BUCKET,
-    accessKeyId: env.S3_ACCESS_KEY_ID,
-    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-    forcePathStyle: env.S3_FORCE_PATH_STYLE,
-  });
-  return g.dmhrStorage;
 }
 
 /**

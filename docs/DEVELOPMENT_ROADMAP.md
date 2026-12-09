@@ -17,8 +17,9 @@
 | 4 | Project setup and infrastructure | ✅ Approved 2026-12-08 |
 | 5 | Authentication, tenancy and permissions | ✅ Approved 2026-12-08 |
 | 6 | SaaS administration and subscriptions | ✅ Approved 2026-12-08 |
-| 7 | Company and organization management | ⏭ Next |
-| 8–18 | — | ⏳ Not started |
+| 7 | Company and organization management | ✅ Approved 2026-12-09 |
+| 8 | Employee and document management | ⏭ Next |
+| 9–18 | — | ⏳ Not started |
 
 ## Phases
 

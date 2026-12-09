@@ -94,6 +94,18 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
 - `packages/billing/test/lifecycle.integration.test.ts`: trial reminders and suspension (D37); a webhook delivered twice handled once; nothing issued with no employees (D38); renewal and dunning (retries on days 1, 3 and 5, suspension on day 7, recovery); gapless numbering; prorated plan changes with credit notes; a downgrade blocked by limits; monthly → annual; cancel at period end and withdraw; platform suspension not lifted by paying; trial extension; feature overrides; usage snapshots (D39); ZATCA clearance against a fake API (counter order, hash chain, resubmission after an outage, frozen once cleared, rejection and retry).
 - Unit: `packages/zatca` (canonical XML, signing, UBL with the hash chain, QR fields, credit notes, CSR), `packages/billing/test/units.test.ts` (secret encryption, test-provider webhook signatures and cards, QR from cleared XML), `apps/worker/test/invoice-html.test.ts` (bilingual invoice layout).
 
+**Added in Phase 7 (approved 2026-12-09):**
+- `apps/web/test/integration/organization.integration.test.ts`:
+  - **Companies:** every settings area starts from the epoch with a default calendar; CR numbers and prefixes unique within a tenant only; the companies and branches limits on creation and reactivation; employee numbers per company, consecutive and without gaps under concurrency, fixed once issued.
+  - **Settings versions:** future versions, fixed history, a same-date future version replaced, an area outside the plan refused (with an injected clock).
+  - **Departments:** cycles refused in the DAL and by the database trigger; bottom-up deactivation; positions only with the same company's job titles.
+  - **Scoped roles:** a company-scoped admin limited to that company, a department-scoped admin to its subtree; missing, inactive or narrower-than-tenant owner scopes refused.
+  - **Calendars:** one default per company; overlapping holidays refused; the reviewed Saudi preset imported once.
+  - **QR stations:** the secret is sealed and only a hash of the one-time credential is stored.
+  - **Logos (D44):** the storage limit, and the uploaded bytes checked against the declared type (needs RustFS; skipped locally without it).
+- `isolation.integration.test.ts`: every Phase 7 read and write called with tenant B's company, branch, department, calendar, holiday, station and file IDs returns `NOT_FOUND`; `permissions.integration.test.ts`: the organization rows (owner and HR admin allowed; the org chart for everyone).
+- Unit: `packages/business-logic/test/organization.test.ts` (Umm al-Qura dates against the announced 1446 AH dates, the Saudi holiday preset, employee-number formatting), `apps/worker/test/files-cleanup.test.ts` (abandoned uploads, purge batches, storage failures retried, referenced files kept).
+
 ---
 
 ## 5. Database integrity tests
@@ -135,6 +147,8 @@ Each journey runs in **Arabic (RTL) and English (LTR)**, and at desktop and mobi
 9. Platform: suspend a tenant → access blocked → reactivate.
 
 Phase 6 adds `apps/web/e2e/billing.spec.ts`: an owner subscribes through the test checkout and sees the plan active; a non-staff user gets 404 at `/platform`; a staff member must turn on two-step sign-in first, then opens the dashboard, a tenant and the plans, with axe checks. Suspending and reactivating (journey 9) is covered at the integration level until Phase 7's onboarding gives the e2e a tenant with employees.
+
+Phase 7 extends `apps/web/e2e/flows.spec.ts`: after signup the owner lands in the setup wizard, creates the company, adds a branch, skips a step and finds the checklist on the home page; then the organization pages (companies, each company tab, a calendar with the Saudi holiday estimate, the org chart) are opened in English and Arabic with axe checks. `billing.spec.ts` expects the wizard after signup. Journey 9 stays at the integration level until employees exist (Phase 8).
 
 Visual snapshots of key screens in RTL and LTR catch layout-direction regressions.
 

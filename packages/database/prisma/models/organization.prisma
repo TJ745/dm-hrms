@@ -1,0 +1,422 @@
+// Company and organization (MODULES B and C, DATABASE.md §3.4) and stored files (§3.7).
+// Class T: RLS on tenant_id. Foreign keys that must stay inside one company include
+// company_id, so a department's parent or a position's grade can't come from another company.
+// Branch managers, department heads and team leads are employees: Phase 8 adds those columns.
+
+enum FilePurpose {
+  company_logo
+
+  @@map("file_purpose")
+}
+
+enum FileState {
+  /// Signed upload issued, not yet confirmed. Cleaned up after 24 hours.
+  pending
+  active
+  /// Replaced or removed; the stored object is deleted by the cleanup job.
+  deleted
+
+  @@map("file_state")
+}
+
+/// Every stored file, shared by all modules (ARCHITECTURE §11). Counts toward the storage limit.
+model FileObject {
+  tenantId     String      @map("tenant_id") @db.Uuid
+  id           String      @id @default(uuid(7)) @db.Uuid
+  storageKey   String      @unique @map("storage_key")
+  originalName String      @map("original_name")
+  mimeType     String      @map("mime_type")
+  sizeBytes    Int         @map("size_bytes")
+  purpose      FilePurpose
+  state        FileState   @default(pending)
+  uploadedBy   String?     @map("uploaded_by") @db.Uuid
+  confirmedAt  DateTime?   @map("confirmed_at") @db.Timestamptz
+  deletedAt    DateTime?   @map("deleted_at") @db.Timestamptz
+  /// The stored object was removed by the cleanup job; the row stays as the record.
+  purgedAt     DateTime?   @map("purged_at") @db.Timestamptz
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant        Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  companyLogoOf Company[]
+
+  @@unique([tenantId, id])
+  @@index([state, createdAt])
+  @@map("file_object")
+}
+
+/// A legal entity (MODULES B).
+model Company {
+  tenantId              String   @map("tenant_id") @db.Uuid
+  id                    String   @id @default(uuid(7)) @db.Uuid
+  nameAr                String   @map("name_ar")
+  nameEn                String   @map("name_en")
+  crNumber              String   @map("cr_number")
+  vatNumber             String?  @map("vat_number")
+  /// street, building, district, city, postalCode (validated by @dmhr/validation orgAddress).
+  address               Json     @default("{}")
+  logoFileId            String?  @map("logo_file_id") @db.Uuid
+  currency              String   @default("SAR") @db.Char(3)
+  timezone              String   @default("Asia/Riyadh")
+  /// Working days, 0 = Sunday … 6 = Saturday, always set by the app (Saudi default Sunday–Thursday).
+  workWeek              Int[]    @map("work_week") @db.SmallInt
+  fiscalYearStartMonth  Int      @default(1) @map("fiscal_year_start_month") @db.SmallInt
+  /// Unique per tenant, so employee numbers never collide across companies (D21).
+  employeeNumberPrefix  String   @map("employee_number_prefix")
+  employeeNumberPadding Int      @default(4) @map("employee_number_padding") @db.SmallInt
+  /// Locked with FOR UPDATE when a number is allocated, so numbers have no gaps.
+  employeeNumberNext    Int      @default(1) @map("employee_number_next")
+  /// Set by the first allocation: from then on the prefix, padding and next number are fixed.
+  employeeNumbersLocked Boolean  @default(false) @map("employee_numbers_locked")
+  active                Boolean  @default(true)
+  version               Int      @default(1)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy             String?  @map("created_by") @db.Uuid
+  updatedBy             String?  @map("updated_by") @db.Uuid
+
+  tenant             Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  logoFile           FileObject?             @relation(fields: [tenantId, logoFileId], references: [tenantId, id], onDelete: Restrict)
+  settingVersions    CompanySettingVersion[]
+  branches           Branch[]
+  departments        Department[]
+  designations       Designation[]
+  grades             Grade[]
+  positions          Position[]
+  employeeCategories EmployeeCategory[]
+  workCalendars      WorkCalendar[]
+  roleAssignments    MembershipRole[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, crNumber])
+  @@unique([tenantId, employeeNumberPrefix])
+  @@map("company")
+}
+
+enum SettingsArea {
+  general
+  payroll
+  attendance
+  leave
+
+  @@map("settings_area")
+}
+
+/// Effective-dated company settings, one JSON document per area (@dmhr/validation
+/// company-settings). A version ends where the next one starts. Versions already in effect
+/// are history: they can't be changed or deleted (trigger), only followed by a new one.
+model CompanySettingVersion {
+  tenantId      String       @map("tenant_id") @db.Uuid
+  id            String       @id @default(uuid(7)) @db.Uuid
+  companyId     String       @map("company_id") @db.Uuid
+  area          SettingsArea
+  effectiveFrom DateTime     @map("effective_from") @db.Date
+  settings      Json
+  schemaVersion Int          @map("schema_version") @db.SmallInt
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  createdBy     String?      @map("created_by") @db.Uuid
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, area, effectiveFrom])
+  @@map("company_setting_version")
+}
+
+model Branch {
+  tenantId       String   @map("tenant_id") @db.Uuid
+  id             String   @id @default(uuid(7)) @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  code           String
+  nameAr         String   @map("name_ar")
+  nameEn         String   @map("name_en")
+  /// Null: the company's time zone.
+  timezone       String?
+  address        Json     @default("{}")
+  /// Null: the company's default calendar. Must belong to the same company.
+  workCalendarId String?  @map("work_calendar_id") @db.Uuid
+  active         Boolean  @default(true)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy      String?  @map("created_by") @db.Uuid
+  updatedBy      String?  @map("updated_by") @db.Uuid
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company         Company          @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  workCalendar    WorkCalendar?    @relation(fields: [tenantId, companyId, workCalendarId], references: [tenantId, companyId, id], onDelete: Restrict)
+  geofences       Geofence[]
+  qrStations      QrStation[]
+  roleAssignments MembershipRole[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, code])
+  @@index([tenantId, companyId])
+  @@map("branch")
+}
+
+/// A circle around a branch for GPS check-in (CALCULATIONS §4.2). Used from Phase 9.
+model Geofence {
+  tenantId           String   @map("tenant_id") @db.Uuid
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  branchId           String   @map("branch_id") @db.Uuid
+  name               String
+  latitude           Decimal  @db.Decimal(9, 6)
+  longitude          Decimal  @db.Decimal(9, 6)
+  radiusM            Int      @map("radius_m")
+  accuracyAllowanceM Int      @default(50) @map("accuracy_allowance_m")
+  active             Boolean  @default(true)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy          String?  @map("created_by") @db.Uuid
+  updatedBy          String?  @map("updated_by") @db.Uuid
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  branch Branch @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, branchId])
+  @@map("geofence")
+}
+
+/// A kiosk that shows a rotating QR code (CALCULATIONS §4.2). The display and punching are
+/// Phase 9; here a station gets its signing secret and a paired device.
+model QrStation {
+  tenantId                 String    @map("tenant_id") @db.Uuid
+  id                       String    @id @default(uuid(7)) @db.Uuid
+  branchId                 String    @map("branch_id") @db.Uuid
+  name                     String
+  /// HMAC key for the kiosk's tokens, AES-256-GCM with DATA_ENCRYPTION_KEY (@dmhr/auth/secret-box).
+  secretEnc                String    @map("secret_enc")
+  rotationSeconds          Int       @default(30) @map("rotation_seconds")
+  /// SHA-256 of the paired kiosk's credential. The credential itself is shown once.
+  deviceCredentialHash     String?   @map("device_credential_hash")
+  deviceCredentialIssuedAt DateTime? @map("device_credential_issued_at") @db.Timestamptz
+  lastSeenAt               DateTime? @map("last_seen_at") @db.Timestamptz
+  active                   Boolean   @default(true)
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy                String?   @map("created_by") @db.Uuid
+  updatedBy                String?   @map("updated_by") @db.Uuid
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  branch Branch @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([deviceCredentialHash])
+  @@index([tenantId, branchId])
+  @@map("qr_station")
+}
+
+/// Nested departments. No cycles: checked in the transaction and by a trigger.
+model Department {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  parentId  String?  @map("parent_id") @db.Uuid
+  code      String
+  nameAr    String   @map("name_ar")
+  nameEn    String   @map("name_en")
+  active    Boolean  @default(true)
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy String?  @map("created_by") @db.Uuid
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company         Company          @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  parent          Department?      @relation("DepartmentTree", fields: [tenantId, companyId, parentId], references: [tenantId, companyId, id], onDelete: Restrict)
+  children        Department[]     @relation("DepartmentTree")
+  teams           Team[]
+  positions       Position[]
+  roleAssignments MembershipRole[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
+  @@unique([tenantId, companyId, code])
+  @@index([tenantId, parentId])
+  @@map("department")
+}
+
+model Team {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  id           String   @id @default(uuid(7)) @db.Uuid
+  departmentId String   @map("department_id") @db.Uuid
+  nameAr       String   @map("name_ar")
+  nameEn       String   @map("name_en")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy    String?  @map("created_by") @db.Uuid
+  updatedBy    String?  @map("updated_by") @db.Uuid
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  department Department @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, departmentId, nameEn])
+  @@map("team")
+}
+
+/// Job titles.
+model Designation {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  code      String
+  nameAr    String   @map("name_ar")
+  nameEn    String   @map("name_en")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy String?  @map("created_by") @db.Uuid
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company   Company    @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  positions Position[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
+  @@unique([tenantId, companyId, code])
+  @@map("designation")
+}
+
+/// Grades with an optional salary band: a salary outside it is a warning, not a block (MODULES C).
+model Grade {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  code      String
+  nameAr    String   @map("name_ar")
+  nameEn    String   @map("name_en")
+  rank      Int
+  salaryMin Decimal? @map("salary_min") @db.Decimal(19, 4)
+  salaryMax Decimal? @map("salary_max") @db.Decimal(19, 4)
+  currency  String   @default("SAR") @db.Char(3)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy String?  @map("created_by") @db.Uuid
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company   Company    @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  positions Position[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
+  @@unique([tenantId, companyId, code])
+  @@map("grade")
+}
+
+/// A seat in the organization structure: a designation in a department, at a grade.
+model Position {
+  tenantId      String   @map("tenant_id") @db.Uuid
+  id            String   @id @default(uuid(7)) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  departmentId  String   @map("department_id") @db.Uuid
+  designationId String   @map("designation_id") @db.Uuid
+  gradeId       String?  @map("grade_id") @db.Uuid
+  code          String
+  nameAr        String   @map("name_ar")
+  nameEn        String   @map("name_en")
+  headcount     Int      @default(1)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy     String?  @map("created_by") @db.Uuid
+  updatedBy     String?  @map("updated_by") @db.Uuid
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company     Company     @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  department  Department  @relation(fields: [tenantId, companyId, departmentId], references: [tenantId, companyId, id], onDelete: Restrict)
+  designation Designation @relation(fields: [tenantId, companyId, designationId], references: [tenantId, companyId, id], onDelete: Restrict)
+  grade       Grade?      @relation(fields: [tenantId, companyId, gradeId], references: [tenantId, companyId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, code])
+  @@map("position")
+}
+
+model EmployeeCategory {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  code      String
+  nameAr    String   @map("name_ar")
+  nameEn    String   @map("name_en")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy String?  @map("created_by") @db.Uuid
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, code])
+  @@map("employee_category")
+}
+
+/// Working days and public holidays. One default calendar per company; a branch can use another.
+model WorkCalendar {
+  tenantId         String   @map("tenant_id") @db.Uuid
+  id               String   @id @default(uuid(7)) @db.Uuid
+  companyId        String   @map("company_id") @db.Uuid
+  nameAr           String   @map("name_ar")
+  nameEn           String   @map("name_en")
+  /// Empty: the company's work week.
+  workWeekOverride Int[]    @map("work_week_override") @db.SmallInt
+  isDefault        Boolean  @default(false) @map("is_default")
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy        String?  @map("created_by") @db.Uuid
+  updatedBy        String?  @map("updated_by") @db.Uuid
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company  Company   @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  branches Branch[]
+  holidays Holiday[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
+  @@unique([tenantId, companyId], map: "work_calendar_one_default_key", where: raw("is_default"))
+  @@map("work_calendar")
+}
+
+enum HolidayKind {
+  public
+  company
+
+  @@map("holiday_kind")
+}
+
+/// Holidays in a calendar: no overlaps within one calendar (exclusion constraint).
+model Holiday {
+  tenantId         String      @map("tenant_id") @db.Uuid
+  id               String      @id @default(uuid(7)) @db.Uuid
+  workCalendarId   String      @map("work_calendar_id") @db.Uuid
+  /// Inclusive on both ends.
+  dateFrom         DateTime    @map("date_from") @db.Date
+  dateTo           DateTime    @map("date_to") @db.Date
+  nameAr           String      @map("name_ar")
+  nameEn           String      @map("name_en")
+  kind             HolidayKind
+  /// The preset it came from (D43), e.g. sa.eid_al_fitr; null when entered by hand.
+  sourcePresetCode String?     @map("source_preset_code")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy        String?     @map("created_by") @db.Uuid
+  updatedBy        String?     @map("updated_by") @db.Uuid
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  workCalendar WorkCalendar @relation(fields: [tenantId, workCalendarId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, workCalendarId, dateFrom])
+  @@map("holiday")
+}

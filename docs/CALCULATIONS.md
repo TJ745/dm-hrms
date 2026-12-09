@@ -310,7 +310,7 @@ LOAN_CAP wage 8,000.00, so the 10% cap is 800.00. A requested installment of 1,0
 | 20 | Deduction caps | Total deductions ≤ 50% of the wage; loan recovery ≤ 10% of the wage | Art. 92 | **VERIFY** |
 | 21 | Final payment due | Within 1 week of the end of employment; 2 weeks after a resignation | Art. 88 | Single source. Used only for the reminder date |
 | 22 | Social insurance | See §8.1 | Social Insurance Law (2024) and GOSI rules | Sources disagree on the new-entrant steps. **VERIFY** |
-| 23 | Public holidays | Eid al-Fitr, Eid al-Adha, Founding Day (22 Feb), National Day (23 Sep) | Implementing regulations | **VERIFY** the number of days each year; Hijri dates are confirmed every year |
+| 23 | Public holidays | Eid al-Fitr: 4 days from the day after 29 Ramadan. Eid al-Adha: 4 days from 9 Dhu al-Hijjah (the Day of Arafah). Founding Day (22 Feb) and National Day (23 Sep), 1 day each. Hijri dates are estimated from the Umm al-Qura calendar, and HR confirms or edits every date before saving (D43) | Implementing regulations | **VERIFY** the number of days each year; Hijri dates are confirmed every year |
 
 **Sources consulted on 2026-12-08** (secondary sources are marked *):
 - HRSD knowledge centre: [Art. 84 / end-of-service](https://hrsd.gov.sa/en/knowledge-centre/articles/317), [related article](https://hrsd.gov.sa/en/knowledge-centre/articles/316), [article 325](https://hrsd.gov.sa/en/knowledge-centre/articles/325)

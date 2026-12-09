@@ -14,6 +14,8 @@ export const QUEUES = {
   zatca: "billing.zatca",
   /** A cleared document: render its PDF and email it. */
   billingDocument: "billing.document",
+  /** Daily: abandoned uploads and the objects of deleted files (Phase 7). */
+  filesCleanup: "files.cleanup",
   /** Jobs that failed every retry, kept for inspection. */
   deadLetter: "system.dead-letter",
 } as const;

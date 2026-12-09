@@ -63,6 +63,15 @@ jobs:
         ports:
           - 1025:1025
           - 8025:8025
+      # Private object storage, as in docker-compose.yml: company logos from Phase 7.
+      rustfs:
+        image: rustfs/rustfs:1.0.7
+        env:
+          RUSTFS_ACCESS_KEY: dmhr-dev
+          RUSTFS_SECRET_KEY: dmhr-dev-secret
+          RUSTFS_REGION: eu-central-1
+        ports:
+          - 9000:9000
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v6
@@ -85,11 +94,20 @@ jobs:
       - name: Prepare .env
         run: |
           cp .env.example .env
-          for key in BETTER_AUTH_SECRET REALTIME_TICKET_SECRET PAYMENT_WEBHOOK_SECRET BILLING_ENCRYPTION_KEY; do
+          for key in BETTER_AUTH_SECRET REALTIME_TICKET_SECRET PAYMENT_WEBHOOK_SECRET BILLING_ENCRYPTION_KEY DATA_ENCRYPTION_KEY; do
             secret="$(openssl rand -base64 32)"
             echo "::add-mask::$secret"
             sed -i "s|^$key=.*|$key=$secret|" .env
           done
+
+      # The bucket and its CORS rule for browser uploads. Retried while the service starts.
+      - name: Create the storage bucket
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            pnpm storage:setup && exit 0
+            sleep 3
+          done
+          exit 1
 
       - name: Bootstrap database roles
         env:

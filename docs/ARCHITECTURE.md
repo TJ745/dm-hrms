@@ -511,7 +511,33 @@ Technical choices made while building Phase 6 (SaaS administration and subscript
 
 ---
 
-## 21. Architecture decision records
+## 21. Phase 7 implementation decisions (approved 2026-12-09)
+
+Technical choices made while building Phase 7 (company and organization management, and the onboarding wizard). None changes the approved stack. Product decisions are D41–D44 in the PRD.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **Organization admin pages need a manage permission** for that area (`company.profile.manage`, `company.settings.manage`, `branch.manage`, `kiosk.manage`, `org.structure.manage`, `org.calendar.manage`). Without one, a member sees only the read-only org chart (`org.chart.view`) | Keeps the setup screens for admins; everyone else gets the chart |
+| 2 | **Records are deactivated, never deleted.** Deactivating keeps history and references; reactivating checks plan limits again. Only holidays and scheduled settings versions can be deleted | Later modules (employees, payroll) refer to these records by ID |
+| 3 | **The company is chosen by the URL** (`/organization/{companyId}/…`), not a stored "current company". Every read and write checks the company against the member's scope | Links can be shared, and a stale switcher can't send a write to the wrong company |
+| 4 | **Scoped roles:** an assignment can cover the workspace, a company, a branch or a department. A department scope includes its sub-departments (recursive CTE). Departments belong to companies, so a branch scope covers branches and their kiosks only. The owner role is workspace-wide only. An invitation applies one scope to all its roles | MODULES C; the owner must always be able to reach everything |
+| 5 | **Company settings are effective-dated versions** in four areas (general, payroll, attendance, leave). A company starts with one version per area dated `SETTINGS_EPOCH` (2000-01-01) holding the defaults. New versions start today or later; a version can be deleted only before it starts; one saved for the same date as a scheduled version replaces it. Areas follow plan features | ADR-0010; past calculations must stay reproducible |
+| 6 | **Employee numbers:** per-company prefix (unique in the workspace), padding and next number. The allocator locks the company row (`FOR UPDATE`); after the first number is given out the format is fixed | D21; numbers never collide or repeat |
+| 7 | **Geofences are entered as numbers** (latitude, longitude, radius 20–5,000 m, GPS allowance). No map component | A map needs a new dependency and a provider; out of scope for this phase |
+| 8 | **QR station secrets** are random, sealed with AES-256-GCM under `DATA_ENCRYPTION_KEY`, bound to the row as associated data. Pairing a kiosk returns a `dmk_…` credential once; only its SHA-256 hash is stored. Deactivating a station or its branch unpairs the device | A database dump alone can't forge codes or pair a device |
+| 9 | **The AES-GCM helpers moved to `@dmhr/auth/secret-box`**, shared by billing (`BILLING_ENCRYPTION_KEY`) and tenant data (`DATA_ENCRYPTION_KEY`). The two keys stay separate | One implementation, separate blast radius |
+| 10 | **Logos (D44):** pending `file_object`, presigned PUT (5 min, size and type fixed), then confirm checks the stored size and magic bytes against the declared type; a mismatch deletes the file. Shown through a 5-minute presigned view link. Storage use counts pending uploads | §11; a file's type is proven, not trusted |
+| 11 | **Daily files cleanup** (worker, 03:15 Riyadh time): uploads pending over 24 h are marked deleted; deleted files have their object removed and `purged_at` set. A deleted file still referenced is never purged and is reported. The row stays as the record | §11; idempotent and safe to re-run |
+| 12 | **One default work calendar per company**, created with the company. Branches without their own calendar use it. The default can't be deactivated | Every working day has exactly one answer |
+| 13 | **Saudi holiday presets (D43)** are computed per year: Founding Day (22 Feb), National Day (23 Sep), Eid al-Fitr (4 days from the day after 29 Ramadan) and Eid al-Adha (4 days from 9 Dhu al-Hijjah, the Day of Arafah) from the Umm al-Qura calendar (`Intl`, `islamic-umalqura`). HR edits dates before saving; Eid dates are marked as estimates; a preset already added is skipped | The official dates depend on moon sighting |
+| 14 | **Onboarding (D42) reads progress from the data** (a company, branches, departments, holidays, other members or invitations) rather than storing it. Only "checklist hidden" is stored (`tenant.setup_dismissed_at`). Home redirects to `/setup` for owners and tenant-wide company admins while there is no company | No state to drift out of step with reality |
+| 15 | **Branch usage counts only branches of active companies**; deactivating a company frees its branches from the plan limit | Matches what the customer can use |
+| 16 | **Department rules:** moves are checked for cycles under a per-company lock; a department with active children, teams or positions can't be deactivated; a child can't be reactivated under an inactive parent | The tree stays valid under concurrent edits |
+| 17 | **CI runs RustFS** (S3-compatible) as a service and creates the bucket with `pnpm storage:setup`, so logo tests and e2e run against real storage | §11 behaviour is tested, not mocked |
+
+---
+
+## 22. Architecture decision records
 
 | ADR | Title |
 |---|---|

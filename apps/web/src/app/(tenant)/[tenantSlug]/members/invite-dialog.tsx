@@ -17,11 +17,13 @@ import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { FormError, type FormState, SubmitButton, TextField, useFieldErrors } from "@/components/form";
 import { inviteMemberAction } from "./actions";
+import type { ScopeChoice } from "./scope-choices";
+import { ScopeSelect } from "./scope-select";
 
 type RoleOption = { id: string; name: string; sensitiveOptIn: boolean };
 
-/** Invite by email with one or more roles (MODULES D). Scopes below the tenant arrive in Phase 7. */
-export function InviteDialog({ slug, roles }: { slug: string; roles: RoleOption[] }) {
+/** Invite by email with one or more roles (MODULES D), all applying at one chosen scope. */
+export function InviteDialog({ slug, roles, scopes }: { slug: string; roles: RoleOption[]; scopes: ScopeChoice[] }) {
   const t = useTranslations("members.invite");
   const [open, setOpen] = useState(false);
   return (
@@ -37,13 +39,23 @@ export function InviteDialog({ slug, roles }: { slug: string; roles: RoleOption[
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription>{t("description")}</DialogDescription>
         </DialogHeader>
-        {open ? <InviteForm slug={slug} roles={roles} onDone={() => setOpen(false)} /> : null}
+        {open ? <InviteForm slug={slug} roles={roles} scopes={scopes} onDone={() => setOpen(false)} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function InviteForm({ slug, roles, onDone }: { slug: string; roles: RoleOption[]; onDone: () => void }) {
+function InviteForm({
+  slug,
+  roles,
+  scopes,
+  onDone,
+}: {
+  slug: string;
+  roles: RoleOption[];
+  scopes: ScopeChoice[];
+  onDone: () => void;
+}) {
   const t = useTranslations("members.invite");
   const [state, action] = useActionState<FormState, FormData>(inviteMemberAction.bind(null, slug), null);
   const errors = useFieldErrors(state);
@@ -97,6 +109,7 @@ function InviteForm({ slug, roles, onDone }: { slug: string; roles: RoleOption[]
           </p>
         ) : null}
       </fieldset>
+      <ScopeSelect choices={scopes} />
       <SubmitButton pendingLabel={t("sending")}>{t("send")}</SubmitButton>
     </form>
   );

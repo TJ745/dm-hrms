@@ -66,7 +66,7 @@ Rules that apply to every module:
 **Business rules**
 - CR number is unique within the tenant. The employee-number sequence is per company and has no gaps on creation (numbers are allocated inside a transaction).
 - A company or branch with active employees can't be deleted, only deactivated.
-- The logo is stored privately and served through a signed URL. Allowed formats PNG, JPG and SVG (SVG is sanitized). Maximum 2 MB.
+- The logo is stored privately and served through a signed URL. Allowed formats PNG and JPG (D44: SVG is left out for now). Maximum 2 MB.
 
 **Key permissions:** `company.profile.manage`, `company.settings.manage`, `branch.manage`.
 

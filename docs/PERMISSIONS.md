@@ -227,6 +227,12 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 - **Admin users (D39).** An admin user is a member holding any permission other than `self.*` and `org.chart.view` (the extra permission in the Employee template). The plan's admin-user limit is checked when inviting, assigning a role, accepting an invitation and reactivating a member. *The `org.chart.view` exception is an approved clarification of PRD D39.*
 - **Data export.** Each export dataset needs the permission that reads it: members and roles `user.view`, invoices `tenant.billing.manage`, audit log `audit.view`; plus `tenant.data.export`. Every export is audited.
 
+**As built in Phase 7 (approved 2026-12-09).**
+- **Organization pages.** Each admin page needs its manage permission: companies `company.profile.manage`, settings versions `company.settings.manage`, branches and geofences `branch.manage`, QR kiosks `kiosk.manage`, departments, teams and the job catalogue `org.structure.manage`, calendars and holidays `org.calendar.manage`. The catalogue has no separate view permissions for these, so "V" in the table above is the read-only org chart (`org.chart.view`). Adding a company needs `company.profile.manage` at tenant scope.
+- **Scopes.** A company scope covers that company's branches, kiosks, departments and calendars; a branch scope covers that branch and its kiosks (departments belong to companies, not branches); a department scope covers the department and its sub-departments, with their teams and positions. Outside the member's scope a record answers `NOT_FOUND`. Lists show only what is in scope.
+- **Assigning scopes.** The scope chosen must exist and be active, and the grantor's own reach must cover it (rule 1 below). The owner role is assigned at tenant scope only (`errors.roles.ownerTenantWide`). An invitation carries one scope for all its roles.
+- **Setup wizard.** Open to account owners and to members holding `company.profile.manage` at tenant scope.
+
 ---
 
 ## 7. Integrity rules

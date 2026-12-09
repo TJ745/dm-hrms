@@ -7,12 +7,14 @@ import { DateTime } from "@/components/dates";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { allows } from "@/server/context";
 import { listMembers, listOpenInvitations } from "@/server/dal/members";
+import { scopeOptions } from "@/server/dal/organization/options";
 import { listRoles } from "@/server/dal/roles";
 import { appDb } from "@/server/db";
 import { getTenantContext } from "@/server/tenant-context";
 import { resendInvitationAction, revokeInvitationAction } from "./actions";
 import { InvitationActions } from "./invitation-actions";
 import { InviteDialog } from "./invite-dialog";
+import { scopeChoices } from "./scope-choices";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("members"))("title") };
@@ -27,10 +29,11 @@ export default async function MembersPage({ params }: PageProps<"/[tenantSlug]/m
   const t = await getTranslations("members");
   const ar = (await getLocale()) === "ar";
   const canInvite = allows(ctx, "user.invite") && allows(ctx, "role.assign");
-  const [members, invitations, roles] = await Promise.all([
+  const [members, invitations, roles, places] = await Promise.all([
     listMembers(appDb(), ctx),
     listOpenInvitations(appDb(), ctx),
     canInvite ? listRoles(appDb(), ctx) : Promise.resolve([]),
+    canInvite ? scopeOptions(appDb(), ctx) : Promise.resolve(null),
   ]);
   const base = `/${ctx.tenantSlug}/members`;
 
@@ -46,6 +49,7 @@ export default async function MembersPage({ params }: PageProps<"/[tenantSlug]/m
               roles={roles
                 .filter((r) => !r.isOwnerRole || ctx.isOwner)
                 .map((r) => ({ id: r.id, name: ar ? r.nameAr : r.nameEn, sensitiveOptIn: r.sensitiveOptIn }))}
+              scopes={places ? scopeChoices(places, ar, t("scopes.tenant")) : []}
             />
           ) : null
         }

@@ -5,3 +5,5 @@ export * from "./auth";
 export * from "./access";
 export * from "./workflow";
 export * from "./billing";
+export * from "./organization";
+export * from "./company-settings";

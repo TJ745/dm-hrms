@@ -24,7 +24,9 @@ const serverSchema = z.object({
   PAYMENT_WEBHOOK_SECRET: z.string().min(32, "must be at least 32 characters"),
   /** AES-256-GCM key for the ZATCA signing key and CSID secrets: 32 bytes, base64. Shared with the worker. */
   BILLING_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64"),
-  // Private object storage (ADR-0011): invoice PDFs are downloaded through short-lived signed URLs.
+  /** AES-256-GCM key for tenant secrets kept in the database (QR station keys): 32 bytes, base64. */
+  DATA_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64"),
+  // Private object storage (ADR-0011): files up- and download through short-lived signed URLs.
   S3_ENDPOINT: z
     .string()
     .optional()

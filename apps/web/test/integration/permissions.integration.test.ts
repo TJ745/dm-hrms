@@ -15,6 +15,12 @@ import {
   revokeMemberSessions,
 } from "@/server/dal/members";
 import { listRoles, saveRole } from "@/server/dal/roles";
+import { saveBranch, saveQrStation } from "@/server/dal/organization/branches";
+import { listCalendars } from "@/server/dal/organization/calendars";
+import { listCompanies, saveCompany } from "@/server/dal/organization/companies";
+import { scopeOptions } from "@/server/dal/organization/options";
+import { addSettingsVersion } from "@/server/dal/organization/settings";
+import { departmentChart, saveDepartment } from "@/server/dal/organization/structure";
 import { reassignTask, saveWorkflowDefinition } from "@/server/dal/workflow";
 import { DomainError } from "@/server/result";
 import { APP_URL, type TestTenant, addMember, closeClients, contextFor, createTenant, db, uniq } from "./fixtures";
@@ -44,7 +50,16 @@ type Op =
   | "listAuditLog"
   | "listAccessEvents"
   | "saveWorkflowDefinition"
-  | "reassignTask";
+  | "reassignTask"
+  | "listCompanies"
+  | "saveCompany"
+  | "addSettingsVersion"
+  | "saveBranch"
+  | "saveQrStation"
+  | "saveDepartment"
+  | "listCalendars"
+  | "departmentChart"
+  | "scopeOptions";
 
 const Y = "allow" as const;
 const N = "deny" as const;
@@ -65,15 +80,32 @@ const EXPECTED: Record<Op, ("allow" | "deny")[]> = {
   listAccessEvents: [Y, Y, N, N, N, N, N, Y, Y],
   saveWorkflowDefinition: [Y, Y, N, N, N, N, N, N, N],
   reassignTask: [Y, Y, N, N, N, N, N, N, N],
+  // Phase 7: the organization admin pages need the manage permissions; everyone sees the chart.
+  listCompanies: [Y, Y, N, N, N, N, N, N, N],
+  saveCompany: [Y, Y, N, N, N, N, N, N, N],
+  addSettingsVersion: [Y, Y, N, N, N, N, N, N, N],
+  saveBranch: [Y, Y, N, N, N, N, N, N, N],
+  saveQrStation: [Y, Y, N, N, N, N, N, N, N],
+  saveDepartment: [Y, Y, N, N, N, N, N, N, N],
+  listCalendars: [Y, Y, N, N, N, N, N, N, N],
+  departmentChart: [Y, Y, Y, Y, Y, Y, Y, Y, Y],
+  scopeOptions: [Y, Y, N, N, N, N, N, N, N],
 };
 
 let t: TestTenant;
 let target: string;
+let companyId: string;
+let branchId: string;
+let crSeq = 0;
+const NO_ADDRESS = { street: null, building: null, district: null, city: null, postalCode: null };
 const contexts = new Map<Subject, TenantContext>();
 
 beforeAll(async () => {
   t = await createTenant();
   target = (await addMember(t, ["employee"], { name: "Target" })).membershipId;
+  const owner = await contextFor(t.owner.id, t.slug);
+  ({ companyId } = await saveCompany(db(), owner, newCompany()));
+  ({ branchId } = await saveBranch(db(), owner, newBranch()));
   for (const subject of SUBJECTS) {
     if (subject === "account_owner") {
       contexts.set(subject, await contextFor(t.owner.id, t.slug));
@@ -121,7 +153,58 @@ const OPS: Record<Op, (ctx: TenantContext) => Promise<unknown>> = {
       steps: [{ resolver: { kind: "role", roleId: t.roles.hr_admin } }],
     }),
   reassignTask: (ctx) => reassignTask(db(), ctx, { taskId: uuidv7(), toMembershipId: target, comment: "x" }),
+  listCompanies: (ctx) => listCompanies(db(), ctx),
+  saveCompany: (ctx) => saveCompany(db(), ctx, newCompany()),
+  addSettingsVersion: (ctx) =>
+    addSettingsVersion(db(), ctx, {
+      companyId,
+      area: "general",
+      effectiveFrom: `2099-01-${String(10 + crSeq++).padStart(2, "0")}`,
+      settings: { reportingLineDepth: "ALL" },
+    }),
+  saveBranch: (ctx) => saveBranch(db(), ctx, newBranch()),
+  saveQrStation: (ctx) => saveQrStation(db(), ctx, { branchId, name: "Kiosk", rotationSeconds: 30 }),
+  saveDepartment: (ctx) =>
+    saveDepartment(db(), ctx, {
+      companyId,
+      parentId: null,
+      code: uniq("D").replace("-", "").slice(0, 12).toUpperCase(),
+      nameAr: "قسم",
+      nameEn: "Department",
+    }),
+  listCalendars: (ctx) => listCalendars(db(), ctx, companyId),
+  departmentChart: (ctx) => departmentChart(db(), ctx, companyId),
+  scopeOptions: (ctx) => scopeOptions(db(), ctx),
 };
+
+function newCompany() {
+  crSeq += 1;
+  return {
+    nameAr: "شركة",
+    nameEn: uniq("Company"),
+    crNumber: `30000000${String(crSeq).padStart(2, "0")}`,
+    vatNumber: null,
+    address: NO_ADDRESS,
+    timezone: "Asia/Riyadh",
+    workWeek: [0, 1, 2, 3, 4],
+    fiscalYearStartMonth: 1,
+    employeeNumberPrefix: `M${crSeq}`,
+    employeeNumberPadding: 4,
+    employeeNumberNext: 1,
+  };
+}
+
+function newBranch() {
+  return {
+    companyId,
+    code: uniq("B").replace("-", "").slice(0, 12).toUpperCase(),
+    nameAr: "فرع",
+    nameEn: "Branch",
+    timezone: null,
+    address: NO_ADDRESS,
+    workCalendarId: null,
+  };
+}
 
 /** allow = got past the permission gate (it may still fail later, e.g. NOT_FOUND for a random ID). */
 async function outcome(fn: () => Promise<unknown>): Promise<"allow" | "deny"> {

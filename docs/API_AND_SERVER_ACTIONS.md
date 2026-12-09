@@ -131,6 +131,16 @@ Reads use Server Components calling DAL functions directly. They are not actions
 
 Data export is not an action: it's a download route (§5.3), so the browser saves the file directly.
 
+**As built in Phase 7 (approved 2026-12-09).** The "Company and org" row above was planned; the built actions are below. Each returns the result shape of §2.3 and calls a DAL function in `apps/web/src/server/dal/organization/`, where the permission and scope checks live.
+
+| Where | Actions |
+|---|---|
+| `/{tenantSlug}/organization/…` | `saveCompanyAction`, `requestLogoUploadAction` and `confirmLogoAction` (the two-step upload of §11 in ARCHITECTURE), `removeLogoAction`, `addSettingsVersionAction`, `deleteSettingsVersionAction` (scheduled versions only), `saveBranchAction`, `saveGeofenceAction`, `saveQrStationAction`, `pairKioskAction` (returns the device credential once), `unpairKioskAction`, `saveDepartmentAction` (also moves it: `moveDepartment` in the DAL), `saveTeamAction`, `saveSimpleOrgAction` (job titles and employee categories), `saveGradeAction`, `savePositionAction`, `saveCalendarAction`, `saveHolidayAction`, `deleteHolidayAction`, `proposeHolidayPresetAction` (the estimated Saudi holidays for a year, not saved), `saveHolidayPresetAction` (the reviewed list), `setActiveAction` (deactivate or reactivate any of company, branch, geofence, QR station, department, team, job title, category, grade, position, calendar) |
+| `/{tenantSlug}/setup` | The company, branch and department forms post to the actions above with `next=setup`, which returns to the wizard. `setSetupDismissedAction` hides or shows the home checklist |
+| `/{tenantSlug}/members` | `inviteMemberAction` and `assignRoleAction` take a `scope` (`tenant`, or `company:`, `branch:` or `department:` followed by an ID) |
+
+`rotateQrStationCredential` was not built as such: pairing again replaces the credential. `importHolidayPreset` became the propose and save pair, so HR reviews the dates first (D43).
+
 ---
 
 ## 5. HTTP endpoints
@@ -211,4 +221,4 @@ Payloads never contain personal or financial data (ARCHITECTURE §13).
 | `billing.zatca` | Outbox: `billing.zatca_submit` | Built in Phase 6. Signs and clears pending documents with ZATCA one at a time, in order (hash chain). Retries with backoff |
 | `billing.document` | Outbox: `billing.document_cleared` | Built in Phase 6. Renders the cleared document's PDF and emails it to the billing contact |
 | `retention.purge` | Daily (platform) | Retention policy (DATABASE §7) |
-| `files.cleanup` | Daily | Abandoned pending uploads |
+| `files.cleanup` | Daily (platform) | Built in Phase 7, 03:15 Riyadh time. Marks uploads pending over 24 hours deleted, then removes the stored objects of deleted files (500 per run) and sets `purged_at`; a file still referenced is kept and counted |

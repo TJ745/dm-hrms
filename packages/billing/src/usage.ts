@@ -53,21 +53,39 @@ export async function isAdminRole(tx: Tx, roleId: string): Promise<boolean> {
 }
 
 /**
- * Current usage for limits and the daily snapshot (PRD §4). Employees, companies, branches
- * and stored files have no tables yet: their modules (Phases 7–9) add the counts here, and
- * until then a tenant has none of them. The billable quantity is active employees (D38).
+ * Current usage for limits and the daily snapshot (PRD §4). Companies count while active,
+ * branches while they and their company are active. Stored files count once confirmed: an
+ * upload still pending doesn't count, and is cleaned up after 24 hours. Employees have no
+ * table yet: Phase 8 adds the count. The billable quantity is active employees (D38).
  */
 export async function measureUsage(tx: Tx, tenantId: string): Promise<Usage> {
+  // One query at a time: a transaction runs on a single connection.
   const adminUsers = await countAdminUsers(tx, tenantId);
+  const companies = await tx.company.count({ where: { tenantId, active: true } });
+  const branches = await tx.branch.count({ where: { tenantId, active: true, company: { active: true } } });
+  const storageBytes = await storedBytes(tx, tenantId);
   return {
     active_employees: 0,
-    companies: 0,
-    branches: 0,
+    companies,
+    branches,
     admin_users: adminUsers,
-    storage_gb: 0,
-    storageBytes: 0,
+    storage_gb: bytesToGb(storageBytes),
+    storageBytes,
   };
 }
+
+/** Bytes of confirmed files (PRD §4 storage limit). `includePending` also counts uploads in flight. */
+export async function storedBytes(tx: Tx, tenantId: string, includePending = false): Promise<number> {
+  const sum = await tx.fileObject.aggregate({
+    where: { tenantId, state: includePending ? { in: ["active", "pending"] } : "active" },
+    _sum: { sizeBytes: true },
+  });
+  return sum._sum.sizeBytes ?? 0;
+}
+
+/** Storage limits are in decimal gigabytes; usage shows two decimals. */
+export const BYTES_PER_GB = 1_000_000_000;
+export const bytesToGb = (bytes: number) => Math.round((bytes / BYTES_PER_GB) * 100) / 100;
 
 /** The billable quantity (D38): active employees on the billing date. */
 export type QuantityMeter = (tx: Tx, tenantId: string) => Promise<number>;

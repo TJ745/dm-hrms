@@ -153,7 +153,9 @@
     "access": "Access history",
     "billing": "Billing",
     "export": "Export data",
-    "supportAccess": "Support access"
+    "supportAccess": "Support access",
+    "organization": "Organization",
+    "orgChart": "Org chart"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -211,7 +213,7 @@
     "owner": "Account owner",
     "joinedOn": "Joined",
     "rolesHeading": "Roles",
-    "rolesDescription": "Roles decide what this member can see and do. Company, branch and department scopes arrive with the organization structure.",
+    "rolesDescription": "Roles decide what this member can see and do, in the whole workspace or in one company, branch or department.",
     "noRoles": "No roles yet.",
     "withSensitive": "includes sensitive data",
     "scopes": {
@@ -271,6 +273,15 @@
       "assign": "Add role",
       "assigning": "Adding…",
       "roleAssigned": "Role added."
+    },
+    "scopeLabel": "Applies to",
+    "scopeHint": "A role at a company, branch or department reaches only the records there.",
+    "scopeOf": "{scope}: {name}",
+    "scopeInactive": "inactive",
+    "scopeGroups": {
+      "company": "Companies",
+      "branch": "Branches",
+      "department": "Departments"
     }
   },
   "roles": {
@@ -666,7 +677,20 @@
       "postalCode": "Enter a 5-digit postal code.",
       "buyerId": "Enter a VAT number or a commercial registration number.",
       "money": "Enter an amount like 25 or 25.50.",
-      "reason": "Give a reason (at least 3 characters)."
+      "reason": "Give a reason (at least 3 characters).",
+      "orgCode": "Use up to 20 capital letters, digits, dashes or underscores, starting with a letter or digit.",
+      "employeeNumberPrefix": "Use 1–6 capital letters or digits, starting with a letter.",
+      "timeZone": "Choose a time zone from the list.",
+      "workWeek": "Choose at least one working day.",
+      "latitude": "Enter a latitude between -90 and 90, with up to 6 decimals.",
+      "longitude": "Enter a longitude between -180 and 180, with up to 6 decimals.",
+      "range": "This value is outside the allowed range.",
+      "dateOrder": "The end date can't be before the start date.",
+      "date": "Enter a date as YYYY-MM-DD.",
+      "salaryBand": "The maximum can't be below the minimum.",
+      "holidayLength": "A holiday can last at most 31 days.",
+      "logoType": "Upload a PNG or JPG image.",
+      "logoSize": "The logo can be at most 2 MB."
     },
     "unauthenticated": "Your session ended. Sign in again.",
     "notFound": "We couldn't find that. It may have been removed, or you may not have access.",
@@ -705,7 +729,8 @@
       "escalation": "{count, plural, one {# permission is} other {# permissions are}} beyond what you hold yourself, so you can't give {count, plural, one {it} other {them}}.",
       "nameTaken": "Another role already has this name.",
       "ownerOnly": "Only an account owner can do this.",
-      "ownerRoleLocked": "The account owner role can't be changed or copied."
+      "ownerRoleLocked": "The account owner role can't be changed or copied.",
+      "ownerTenantWide": "The account owner role always covers the whole workspace."
     },
     "workflow": {
       "noDefinition": "No approval route is set up for this kind of request.",
@@ -716,7 +741,10 @@
       "sameAssignee": "Choose a different person."
     },
     "limits": {
-      "adminUsers": "Your plan allows {limit, plural, one {# admin user} other {# admin users}}. Upgrade or remove an admin role first."
+      "adminUsers": "Your plan allows {limit, plural, one {# admin user} other {# admin users}}. Upgrade or remove an admin role first.",
+      "companies": "Your plan allows {limit, plural, one {# company} other {# companies}}. Upgrade or deactivate a company first.",
+      "branches": "Your plan allows {limit, plural, one {# branch} other {# branches}}. Upgrade or deactivate a branch first.",
+      "storage": "Your plan's file storage ({limit} GB) is full. Upgrade or remove files first."
     },
     "billing": {
       "downgradeBlocked": "Your usage is above that plan's limits ({items}). Reduce it first.",
@@ -739,6 +767,47 @@
       "alreadyStaff": "This person is already staff.",
       "lastSuperAdmin": "There must be at least one active super admin.",
       "noActiveGrant": "No approved support access right now."
+    },
+    "company": {
+      "crTaken": "Another company in this workspace has this CR number.",
+      "prefixTaken": "Another company in this workspace uses this employee-number prefix.",
+      "duplicate": "Another company in this workspace has the same CR number or prefix.",
+      "numbersLocked": "Employee numbers have already been given out, so the number format can't change.",
+      "inactive": "This company is inactive. Reactivate it first."
+    },
+    "files": {
+      "notUploaded": "The file didn't arrive. Try uploading it again.",
+      "typeMismatch": "The file isn't a real PNG or JPG image. Choose another file."
+    },
+    "settings": {
+      "pastDate": "Choose today or a later date. Settings already in effect can't change.",
+      "startedToday": "A version already started today. Choose a later date.",
+      "inEffect": "This version is already in effect, so it can't be deleted."
+    },
+    "org": {
+      "codeTaken": "This code or name is already used here.",
+      "inUse": "Still used by {count, plural, one {# active record} other {# active records}}. Change those first.",
+      "inactiveReference": "Choose an active department, job title and grade."
+    },
+    "branch": {
+      "inactive": "This branch is inactive. Reactivate it first."
+    },
+    "kiosk": {
+      "inactive": "Kiosks can only be paired to active stations at active branches."
+    },
+    "department": {
+      "parentInactive": "The department above is inactive. Reactivate it first.",
+      "hasActive": "Deactivate what's inside first: {children, plural, one {# department} other {# departments}}, {teams, plural, one {# team} other {# teams}} and {positions, plural, one {# position} other {# positions}} are active.",
+      "cycle": "A department can't move under itself or one of its own sub-departments."
+    },
+    "calendar": {
+      "needsDefault": "Each company needs a default calendar. Make another calendar the default instead.",
+      "inactive": "Reactivate this calendar before making it the default.",
+      "isDefault": "The default calendar can't be deactivated. Make another calendar the default first."
+    },
+    "holiday": {
+      "overlap": "These dates overlap “{nameEn}”. Change the dates or remove that holiday.",
+      "wrongYear": "Each holiday must start in the chosen year."
     }
   },
   "email": {
@@ -1360,5 +1429,521 @@
         "saved": "Draft saved."
       }
     }
+  },
+  "organization": {
+    "title": "Organization",
+    "description": "Companies, branches, departments, jobs and work calendars.",
+    "back": "All companies",
+    "active": {
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
+      "deactivateTitle": "Deactivate {name}?",
+      "reactivateTitle": "Reactivate {name}?",
+      "deactivateBody": "It stays on record but can't be chosen for anything new. You can reactivate it later.",
+      "reactivateBody": "It can be chosen again.",
+      "deactivating": "Deactivating…",
+      "reactivating": "Reactivating…",
+      "deactivated": "Deactivated.",
+      "reactivated": "Reactivated."
+    },
+    "status": "Status",
+    "inactive": "Inactive",
+    "actions": "Actions",
+    "tabsLabel": "Company pages",
+    "tabs": {
+      "profile": "Profile",
+      "settings": "Settings",
+      "branches": "Branches",
+      "departments": "Departments",
+      "jobs": "Jobs",
+      "calendars": "Calendars"
+    },
+    "fields": {
+      "nameAr": "Name in Arabic",
+      "nameEn": "Name in English",
+      "code": "Code",
+      "codeHint": "Short and unique, like RUH or HR-OPS.",
+      "address": "Address",
+      "street": "Street",
+      "building": "Building number",
+      "district": "District",
+      "city": "City",
+      "postalCode": "Postal code",
+      "currencyNote": "Amounts are in Saudi riyals (SAR)."
+    },
+    "weekdays": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "months": {
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
+    },
+    "company": {
+      "add": "Add company",
+      "newTitle": "New company",
+      "newDescription": "A legal entity with its own commercial registration, employee numbers and settings.",
+      "emptyTitle": "No companies yet",
+      "emptyBody": "Add your first company to set up branches, departments and calendars.",
+      "noneInReach": "None of your roles covers a company yet.",
+      "name": "Company",
+      "crNumber": "CR number",
+      "crNumberHint": "The 10-digit commercial registration number.",
+      "vatNumber": "VAT number",
+      "vatNumberHint": "Optional. 15 digits, starting and ending with 3.",
+      "prefix": "Number prefix",
+      "branches": "Branches",
+      "departments": "Departments",
+      "timezone": "Time zone",
+      "fiscalYearStart": "Fiscal year starts in",
+      "workWeek": "Working days",
+      "employeeNumbers": "Employee numbers",
+      "employeeNumbersHint": "Each company numbers its employees in sequence, like E0001. The prefix must be unique in the workspace.",
+      "employeeNumbersLocked": "Employee numbers have been given out, so the format is fixed.",
+      "padding": "Digits",
+      "paddingHint": "Shorter numbers get leading zeros.",
+      "nextNumber": "Next number",
+      "profileTitle": "Company details",
+      "create": "Create company",
+      "creating": "Creating…",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saved": "Company saved.",
+      "deactivateNote": "Deactivating keeps the company and its history; it stops counting toward your plan.",
+      "inactiveNote": "This company is inactive. Reactivating counts toward your plan's company limit.",
+      "nextNumberIs": "The next employee number is {number}."
+    },
+    "logo": {
+      "title": "Logo",
+      "description": "Shown on documents and in the app. Stored privately.",
+      "alt": "{name} logo",
+      "none": "No logo",
+      "upload": "Upload a logo",
+      "replace": "Replace the logo",
+      "hint": "PNG or JPG, up to 2 MB.",
+      "uploading": "Uploading…",
+      "uploaded": "Logo saved.",
+      "uploadFailed": "The upload didn't go through. Check your connection and try again.",
+      "remove": "Remove logo",
+      "removeTitle": "Remove the logo?",
+      "removeBody": "The company will show without a logo until you upload another.",
+      "removing": "Removing…",
+      "removed": "Logo removed."
+    },
+    "settings": {
+      "areasLabel": "Settings areas",
+      "areas": {
+        "general": "General",
+        "payroll": "Payroll",
+        "attendance": "Attendance",
+        "leave": "Leave"
+      },
+      "noAreas": "No settings areas are in your plan.",
+      "verify": "To be confirmed",
+      "verifyNote": "Some presets follow the Saudi Labor Law as we understand it and are still being confirmed by a legal review. Check them with your advisor.",
+      "versionsTitle": "Versions",
+      "versionsDescription": "Each version applies from its date until the next one. Versions already in effect can't change.",
+      "effectiveFrom": "Effective from",
+      "effectiveFromHint": "Today or later.",
+      "fromStart": "From the start",
+      "state": "State",
+      "summary": "Settings",
+      "actions": "Actions",
+      "current": "In effect",
+      "scheduled": "Scheduled",
+      "past": "Past",
+      "yes": "Yes",
+      "no": "No",
+      "newVersionTitle": "Change settings",
+      "newVersionDescription": "Saves a new version from the date you choose. Starts with the latest values.",
+      "save": "Save new version",
+      "saving": "Saving…",
+      "saved": "Settings saved.",
+      "delete": "Delete",
+      "deleteTitle": "Delete the version from {date}?",
+      "deleteBody": "It hasn't started yet. The version before it stays in effect.",
+      "deleting": "Deleting…",
+      "deleted": "Version deleted.",
+      "fields": {
+        "reportingLineDepth": "Managers see",
+        "prorationMethod": "Proration for partial months",
+        "dailyRateDivisor": "Daily rate divisor",
+        "standardDailyHours": "Standard hours per day",
+        "deductionCapPercent": "Deduction cap (% of wage)",
+        "loanRecoveryCapPercent": "Loan recovery cap (% of wage)",
+        "overtimeMode": "Overtime pay rule",
+        "overtimeGrossFactor": "Gross hourly factor",
+        "overtimeBasicFactor": "Basic hourly premium",
+        "overtimeMultiplier": "Overtime multiplier",
+        "overtimeBase": "Multiplier applies to",
+        "overtimeRestDayMultiplier": "Rest day and holiday multiplier",
+        "timeOffInLieuAllowed": "Allow time off instead of overtime pay",
+        "allowedMethods": "Check-in methods",
+        "graceMinutes": "Grace period (minutes)",
+        "graceMode": "When the grace period is exceeded",
+        "earlyCheckInCountsAsOvertime": "Early check-in counts as overtime",
+        "breakMode": "Breaks",
+        "overtimeMinimumMinutes": "Minimum overtime (minutes)",
+        "overtimeRequiresApproval": "Overtime needs approval",
+        "outOfFence": "Check-in outside the geofence",
+        "mockLocation": "Check-in from a mock location",
+        "duplicatePunchWindowMinutes": "Ignore repeated punches within (minutes)",
+        "leaveYear": "Leave year",
+        "allowNegativeBalance": "Allow negative leave balances",
+        "negativeBalanceLimitDays": "Negative balance limit (days)"
+      },
+      "hints": {
+        "overtimeGrossFactor": "Article 107: 1 × the hourly rate of the fixed wage…",
+        "overtimeBasicFactor": "…plus 0.5 × the hourly rate of the basic wage.",
+        "overtimeRestDayMultiplier": "Optional, for the multiplier rule. Empty: the normal multiplier.",
+        "duplicatePunchWindowMinutes": "A second punch this soon after the last one is ignored.",
+        "negativeBalanceLimitDays": "Used only when negative balances are allowed."
+      },
+      "options": {
+        "reportingLineDepth": {
+          "DIRECT": "Their direct reports",
+          "ALL": "Everyone below them"
+        },
+        "prorationMethod": {
+          "CALENDAR_DAYS": "Calendar days in the month",
+          "THIRTY_DAY": "A 30-day month"
+        },
+        "dailyRateDivisor": {
+          "THIRTY": "30 days",
+          "CALENDAR_DAYS": "Calendar days in the month",
+          "WORKING_DAYS": "Working days in the month"
+        },
+        "overtimeMode": {
+          "ART_107": "Article 107 (fixed wage plus half the basic)",
+          "MULTIPLIER": "A multiplier of one wage"
+        },
+        "overtimeBase": {
+          "BASIC": "Basic wage",
+          "FIXED_GROSS": "Fixed wage"
+        },
+        "allowedMethods": {
+          "web": "Web browser",
+          "mobile_gps": "Mobile app with GPS",
+          "qr_kiosk": "QR kiosk"
+        },
+        "graceMode": {
+          "THRESHOLD": "Count the whole delay",
+          "DEDUCTIBLE": "Count only the time past the grace period"
+        },
+        "breakMode": {
+          "SCHEDULED": "Taken from the shift",
+          "PUNCHED": "Punched out and in"
+        },
+        "outOfFence": {
+          "REJECT": "Refuse it",
+          "FLAG": "Accept it and flag for approval"
+        },
+        "mockLocation": {
+          "REJECT": "Refuse it",
+          "FLAG": "Accept it and flag for approval"
+        },
+        "leaveYear": {
+          "SERVICE_YEAR": "Each employee's service year",
+          "CALENDAR_YEAR": "The calendar year"
+        }
+      }
+    },
+    "branch": {
+      "add": "Add branch",
+      "addTitle": "Add a branch",
+      "edit": "Edit",
+      "editTitle": "Edit branch",
+      "create": "Add branch",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "created": "Branch added.",
+      "saved": "Branch saved.",
+      "name": "Branch",
+      "detailTitle": "Branch",
+      "back": "All branches",
+      "emptyTitle": "No branches yet",
+      "emptyBody": "Branches hold geofences and QR kiosks for attendance.",
+      "geofences": "Geofences",
+      "qrStations": "QR kiosks",
+      "timezone": "Time zone",
+      "companyTimezone": "The company's time zone",
+      "calendar": "Work calendar",
+      "defaultCalendar": "The company's default calendar",
+      "timezoneIs": "Time zone: {zone}"
+    },
+    "geofence": {
+      "title": "Geofences",
+      "cardDescription": "Employees checking in by GPS must be inside one of these circles. Used from the attendance module.",
+      "description": "Enter the centre's coordinates (from any map app) and a radius in metres.",
+      "add": "Add geofence",
+      "addTitle": "Add a geofence",
+      "edit": "Edit",
+      "editTitle": "Edit geofence",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Geofence saved.",
+      "none": "No geofences yet.",
+      "name": "Name",
+      "centre": "Centre",
+      "latitude": "Latitude",
+      "latitudeHint": "For example 24.713600",
+      "longitude": "Longitude",
+      "longitudeHint": "For example 46.675300",
+      "radius": "Radius",
+      "radiusHint": "20 to 5,000 metres.",
+      "accuracy": "GPS allowance",
+      "accuracyHint": "Extra metres for GPS inaccuracy. 50 is typical.",
+      "metres": "{m, number} m"
+    },
+    "kiosk": {
+      "title": "QR kiosks",
+      "cardDescription": "A kiosk screen shows a code that changes every few seconds; employees scan it to check in. The kiosk screen arrives with the attendance module.",
+      "description": "Name the kiosk and choose how often its code changes.",
+      "add": "Add kiosk",
+      "addTitle": "Add a QR kiosk",
+      "edit": "Edit",
+      "editTitle": "Edit QR kiosk",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Kiosk saved.",
+      "none": "No kiosks yet.",
+      "name": "Name",
+      "rotation": "Code changes every (seconds)",
+      "rotationHint": "15 to 300 seconds. 30 is typical.",
+      "rotatesEvery": "Code changes every {seconds, number} s",
+      "notPaired": "No device paired",
+      "pairedOn": "Device paired",
+      "pair": "Pair device",
+      "repair": "Pair a new device",
+      "pairFailed": "The device couldn't be paired.",
+      "credentialTitle": "Device credential",
+      "credentialDescription": "Enter this on the kiosk device to pair it.",
+      "credentialOnce": "This is shown only once. If it's lost, pair the device again.",
+      "copy": "Copy",
+      "copied": "Copied.",
+      "done": "Done",
+      "unpair": "Unpair",
+      "unpairTitle": "Unpair the device from {name}?",
+      "unpairBody": "The device stops working at once. Pair a device again to use this kiosk.",
+      "unpairing": "Unpairing…",
+      "unpaired": "Device unpaired."
+    },
+    "department": {
+      "add": "Add department",
+      "addSub": "Add sub-department",
+      "addTitle": "Add a department",
+      "edit": "Edit",
+      "editTitle": "Edit department",
+      "create": "Add department",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "created": "Department added.",
+      "saved": "Department saved.",
+      "parent": "Inside",
+      "topLevel": "Top level",
+      "emptyTitle": "No departments yet",
+      "emptyBody": "Departments can be nested. Teams and positions sit inside them.",
+      "positions": "{count, plural, one {# position} other {# positions}}"
+    },
+    "team": {
+      "add": "Add team",
+      "addTitle": "Add a team",
+      "edit": "Edit",
+      "editTitle": "Edit team",
+      "create": "Add team",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "created": "Team added.",
+      "saved": "Team saved.",
+      "listLabel": "Teams in {name}"
+    },
+    "designation": {
+      "title": "Job titles",
+      "cardDescription": "The titles positions use.",
+      "add": "Add job title",
+      "addTitle": "Add a job title",
+      "edit": "Edit",
+      "editTitle": "Edit job title",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Job title saved.",
+      "name": "Job title",
+      "none": "No job titles yet."
+    },
+    "category": {
+      "title": "Employee categories",
+      "cardDescription": "Groups such as full-time or part-time, used by later policies.",
+      "add": "Add category",
+      "addTitle": "Add an employee category",
+      "edit": "Edit",
+      "editTitle": "Edit employee category",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Category saved.",
+      "name": "Category",
+      "none": "No categories yet."
+    },
+    "grade": {
+      "title": "Grades",
+      "cardDescription": "Levels with an optional salary band. A salary outside the band shows a warning, never a block.",
+      "description": "The band is optional.",
+      "add": "Add grade",
+      "addTitle": "Add a grade",
+      "edit": "Edit",
+      "editTitle": "Edit grade",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Grade saved.",
+      "name": "Grade",
+      "rank": "Rank",
+      "rankHint": "1 is the lowest.",
+      "band": "Salary band",
+      "noBand": "No band",
+      "salaryMin": "Band minimum (SAR)",
+      "salaryMax": "Band maximum (SAR)",
+      "none": "No grades yet."
+    },
+    "position": {
+      "title": "Positions",
+      "cardDescription": "Seats in the structure: a job title in a department, at a grade.",
+      "add": "Add position",
+      "addTitle": "Add a position",
+      "edit": "Edit",
+      "editTitle": "Edit position",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Position saved.",
+      "name": "Position",
+      "department": "Department",
+      "designation": "Job title",
+      "grade": "Grade",
+      "noGrade": "No grade",
+      "headcount": "Headcount",
+      "none": "No positions yet. Add a department and a job title first."
+    },
+    "calendar": {
+      "add": "Add calendar",
+      "addTitle": "Add a work calendar",
+      "edit": "Edit",
+      "editTitle": "Edit work calendar",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Calendar saved.",
+      "detailTitle": "Work calendar",
+      "back": "All calendars",
+      "default": "Default",
+      "companyWeek": "the company's working days",
+      "branches": "{count, plural, =0 {no branches} one {# branch} other {# branches}}",
+      "useCompanyWeek": "Use the company's working days",
+      "workWeek": "Working days",
+      "isDefault": "Default calendar",
+      "isDefaultHint": "Branches without their own calendar use the default."
+    },
+    "holiday": {
+      "add": "Add holiday",
+      "addTitle": "Add a holiday",
+      "edit": "Edit",
+      "editTitle": "Edit holiday",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Holiday saved.",
+      "delete": "Delete",
+      "deleteTitle": "Delete {name}?",
+      "deleteBody": "It's removed from this calendar.",
+      "deleting": "Deleting…",
+      "deleted": "Holiday deleted.",
+      "name": "Holiday",
+      "from": "From",
+      "to": "To",
+      "kind": "Type",
+      "kinds": {
+        "public": "Public holiday",
+        "company": "Company holiday"
+      },
+      "none": "No holidays in {year} yet.",
+      "yearsLabel": "Year"
+    },
+    "preset": {
+      "open": "Saudi holidays {year}",
+      "title": "Saudi public holidays, {year}",
+      "description": "Founding Day, National Day, Eid al-Fitr and Eid al-Adha. Check each date, change it if needed, then save.",
+      "estimateNote": "Eid dates are estimated from the Umm al-Qura calendar and depend on the official moon sighting. Confirm them when they're announced.",
+      "loading": "Working out the dates…",
+      "estimated": "Estimate",
+      "imported": "Already added",
+      "clashes": "Overlaps {name}",
+      "from": "From",
+      "to": "To",
+      "save": "Add the selected holidays",
+      "saved": "{added, plural, =0 {Nothing new to add.} one {# holiday added.} other {# holidays added.}}"
+    },
+    "chart": {
+      "title": "Org chart",
+      "description": "Departments and teams. People and managers appear here once employees are added.",
+      "companiesLabel": "Companies",
+      "treeLabel": "Departments of {company}",
+      "emptyTitle": "Nothing to show yet",
+      "emptyBody": "Departments appear here once they're added."
+    },
+    "isActive": "Active"
+  },
+  "setup": {
+    "title": "Set up your workspace",
+    "description": "Start with your company. The other steps can wait: you'll find them on the home page.",
+    "stepsLabel": "Setup steps",
+    "steps": {
+      "company": "Company",
+      "branches": "Branches",
+      "departments": "Departments",
+      "holidays": "Holidays",
+      "admins": "Invite admins"
+    },
+    "stepDescriptions": {
+      "company": "Your legal entity: names, commercial registration, working days and employee numbers.",
+      "branches": "Where people work. You can add geofences and QR kiosks to each branch later.",
+      "departments": "How the company is organized. Departments can be nested.",
+      "holidays": "Add this year's Saudi public holidays to the default calendar.",
+      "admins": "Invite the people who'll help you run Dm HR."
+    },
+    "stepDone": "(done)",
+    "stepOpen": "(not done yet)",
+    "companyDone": "{name} is set up.",
+    "editCompany": "Edit company",
+    "addBranch": "Add branch",
+    "addDepartment": "Add department",
+    "adding": "Adding…",
+    "added": "Added so far",
+    "invited": "Invited so far",
+    "holidaysFor": "Calendar: {calendar}, {year}.",
+    "continue": "Continue",
+    "skip": "Skip for now",
+    "finish": "Finish",
+    "checklistTitle": "Finish setting up",
+    "checklistDescription": "A few steps left. Each one can be done now or later.",
+    "resume": "Continue setup",
+    "dismiss": "Hide checklist",
+    "dismissTitle": "Hide the setup checklist?",
+    "dismissBody": "You can still reach every step from Organization, Members and the setup page.",
+    "dismissed": "Checklist hidden.",
+    "restore": "Show checklist on home",
+    "restoreTitle": "Show the setup checklist again?",
+    "restoreBody": "It appears on the home page until every step is done.",
+    "restored": "Checklist shown.",
+    "saving": "Saving…"
   }
 }

@@ -15,18 +15,20 @@ enum TenantStatus {
 }
 
 model Tenant {
-  id              String       @id @default(uuid(7)) @db.Uuid
+  id               String       @id @default(uuid(7)) @db.Uuid
   /// URL-safe, unique, reserved words blocked (D4).
-  slug            String       @unique
-  name            String
-  status          TenantStatus @default(pending_verification)
-  trialEndsAt     DateTime?    @map("trial_ends_at") @db.Timestamptz
-  defaultLocale   String       @default("ar") @map("default_locale")
-  suspendedReason String?      @map("suspended_reason")
-  cancelledAt     DateTime?    @map("cancelled_at") @db.Timestamptz
-  purgeAfter      DateTime?    @map("purge_after") @db.Timestamptz
-  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  slug             String       @unique
+  name             String
+  status           TenantStatus @default(pending_verification)
+  trialEndsAt      DateTime?    @map("trial_ends_at") @db.Timestamptz
+  defaultLocale    String       @default("ar") @map("default_locale")
+  suspendedReason  String?      @map("suspended_reason")
+  cancelledAt      DateTime?    @map("cancelled_at") @db.Timestamptz
+  purgeAfter       DateTime?    @map("purge_after") @db.Timestamptz
+  /// The account owner hid the setup checklist on the home page (D42).
+  setupDismissedAt DateTime?    @map("setup_dismissed_at") @db.Timestamptz
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz
 
   memberships         TenantMembership[]
   invitations         Invitation[]
@@ -52,6 +54,20 @@ model Tenant {
   limitOverrides      TenantLimitOverride[]
   billingProfile      TenantBillingProfile?
   supportGrants       SupportAccessGrant[]
+  fileObjects         FileObject[]
+  companies           Company[]
+  companySettings     CompanySettingVersion[]
+  branches            Branch[]
+  geofences           Geofence[]
+  qrStations          QrStation[]
+  departments         Department[]
+  teams               Team[]
+  designations        Designation[]
+  grades              Grade[]
+  positions           Position[]
+  employeeCategories  EmployeeCategory[]
+  workCalendars       WorkCalendar[]
+  holidays            Holiday[]
 
   @@map("tenant")
 }

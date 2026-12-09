@@ -77,8 +77,7 @@ model MembershipRole {
   membershipId     String    @map("membership_id") @db.Uuid
   roleId           String    @map("role_id") @db.Uuid
   scopeType        ScopeType @map("scope_type")
-  /// Exactly the column matching scope_type is set (CHECK). Foreign keys to the organization
-  /// tables are added with them in Phase 7.
+  /// Exactly the column matching scope_type is set (CHECK), with a foreign key to its table.
   companyId        String?   @map("company_id") @db.Uuid
   branchId         String?   @map("branch_id") @db.Uuid
   departmentId     String?   @map("department_id") @db.Uuid
@@ -90,6 +89,9 @@ model MembershipRole {
   tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   membership TenantMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
   role       Role             @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Restrict)
+  company    Company?         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  branch     Branch?          @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  department Department?      @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   // The same role at the same scope only once per member.

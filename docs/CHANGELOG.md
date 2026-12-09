@@ -5,6 +5,16 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-09 — Phase 7: company and organization management (approved):
+  - **Companies.** Profile with commercial registration, VAT number and national address; time zone, fiscal year and working days; employee number format (prefix, digits, next number), fixed once numbers are given out. Private PNG or JPG logo up to 2 MB (D44). Company limit enforced; deactivate and reactivate.
+  - **Company settings.** Effective-dated versions for general, payroll, attendance and leave settings, with Saudi presets marked "to be confirmed". Future versions can be scheduled and deleted before they start.
+  - **Branches.** Time zone and work calendar per branch, branch limit, geofences (coordinates and radius) and QR kiosks with one-time device pairing. The kiosk screen and punching come in Phase 9.
+  - **Structure and jobs.** Nested departments with cycle-safe moves, teams, job titles, employee categories, grades with optional salary bands, and positions. Read-only org chart for every member.
+  - **Calendars.** Work calendars with a default per company, holidays, and a yearly Saudi public-holiday estimate (Umm al-Qura) that HR reviews before saving (D43).
+  - **Scoped roles.** Roles can be assigned for a whole workspace or for one company, branch or department (with its sub-departments), from the member page and the invitation.
+  - **Onboarding.** A setup wizard (company, branches, departments, holidays, admins). Owners land in it until a company exists; the rest is skippable and resumable from a checklist on the home page (D42).
+  - **Services.** Daily files cleanup in the worker (abandoned uploads, purge of deleted files). Storage counts toward the plan's storage limit. RustFS in CI.
+  - **Tests.** Organization integration suite (limits, uniqueness, employee numbers, settings versions, scopes, departments, calendars, QR stations, logos), Phase 7 rows in the isolation and permission suites, worker cleanup unit tests, and e2e for the wizard and the organization pages in Arabic and English with axe.
 - 2026-12-08 — Phase 6: SaaS administration and subscriptions (approved):
   - **Plans and entitlements.** Versioned plans with monthly and annual prices per active employee, features and limits; per-tenant overrides. Modules outside the plan are refused on the server (`FEATURE_DISABLED`), and the admin-users limit is enforced on invite, assign, accept and reactivate.
   - **Billing.** Trial with reminders 3 and 1 days before the end, then suspension (D37). Subscribe, change plan with prorated credit notes and charges, monthly ↔ annual, cancel at period end, pay now, update card. Dunning: retries after 1, 3 and 5 days, suspension after 7. Hourly billing run and daily usage snapshots in the worker.
@@ -35,6 +45,8 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 - 2026-12-08 — Phase 1 documentation drafts: `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md`.
 
 ### Decided
+- 2026-12-09 — Phase 7 approved: Modules B and C and the onboarding wizard; the organization, isolation and permission suites pass. The 17 implementation decisions in ARCHITECTURE §21 approved.
+- 2026-12-08 — Phase 7 decisions: D41 (all of Modules B and C now; people-dependent parts in Phase 8), D42 (company step required, the rest skippable), D43 (estimated Saudi holidays confirmed by HR) and D44 (PNG and JPG logos only).
 - 2026-12-08 — Phase 5 approved: authentication, tenancy, permissions, the core workflow engine and in-app notifications; the isolation and permission suites pass. D31 (email-only login), D32 (one-time codes by email), D33 (partial self-service signup) and the implementation decisions in ARCHITECTURE §19 approved.
 - 2026-12-08 — Phase 4 approved: monorepo, infrastructure, CI workflow and test harness; all eight spikes passed (ARCHITECTURE §18.1).
 - 2026-12-08 — Phase 4 decisions: D26, D27 and D29 approved from the setup answers; D28 (RustFS and Mailpit for local services) and D30 (tooling pins and additions) approved.

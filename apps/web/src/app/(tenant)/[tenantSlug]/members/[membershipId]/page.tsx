@@ -9,6 +9,7 @@ import { DateTime } from "@/components/dates";
 import { PageHeader } from "@/components/page-header";
 import { allows } from "@/server/context";
 import { getMember } from "@/server/dal/members";
+import { scopeOptions } from "@/server/dal/organization/options";
 import { listRoles } from "@/server/dal/roles";
 import { appDb } from "@/server/db";
 import { getTenantContext, pageRead } from "@/server/tenant-context";
@@ -19,6 +20,7 @@ import {
   removeRoleAssignmentAction,
   revokeMemberSessionsAction,
 } from "../actions";
+import { scopeChoices } from "../scope-choices";
 import { AssignRoleForm, MemberActions, RemoveRoleButton } from "./member-controls";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,6 +39,7 @@ export default async function MemberPage({ params }: PageProps<"/[tenantSlug]/me
   const canAssign = allows(ctx, "role.assign") && member.status === "active";
   const canManage = allows(ctx, "user.manage") && member.membershipId !== ctx.membershipId;
   const roles = canAssign ? await listRoles(appDb(), ctx) : [];
+  const places = canAssign ? await scopeOptions(appDb(), ctx) : null;
   const slug = ctx.tenantSlug;
   const held = new Set(member.roles.map((r) => r.roleId));
 
@@ -83,7 +86,13 @@ export default async function MemberPage({ params }: PageProps<"/[tenantSlug]/me
                 <span className="flex flex-col">
                   <span className="font-medium">{ar ? r.nameAr : r.nameEn}</span>
                   <span className="text-caption text-muted-foreground">
-                    {t(`scopes.${r.scope.type}`)}
+                    {r.scopeName
+                      ? t("scopeOf", {
+                          scope: t(`scopes.${r.scope.type}`),
+                          name: ar ? r.scopeName.nameAr : r.scopeName.nameEn,
+                        })
+                      : t(`scopes.${r.scope.type}`)}
+                    {r.scopeName && !r.scopeName.active ? ` · ${t("scopeInactive")}` : ""}
                     {r.includeSensitive ? ` · ${t("withSensitive")}` : ""}
                   </span>
                 </span>
@@ -101,8 +110,9 @@ export default async function MemberPage({ params }: PageProps<"/[tenantSlug]/me
             <AssignRoleForm
               action={assignRoleAction.bind(null, slug, member.membershipId)}
               roles={roles
-                .filter((r) => !held.has(r.id) && (!r.isOwnerRole || ctx.isOwner))
+                .filter((r) => !r.isOwnerRole || (ctx.isOwner && !held.has(r.id)))
                 .map((r) => ({ id: r.id, name: ar ? r.nameAr : r.nameEn, sensitiveOptIn: r.sensitiveOptIn }))}
+              scopes={places ? scopeChoices(places, ar, t("scopes.tenant")) : []}
             />
           ) : null}
         </CardContent>
