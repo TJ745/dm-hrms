@@ -1,5 +1,5 @@
 import type { LimitCode } from "@dmhr/business-logic";
-import type { Tx } from "@dmhr/database";
+import type { Prisma, Tx } from "@dmhr/database";
 import { ROLE_TEMPLATES } from "@dmhr/permissions";
 
 export type Usage = Record<LimitCode, number> & { storageBytes: number };
@@ -55,17 +55,25 @@ export async function isAdminRole(tx: Tx, roleId: string): Promise<boolean> {
 /**
  * Current usage for limits and the daily snapshot (PRD §4). Companies count while active,
  * branches while they and their company are active. Stored files count once confirmed: an
- * upload still pending doesn't count, and is cleaned up after 24 hours. Employees have no
- * table yet: Phase 8 adds the count. The billable quantity is active employees (D38).
+ * upload still pending doesn't count, and is cleaned up after 24 hours. Active employees are
+ * those working or about to finish (probation, active, on notice): the billable quantity (D38).
+ * Pre-boarding hires count from their start, exited ones no longer.
  */
+/** Employees that count as active for billing and the employees limit (D38). */
+export const BILLABLE_EMPLOYEE = {
+  status: { in: ["probation", "active", "on_notice"] },
+  deletedAt: null,
+} satisfies Prisma.EmployeeWhereInput;
+
 export async function measureUsage(tx: Tx, tenantId: string): Promise<Usage> {
   // One query at a time: a transaction runs on a single connection.
   const adminUsers = await countAdminUsers(tx, tenantId);
   const companies = await tx.company.count({ where: { tenantId, active: true } });
   const branches = await tx.branch.count({ where: { tenantId, active: true, company: { active: true } } });
   const storageBytes = await storedBytes(tx, tenantId);
+  const employees = await tx.employee.count({ where: { tenantId, ...BILLABLE_EMPLOYEE } });
   return {
-    active_employees: 0,
+    active_employees: employees,
     companies,
     branches,
     admin_users: adminUsers,

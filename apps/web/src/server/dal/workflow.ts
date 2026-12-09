@@ -21,10 +21,12 @@ import {
   selectDefinition,
   stepsSchema,
 } from "@dmhr/workflows";
+import { localDate } from "@dmhr/business-logic";
 import { z } from "zod";
 import { audit } from "../audit";
 import { type TenantContext, allows, inTenant, requirePermission, toScope } from "../context";
 import { DomainError } from "../result";
+import { EMPLOYEE_TZ, positionsOf } from "./employees/access";
 import { notify } from "./notifications";
 
 // ---------------------------------------------------------------------------------------
@@ -39,6 +41,11 @@ import { notify } from "./notifications";
 export type SubjectHandler = {
   /** Path inside the tenant for the request's page, without the slug. */
   linkPath: (subjectId: string) => string;
+  /**
+   * What is being approved, for the request's page (shown to the requester, the approvers and
+   * workflow admins only). Labels are i18n keys; values are plain text, dates or i18n keys.
+   */
+  describe?: (tx: Tx, ctx: TenantContext, subjectId: string) => Promise<SubjectDetail[]>;
   onFinished?: (
     tx: Tx,
     ctx: TenantContext,
@@ -49,6 +56,8 @@ export type SubjectHandler = {
     },
   ) => Promise<void>;
 };
+
+export type SubjectDetail = { label: string; value: string | null; kind: "text" | "date" | "key" };
 
 const subjects = new Map<string, SubjectHandler>();
 
@@ -75,16 +84,58 @@ type Snapshot = z.infer<typeof snapshotSchema>;
 // Approver directory
 // ---------------------------------------------------------------------------------------
 
+/** Steps up a manager chain or a department tree before giving up (cycles are blocked on write). */
+const MAX_CHAIN = 30;
+
 /**
- * Finds approvers inside the tenant transaction. Employees, reporting lines and department
- * heads arrive in Phase 8: until then the manager and department-head resolvers find nobody
- * and each step's fallback applies.
+ * Finds approvers inside the tenant transaction (Phase 8: employees, reporting lines and
+ * department heads). Managers and heads are read from employment records in effect today;
+ * someone who has exited, or has no active account, is passed over for the next one up.
+ * When nobody is found, the step's fallback applies.
  */
-export function directory(tx: Tx, tenantId: string): ApproverDirectory {
+export function directory(tx: Tx, tenantId: string, now: Date = new Date()): ApproverDirectory {
   const activeMember = { status: "active" as const, isSupportGrant: false };
+  const today = localDate(now, EMPLOYEE_TZ);
+  const position = async (employeeId: string) =>
+    (await positionsOf(tx, tenantId, [employeeId], today)).get(employeeId) ?? null;
+  const current = async (employeeId: string) =>
+    (await tx.employee.count({ where: { tenantId, id: employeeId, deletedAt: null, status: { not: "exited" } } })) ===
+    1;
+  const memberOf = async (employeeId: string) =>
+    (await tx.tenantMembership.findFirst({ where: { tenantId, employeeId, ...activeMember }, select: { id: true } }))
+      ?.id ?? null;
+  /** The next manager up who is still employed. */
+  const managerAbove = async (employeeId: string) => {
+    let id: string | null = employeeId;
+    for (let i = 0; i < MAX_CHAIN && id; i++) {
+      id = (await position(id))?.managerEmployeeId ?? null;
+      if (id && (await current(id))) return id;
+    }
+    return null;
+  };
   return {
-    manager: async () => null,
-    departmentHead: async () => null,
+    manager: async (subject, levels) => {
+      let id: string | null = subject.employeeId;
+      for (let level = 0; level < levels && id; level++) id = await managerAbove(id);
+      return id ? memberOf(id) : null;
+    },
+    departmentHead: async (subject) => {
+      if (!subject.employeeId) return null;
+      let departmentId: string | null = (await position(subject.employeeId))?.departmentId ?? null;
+      for (let i = 0; i < MAX_CHAIN && departmentId; i++) {
+        const d: { headEmployeeId: string | null; parentId: string | null } | null = await tx.department.findFirst({
+          where: { tenantId, id: departmentId },
+          select: { headEmployeeId: true, parentId: true },
+        });
+        if (!d) return null;
+        if (d.headEmployeeId && d.headEmployeeId !== subject.employeeId && (await current(d.headEmployeeId))) {
+          const m = await memberOf(d.headEmployeeId);
+          if (m) return m;
+        }
+        departmentId = d.parentId;
+      }
+      return null;
+    },
     roleHolders: async (roleId, subject) => {
       const rows = await tx.membershipRole.findMany({
         where: { tenantId, roleId, role: { active: true }, membership: activeMember },
@@ -147,7 +198,7 @@ export async function saveWorkflowDefinition(
       }
       if (
         step.resolver.kind === "member" &&
-        !(await directory(tx, ctx.tenantId).isActiveMember(step.resolver.membershipId))
+        !(await directory(tx, ctx.tenantId, ctx.now()).isActiveMember(step.resolver.membershipId))
       ) {
         throw new DomainError("NOT_FOUND");
       }
@@ -207,6 +258,44 @@ export async function saveWorkflowDefinition(
   });
 }
 
+/**
+ * A module's default definition (MODULES O: "preset flows"), created the first time a subject
+ * of that type is submitted and the tenant has none. Tenants change it in the designer
+ * (Phase 14); a running instance keeps its snapshot. Runs in the caller's transaction.
+ */
+export async function ensureDefaultDefinition(
+  tx: Tx,
+  ctx: TenantContext,
+  preset: { subjectType: string; nameAr: string; nameEn: string; steps: Step[] },
+): Promise<void> {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`workflow-default:${ctx.tenantId}:${preset.subjectType}`}))::text`;
+  const exists = await tx.workflowDefinition.count({
+    where: { tenantId: ctx.tenantId, subjectType: preset.subjectType },
+  });
+  if (exists > 0) return;
+  const steps = stepsSchema.parse(preset.steps);
+  const definition = await tx.workflowDefinition.create({
+    data: { tenantId: ctx.tenantId, subjectType: preset.subjectType, nameAr: preset.nameAr, nameEn: preset.nameEn },
+    select: { id: true },
+  });
+  await tx.workflowDefinitionVersion.create({
+    data: {
+      tenantId: ctx.tenantId,
+      definitionId: definition.id,
+      version: 1,
+      steps: steps as Prisma.InputJsonValue,
+      schemaVersion: WORKFLOW_STEPS_SCHEMA_VERSION,
+      publishedAt: ctx.now(),
+    },
+  });
+  await audit(tx, ctx, {
+    action: "workflow_definition.preset",
+    entityType: "workflow_definition",
+    entityId: definition.id,
+    changes: { subjectType: preset.subjectType, version: [null, 1], steps },
+  });
+}
+
 // ---------------------------------------------------------------------------------------
 // Instances
 // ---------------------------------------------------------------------------------------
@@ -262,7 +351,7 @@ export async function startWorkflow(tx: Tx, ctx: TenantContext, input: StartInpu
     attrs: snapshot.attrs,
     employeeId: snapshot.employeeId,
   };
-  const plan = await planFrom(steps, 0, subject, ctx.membershipId, directory(tx, ctx.tenantId));
+  const plan = await planFrom(steps, 0, subject, ctx.membershipId, directory(tx, ctx.tenantId, ctx.now()));
   if (plan.kind === "no_approver") throw new DomainError("BUSINESS_RULE", "errors.workflow.noApprover");
 
   let instanceId: string;
@@ -480,7 +569,7 @@ export async function decideTask(
         result.next.fromStep,
         subject,
         instance.requesterMembershipId,
-        directory(tx, ctx.tenantId),
+        directory(tx, ctx.tenantId, ctx.now()),
       );
       if (plan.kind === "no_approver") throw new DomainError("BUSINESS_RULE", "errors.workflow.noApprover");
       const ref = {
@@ -568,7 +657,7 @@ export async function resubmitInstance(
         attrs: snapshot.attrs,
         employeeId: snapshot.employeeId,
       };
-      const plan = await planFrom(snapshot.steps, 0, subject, ctx.membershipId, directory(tx, ctx.tenantId));
+      const plan = await planFrom(snapshot.steps, 0, subject, ctx.membershipId, directory(tx, ctx.tenantId, ctx.now()));
       if (plan.kind === "no_approver") throw new DomainError("BUSINESS_RULE", "errors.workflow.noApprover");
       await tx.workflowInstance.update({
         where: { id: instance.id },
@@ -620,7 +709,8 @@ export async function reassignTask(
       select: { instanceId: true },
     });
     if (!task) throw new DomainError("NOT_FOUND");
-    if (!(await directory(tx, ctx.tenantId).isActiveMember(input.toMembershipId))) throw new DomainError("NOT_FOUND");
+    if (!(await directory(tx, ctx.tenantId, ctx.now()).isActiveMember(input.toMembershipId)))
+      throw new DomainError("NOT_FOUND");
     const { instance, state } = await loadState(tx, ctx.tenantId, task.instanceId);
     const result = engineReassign(state, input.taskId, input.toMembershipId);
     if (!result.ok) {
@@ -753,6 +843,7 @@ export type InstanceDetail = {
     at: Date;
   }[];
   linkPath: string;
+  details: SubjectDetail[];
 };
 
 /**
@@ -827,7 +918,13 @@ export async function getInstance(db: DbClient, ctx: TenantContext, instanceId: 
       at: a.at,
     })),
     linkPath: handlerFor(row.subjectType).linkPath(row.subjectId),
+    details: await describeSubject(db, ctx, row.subjectType, row.subjectId),
   };
+}
+
+async function describeSubject(db: DbClient, ctx: TenantContext, type: string, id: string): Promise<SubjectDetail[]> {
+  const describe = handlerFor(type).describe;
+  return describe ? inTenant(db, ctx, (tx) => describe(tx, ctx, id)) : [];
 }
 
 /** Requests the member submitted, newest first. */

@@ -1,5 +1,6 @@
 import "server-only";
 import { type DbClient, Prisma, type Tx, uuidv7, withTenant, withUser } from "@dmhr/database";
+import { DEFAULT_REMINDER_OFFSETS, DOCUMENT_CATEGORY_PRESETS } from "@dmhr/business-logic";
 import { trialPlanVersionId } from "@dmhr/billing";
 import { ROLE_TEMPLATES, ROLE_TEMPLATE_CODES, type RoleTemplateCode } from "@dmhr/permissions";
 import { type AuditActor, audit } from "../audit";
@@ -56,6 +57,7 @@ export async function createWorkspace(
         data: { id: membershipId, tenantId, userId: input.userId, status: "active", createdBy: input.userId },
       });
       const roles = await seedDefaultRoles(tx, tenantId, input.userId);
+      await seedDocumentCategories(tx, tenantId);
       await tx.membershipRole.create({
         data: {
           tenantId,
@@ -114,6 +116,7 @@ export async function createTenantByPlatform(
       });
       await tx.subscription.create({ data: { tenantId, planVersionId: await trialPlanVersionId(tx) } });
       const roles = await seedDefaultRoles(tx, tenantId, input.actorUserId);
+      await seedDocumentCategories(tx, tenantId);
       const invitationId = await createOwnerInvitation(tx, {
         tenantId,
         ownerRoleId: roles.account_owner,
@@ -175,6 +178,26 @@ export async function seedDefaultRoles(
     ),
   });
   return ids;
+}
+
+/**
+ * Copies the Saudi document categories into a new tenant (MODULES F): the same list the
+ * Phase 8 migration gave existing tenants. Tenants edit or add categories afterwards.
+ */
+export async function seedDocumentCategories(tx: Tx, tenantId: string): Promise<void> {
+  await tx.documentCategory.createMany({
+    data: DOCUMENT_CATEGORY_PRESETS.map((p) => ({
+      tenantId,
+      code: p.code,
+      nameAr: p.nameAr,
+      nameEn: p.nameEn,
+      tracksExpiry: p.tracksExpiry,
+      reminderOffsets: p.tracksExpiry ? [...DEFAULT_REMINDER_OFFSETS] : [],
+      sensitivity: p.sensitivity,
+      appliesTo: "employee" as const,
+      presetCode: `sa.${p.code}`,
+    })),
+  });
 }
 
 /** Called when the user verifies their address: their pending workspaces start the trial. */

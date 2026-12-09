@@ -15,6 +15,7 @@ export async function tenantAction<S extends z.ZodType, T>(
   schema: S,
   input: unknown,
   fn: (ctx: TenantContext, data: z.infer<S>) => Promise<T>,
+  /** A path under the tenant to refresh; "" refreshes every tenant page. */
   revalidate?: string,
 ): Promise<ActionResult<T>> {
   const parsed = schema.safeParse(input);
@@ -22,7 +23,7 @@ export async function tenantAction<S extends z.ZodType, T>(
   try {
     const ctx = await actionContext(slug);
     const data = await fn(ctx, parsed.data);
-    if (revalidate) revalidatePath(`/${slug}${revalidate}`, "layout");
+    if (revalidate !== undefined) revalidatePath(`/${slug}${revalidate}`, "layout");
     return { ok: true, data };
   } catch (error) {
     if (error instanceof DomainError) return toResult(error);

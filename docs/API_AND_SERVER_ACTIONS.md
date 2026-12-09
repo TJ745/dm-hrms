@@ -141,6 +141,18 @@ Data export is not an action: it's a download route (§5.3), so the browser save
 
 `rotateQrStationCredential` was not built as such: pairing again replaces the credential. `importHolidayPreset` became the propose and save pair, so HR reviews the dates first (D43).
 
+**As built in Phase 8 (approved 2026-12-09).** The "Employees" and "Documents" rows above were planned; the built actions are below. Each returns the result shape of §2.3 and calls a DAL function in `apps/web/src/server/dal/employees/` or `dal/documents.ts`, where the permission, scope and sensitive-field checks live (PERMISSIONS §6).
+
+| Where | Actions |
+|---|---|
+| `/{tenantSlug}/employees/…` | `hireAction`, `updateProfileAction` (with `expectedVersion`), `saveIdentityAction`, `retireIdentityAction`, `saveBankAccountAction`, `saveContactAction`, `removeContactAction`, `saveDependantAction`, `removeDependantAction`, `renewContractAction`, `requestPhotoUploadAction` and `confirmPhotoAction` (the two-step upload), `inviteEmployeeAction` (D46) |
+| Lifecycle (D45) | `confirmationAction` ⓘ, `probationExtensionAction` ⓘ, `exitAction` ⓘ and `employmentChangeAction` (promotion or transfer) start a workflow request; `withdrawChangeAction` withdraws an approved change that hasn't started; `rehireAction` applies directly. A pending request is withdrawn with the workflow's `cancelInstanceAction` |
+| Import | `requestImportUploadAction`, `validateImportAction` (checks every row, saves nothing), `commitImportAction` (checks again, creates all rows or none). Both run in the request, not as jobs: 2,000 rows fit in one transaction. The template is a download route, `GET /{tenantSlug}/employees/import/template` |
+| Organization heads | `setOrgHeadAction` (branch manager, department head or team lead; D41) |
+| `/{tenantSlug}/documents/…` | `requestDocumentUploadAction` (a new document, a new version, or the file HR requested) and `confirmDocumentUploadAction`, `documentLinkAction` (a 5-minute signed link to view or download), `documentVersionsAction`, `updateDocumentAction`, `deleteDocumentAction` (with a reason), `requestFromEmployeeAction` (D46), `saveCategoryAction`, `setCategoryActiveAction` |
+
+ⓘ: the dialog sends an `idempotencyKey`; a repeated submission is refused because one request already waits for that employee (a unique index), so it can't start a second approval. `startLifecycleEvent` became one action per event; `requestProfileChange` is the self-service portal (Phase 13).
+
 ---
 
 ## 5. HTTP endpoints
@@ -209,13 +221,13 @@ Payloads never contain personal or financial data (ARCHITECTURE §13).
 | `attendance.recalculate` | Corrections, schedule changes | |
 | `leave.accrue` | Daily, per tenant | Writes accrual ledger entries (idempotent per employee, type and date) |
 | `leave.year-end` | Leave-year boundary | Carry-forward, expiry, encashment entries |
-| `documents.expiry-scan` | Daily | Writes `document_reminder_log` entries |
-| `hr.reminders` | Daily | Probation and contract end dates |
+| `employees.reminders` | Daily (platform) | Built in Phase 8, 07:00 Riyadh time; replaces the planned `documents.expiry-scan` and `hr.reminders`. Document expiry reminders, exactly once per document, expiry date and offset (`document_reminder_log`), only the most urgent sent; probation reminders 14 days before the end and on the last day (`probation_reminder_log`). Contract end dates are reminded through their mirrored documents (ARCHITECTURE §22 #8) |
+| `employees.status` | Daily (platform) | Built in Phase 8, 00:10 Riyadh time. Sets each employee's status from their latest period's dates; only rows that change are written |
 | `workflow.sla-escalation` | Every 15 min | |
 | `payroll.calculate` | `calculatePayrollRun` | Chunked, reports progress |
 | `pdf.render` | Payslips, statements, invoices, report PDFs | Headless Chromium |
 | `export.build` | Report exports | Excel or PDF to storage, then a notification |
-| `import.validate`, `import.commit` | Employee, balance and payroll-input imports | |
+| `import.validate`, `import.commit` | Balance and payroll-input imports | The employee import runs in the request (Phase 8, see §4) |
 | `billing.tick` | Hourly (platform) | Built in Phase 6. Trial reminders and expiry, renewals and invoice issuing, cancellations at period end, dunning retries and suspension |
 | `billing.usage` | Daily (platform) | Built in Phase 6. Usage snapshots per tenant (active employees, admin users) |
 | `billing.zatca` | Outbox: `billing.zatca_submit` | Built in Phase 6. Signs and clears pending documents with ZATCA one at a time, in order (hash chain). Retries with backoff |

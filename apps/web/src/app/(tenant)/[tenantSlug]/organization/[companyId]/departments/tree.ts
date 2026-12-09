@@ -34,3 +34,11 @@ export function subtreeOf(rows: { id: string; parentId: string | null }[], rootI
   }
   return ids;
 }
+
+/** The department and its ancestors, nearest first: the department path of a permission target. */
+export function pathOf(rows: { id: string; parentId: string | null }[], id: string): string[] {
+  const parent = new Map(rows.map((r) => [r.id, r.parentId]));
+  const path: string[] = [];
+  for (let at: string | null | undefined = id; at && !path.includes(at); at = parent.get(at)) path.push(at);
+  return path;
+}

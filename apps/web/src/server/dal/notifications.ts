@@ -12,7 +12,7 @@ import { DomainError } from "../result";
  */
 export type NotificationInput = {
   recipientMembershipId: string;
-  category: "approvals" | "requests" | "account";
+  category: "approvals" | "requests" | "account" | "documents" | "employees";
   /** Key under notifications.events in packages/i18n. */
   eventCode: string;
   /** Message parameters: IDs, names and counts, never salaries or other sensitive values. */

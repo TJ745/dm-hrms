@@ -36,16 +36,17 @@ function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number,
     { href: `${base}/approvals`, label: t("approvals"), icon: "approvals", count: openTasks },
     { href: `${base}/notifications`, label: t("notifications"), icon: "notifications" },
   ];
-  // Organization (Phase 7): admin pages for the manage permissions; the chart for everyone with it.
+  // The employee's own record (D46): only for a member linked to an employee.
+  if (ctx.employeeId && allows(ctx, "self.profile.view"))
+    items.push({ href: `${base}/me`, label: t("me"), icon: "me" });
+  // Employees and documents (Phase 8): HR sees the directory, managers their team.
+  if (allows(ctx, "employee.view") || allows(ctx, "team.employee.view")) {
+    items.push({ href: `${base}/employees`, label: t("employees"), icon: "employees" });
+  }
+  if (allows(ctx, "document.view")) items.push({ href: `${base}/documents`, label: t("documents"), icon: "documents" });
+  // Organization (Phase 7, read-only views D48): the pages for view or manage; the chart for everyone with it.
   const orgAdmin = (
-    [
-      "company.profile.manage",
-      "company.settings.manage",
-      "branch.manage",
-      "kiosk.manage",
-      "org.structure.manage",
-      "org.calendar.manage",
-    ] as const
+    ["company.view", "branch.view", "kiosk.manage", "org.structure.view", "org.calendar.view"] as const
   ).some((c) => allows(ctx, c));
   if (orgAdmin) items.push({ href: `${base}/organization`, label: t("organization"), icon: "organization" });
   if (allows(ctx, "org.chart.view")) {

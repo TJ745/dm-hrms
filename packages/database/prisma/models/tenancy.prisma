@@ -68,6 +68,9 @@ model Tenant {
   employeeCategories  EmployeeCategory[]
   workCalendars       WorkCalendar[]
   holidays            Holiday[]
+  employees           Employee[]
+  documentCategories  DocumentCategory[]
+  importBatches       ImportBatch[]
 
   @@map("tenant")
 }
@@ -85,7 +88,7 @@ model TenantMembership {
   id                String           @id @default(uuid(7)) @db.Uuid
   userId            String           @map("user_id") @db.Uuid
   status            MembershipStatus @default(active)
-  /// Link to the member's employee record (foreign key added with employees, Phase 8).
+  /// Link to the member's employee record (D46): the self scope of `self.*` permissions.
   employeeId        String?          @map("employee_id") @db.Uuid
   isSupportGrant    Boolean          @default(false) @map("is_support_grant")
   /// Sessions created before this instant no longer open this tenant (per-tenant revocation,
@@ -100,6 +103,7 @@ model TenantMembership {
 
   tenant           Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   user             User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  employee         Employee?            @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
   roles            MembershipRole[]
   accessEvents     TenantAccessEvent[]
   invitationsSent  Invitation[]
@@ -138,6 +142,7 @@ model Invitation {
 
   tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   invitedBy TenantMembership? @relation(fields: [tenantId, invitedByMembershipId], references: [tenantId, id], onDelete: Restrict)
+  employee  Employee?         @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, email], map: "invitation_open_email_key", where: raw("accepted_at IS NULL AND revoked_at IS NULL"))

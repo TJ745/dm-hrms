@@ -155,7 +155,10 @@
     "export": "Export data",
     "supportAccess": "Support access",
     "organization": "Organization",
-    "orgChart": "Org chart"
+    "orgChart": "Org chart",
+    "me": "My profile",
+    "employees": "Employees",
+    "documents": "Documents"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -348,11 +351,15 @@
       "tenant_settings_manage": "Manage workspace settings",
       "tenant_billing_manage": "Manage billing and plan",
       "tenant_data_export": "Export all workspace data",
+      "company_view": "View company profiles and settings",
       "company_profile_manage": "Manage company profiles",
       "company_settings_manage": "Manage company settings",
+      "branch_view": "View branches and locations",
       "branch_manage": "Manage branches and locations",
       "kiosk_manage": "Manage QR kiosks",
+      "org_structure_view": "View departments, teams and jobs",
       "org_structure_manage": "Manage departments and teams",
+      "org_calendar_view": "View work calendars and holidays",
       "org_calendar_manage": "Manage work calendars and holidays",
       "org_chart_view": "View the organization chart",
       "user_view": "View members",
@@ -511,7 +518,13 @@
     "onBehalfOf": "(for {name})",
     "subjects": {
       "unknown": "Request",
-      "test_subject": "Test request"
+      "test_subject": "Test request",
+      "employee_confirmation": "Probation confirmation",
+      "employee_probation_extension": "Probation extension",
+      "employee_promotion": "Promotion",
+      "employee_transfer": "Transfer",
+      "employee_resignation": "Resignation",
+      "employee_termination": "Termination"
     },
     "statuses": {
       "pending": "Pending",
@@ -547,6 +560,16 @@
         "requestRejected": "Your {subject} was rejected.",
         "changesRequested": "Changes were requested on your {subject}.",
         "requestCancelled": "A {subject} you were approving was withdrawn."
+      },
+      "documents": {
+        "expiring": "{title} ({categoryEn}) for {ownerEn} expires on {expiryDate}: {days, plural, one {# day} other {# days}} left.",
+        "expiresToday": "{title} ({categoryEn}) for {ownerEn} expires today.",
+        "expired": "{title} ({categoryEn}) for {ownerEn} expired on {expiryDate}.",
+        "requested": "HR asked you to upload: {title}.",
+        "requestFulfilled": "The document you requested was uploaded: {title}."
+      },
+      "employees": {
+        "probationEnding": "Probation for {employeeEn} ends on {probationEndDate}."
       }
     }
   },
@@ -690,7 +713,22 @@
       "salaryBand": "The maximum can't be below the minimum.",
       "holidayLength": "A holiday can last at most 31 days.",
       "logoType": "Upload a PNG or JPG image.",
-      "logoSize": "The logo can be at most 2 MB."
+      "logoSize": "The logo can be at most 2 MB.",
+      "nationalId": "Enter a valid 10-digit Saudi national ID (starts with 1).",
+      "iqama": "Enter a valid 10-digit Iqama number (starts with 2).",
+      "identityNumber": "Use 4 to 20 letters and digits.",
+      "iban": "Enter a valid Saudi IBAN: SA followed by 22 digits.",
+      "phone": "Enter a phone number of 8 to 15 digits, with an optional + at the start.",
+      "nationality": "Choose a nationality.",
+      "hijriDate": "Enter a real Hijri date as year-month-day, for example 1447-09-12.",
+      "endDateRequired": "A fixed-term contract needs an end date.",
+      "categoryCode": "Use 2 to 40 lowercase letters, digits or underscores, starting with a letter.",
+      "reminderOffsets": "Enter up to 6 numbers of days between 1 and 365, separated by commas.",
+      "documentType": "Upload a PDF, JPG or PNG file.",
+      "documentSize": "The file must be 20 MB or smaller.",
+      "importType": "Upload an Excel workbook (.xlsx).",
+      "importSize": "The workbook must be 5 MB or smaller.",
+      "birthDate": "The date of birth must be before the hire date."
     },
     "unauthenticated": "Your session ended. Sign in again.",
     "notFound": "We couldn't find that. It may have been removed, or you may not have access.",
@@ -744,7 +782,8 @@
       "adminUsers": "Your plan allows {limit, plural, one {# admin user} other {# admin users}}. Upgrade or remove an admin role first.",
       "companies": "Your plan allows {limit, plural, one {# company} other {# companies}}. Upgrade or deactivate a company first.",
       "branches": "Your plan allows {limit, plural, one {# branch} other {# branches}}. Upgrade or deactivate a branch first.",
-      "storage": "Your plan's file storage ({limit} GB) is full. Upgrade or remove files first."
+      "storage": "Your plan's file storage ({limit} GB) is full. Upgrade or remove files first.",
+      "employees": "Your plan allows {limit, plural, one {# employee} other {# employees}}. Upgrade or end an employment first."
     },
     "billing": {
       "downgradeBlocked": "Your usage is above that plan's limits ({items}). Reduce it first.",
@@ -777,7 +816,9 @@
     },
     "files": {
       "notUploaded": "The file didn't arrive. Try uploading it again.",
-      "typeMismatch": "The file isn't a real PNG or JPG image. Choose another file."
+      "typeMismatch": "The file isn't a real PNG or JPG image. Choose another file.",
+      "documentMismatch": "The file isn't a real PDF, JPG or PNG. Choose another file.",
+      "importMismatch": "The file isn't a real Excel workbook (.xlsx). Choose another file."
     },
     "settings": {
       "pastDate": "Choose today or a later date. Settings already in effect can't change.",
@@ -808,6 +849,51 @@
     "holiday": {
       "overlap": "These dates overlap “{nameEn}”. Change the dates or remove that holiday.",
       "wrongYear": "Each holiday must start in the chosen year."
+    },
+    "employees": {
+      "alreadyLeaving": "This employee already has an exit recorded.",
+      "alreadyLinked": "This employee already has an account.",
+      "bankDateOrder": "The new account must start after the current one started.",
+      "beforeHire": "The date can't be before the hire date.",
+      "confirmationDate": "Choose a date after the hire date and no later than the day after probation ends.",
+      "contractDateOrder": "The new contract must start after the current one started.",
+      "duplicate": "Another employee already has this number. Try again.",
+      "eventPending": "A request for this employee is already waiting for approval.",
+      "extensionDate": "The new end must be after the current end of probation.",
+      "identityTaken": "Another employee already has this identity number.",
+      "laterChange": "A later change is already planned. Withdraw it first.",
+      "managerCycle": "This manager reports to the employee, directly or through others. Choose someone else.",
+      "memberLinkedElsewhere": "The member with this email is already linked to another employee.",
+      "noEmployeeRole": "The Employee role is missing. Restore it on the roles page first.",
+      "notEmployed": "Only a current employee can be invited.",
+      "notExited": "Only an employee who has left can be rehired, from a date after they left.",
+      "notInCompany": "Choose someone who works in this company today.",
+      "notOnProbation": "This employee isn't on probation.",
+      "notWithdrawable": "Only a promotion or transfer that hasn't started yet can be withdrawn.",
+      "outsidePeriod": "The date must fall within the current employment.",
+      "placementInvalid": "Choose an active item of the same company.",
+      "probationTooLong": "Probation can't be longer than {max} days in total.",
+      "sameDateChange": "A change already starts on this date. Choose another date."
+    },
+    "documents": {
+      "categoryCodeTaken": "Another category already uses this code.",
+      "categoryInUse": "Documents use this category, so it can't move between employees and companies."
+    },
+    "import": {
+      "bankNotAllowed": "You can't add bank details. Leave the bank columns empty.",
+      "changedSinceValidation": "Something changed since the check. Check the file again.",
+      "duplicateInFile": "This value appears on more than one row.",
+      "empty": "The workbook has no employee rows.",
+      "identityNotAllowed": "You can't add identity details. Leave the identity columns empty.",
+      "missingColumns": "Required columns are missing. Start from the template.",
+      "notValidated": "Check the file again before creating employees.",
+      "numberTaken": "Another employee already has this number.",
+      "outOfScope": "You can't add employees to this branch or department.",
+      "positionDepartment": "The position belongs to a different department.",
+      "tooManyRows": "Import at most 2,000 employees per file.",
+      "unknownCode": "No active item has this code.",
+      "unknownManager": "No current employee of the company has this number.",
+      "unreadable": "The workbook can't be read. Save it again as .xlsx from the template."
     }
   },
   "email": {
@@ -869,6 +955,18 @@
     "support_access_requested": {
       "subject": "Dm HR support asks for access to {tenantName}",
       "body": "{requesterName} from Dm HR support asks for temporary access to {tenantName} for {hours} hours.\n\nReason: {reason}\n\nNothing happens unless you approve. Support access is read-only, every page viewed is logged, and you can end it at any time:\n{link}"
+    },
+    "document_expiring": {
+      "subject": "{title} for {ownerEn} expires on {expiryDate}",
+      "body": "{title} ({categoryEn}) for {ownerEn} expires on {expiryDate}, in {days} days.\n\nRenew it and upload the new copy in Dm HR:\n{link}"
+    },
+    "document_expired": {
+      "subject": "{title} for {ownerEn} has expired",
+      "body": "{title} ({categoryEn}) for {ownerEn} expired on {expiryDate}.\n\nUpload the renewed copy in Dm HR:\n{link}"
+    },
+    "probation_ending": {
+      "subject": "Probation for {employeeEn} ends on {probationEndDate}",
+      "body": "The probation period of {employeeEn} ends on {probationEndDate}.\n\nConfirm the employee or extend the probation before then:\n{link}"
     }
   },
   "billing": {
@@ -1894,13 +1992,56 @@
     },
     "chart": {
       "title": "Org chart",
-      "description": "Departments and teams. People and managers appear here once employees are added.",
+      "description": "Departments and teams, or who reports to whom on a date.",
       "companiesLabel": "Companies",
       "treeLabel": "Departments of {company}",
       "emptyTitle": "Nothing to show yet",
-      "emptyBody": "Departments appear here once they're added."
+      "emptyBody": "Departments appear here once they're added.",
+      "viewLabel": "Chart view",
+      "viewStructure": "Departments",
+      "viewPeople": "People",
+      "peopleDescription": "Who reported to whom on a date.",
+      "asOf": "On",
+      "show": "Show",
+      "noPeople": "Nobody worked in this company on that date",
+      "peopleLabel": "People of {company}",
+      "peopleCount": "{count, plural, one {# person} other {# people}}",
+      "filtersLabel": "Chart date and filters",
+      "department": "Department",
+      "allDepartments": "All departments",
+      "branch": "Branch",
+      "allBranches": "All branches",
+      "search": "Name or number",
+      "noMatches": "Nobody on this chart matches the filters"
     },
-    "isActive": "Active"
+    "isActive": "Active",
+    "heads": {
+      "hint": "Choose someone who works in this company today.",
+      "none": "Nobody",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved.",
+      "branch": {
+        "set": "Branch manager",
+        "title": "Manager of {name}",
+        "label": "Branch manager",
+        "shown": "Branch manager: {name}",
+        "empty": "No branch manager."
+      },
+      "department": {
+        "set": "Head",
+        "title": "Head of {name}",
+        "label": "Department head",
+        "shown": "Head: {name}"
+      },
+      "team": {
+        "set": "Lead",
+        "title": "Lead of {name}",
+        "label": "Team lead",
+        "shown": "Lead: {name}"
+      }
+    },
+    "readOnly": "You can view these details. Changing them needs the company profile permission."
   },
   "setup": {
     "title": "Set up your workspace",
@@ -1945,5 +2086,682 @@
     "restoreBody": "It appears on the home page until every step is done.",
     "restored": "Checklist shown.",
     "saving": "Saving…"
+  },
+  "me": {
+    "title": "My profile",
+    "documentsTitle": "My documents",
+    "tabsLabel": "My pages",
+    "tabs": {
+      "profile": "Profile",
+      "documents": "Documents"
+    },
+    "number": "Employee number",
+    "readOnly": "To change your details, contact HR.",
+    "notLinked": "Your account isn't linked to an employee record",
+    "notLinkedBody": "Ask HR to invite you from your employee record.",
+    "noDocuments": "You have no documents yet.",
+    "requestedNotice": "{count, plural, one {HR asked you to upload # document.} other {HR asked you to upload # documents.}}"
+  },
+  "employees": {
+    "title": "Employees",
+    "description": "Everyone who works in the companies you can see.",
+    "hireAction": "Hire",
+    "importAction": "Import from Excel",
+    "filters": "Filter employees",
+    "search": "Search",
+    "searchHint": "Name or number",
+    "all": "All",
+    "statusCurrent": "Current employees",
+    "filter": "Filter",
+    "count": "{count, plural, one {# employee} other {# employees}}",
+    "empty": "No employees yet",
+    "emptyBody": "Hire your first employee or import them from Excel.",
+    "emptyFiltered": "No employees match these filters",
+    "team": "Your team",
+    "back": "All employees",
+    "tabsLabel": "Employee record",
+    "photoAlt": "Photo of {name}",
+    "actions": "Actions",
+    "tabs": {
+      "profile": "Profile",
+      "employment": "Employment",
+      "family": "Family and contacts",
+      "documents": "Documents"
+    },
+    "statuses": {
+      "pre_boarding": "Starting soon",
+      "probation": "On probation",
+      "active": "Active",
+      "on_notice": "On notice",
+      "exited": "Left"
+    },
+    "genders": {
+      "male": "Male",
+      "female": "Female"
+    },
+    "maritalStatuses": {
+      "single": "Single",
+      "married": "Married",
+      "divorced": "Divorced",
+      "widowed": "Widowed"
+    },
+    "employmentTypes": {
+      "full_time": "Full time",
+      "part_time": "Part time",
+      "temporary": "Temporary"
+    },
+    "contractTypes": {
+      "open_ended": "Open-ended",
+      "fixed_term": "Fixed-term"
+    },
+    "identityTypes": {
+      "national_id": "National ID",
+      "iqama": "Iqama",
+      "passport": "Passport",
+      "border_number": "Border number",
+      "visa": "Visa"
+    },
+    "exitTypes": {
+      "resignation": "Resignation",
+      "termination": "Termination",
+      "termination_art80": "Termination under Article 80",
+      "contract_expiry": "Contract expiry",
+      "mutual_agreement": "Mutual agreement",
+      "death": "Death",
+      "disability": "Disability",
+      "other": "Other"
+    },
+    "eventTypes": {
+      "hire": "Hire",
+      "confirmation": "Probation confirmation",
+      "probation_extension": "Probation extension",
+      "promotion": "Promotion",
+      "transfer": "Transfer",
+      "salary_change": "Salary change",
+      "resignation": "Resignation",
+      "termination": "Termination",
+      "rehire": "Rehire",
+      "profile_change": "Profile change"
+    },
+    "eventStatuses": {
+      "draft": "Draft",
+      "pending": "Waiting for approval",
+      "approved": "Approved",
+      "applied": "Done",
+      "rejected": "Rejected",
+      "cancelled": "Withdrawn"
+    },
+    "fields": {
+      "employee": "Employee",
+      "employeeNumber": "Number",
+      "name": "Name",
+      "nameAr": "Name in Arabic",
+      "nameEn": "Name in English",
+      "nameParts": {
+        "first": "First name",
+        "father": "Father's name",
+        "grandfather": "Grandfather's name",
+        "family": "Family name"
+      },
+      "gender": "Gender",
+      "birthDate": "Date of birth",
+      "maritalStatus": "Marital status",
+      "nationality": "Nationality",
+      "mobile": "Mobile",
+      "mobileHint": "For example +966 5X XXX XXXX",
+      "workEmail": "Work email",
+      "personalEmail": "Personal email",
+      "address": "Address",
+      "siRegisteredOn": "Social insurance registration",
+      "siRegisteredOnHint": "The date the employee was first registered with GOSI.",
+      "notSet": "Not set",
+      "none": "None",
+      "status": "Status",
+      "company": "Company",
+      "branch": "Branch",
+      "department": "Department",
+      "team": "Team",
+      "position": "Position",
+      "designation": "Job title",
+      "grade": "Grade",
+      "category": "Employee category",
+      "manager": "Manager",
+      "employmentType": "Employment type",
+      "workCalendar": "Work calendar",
+      "calendarDefault": "Branch or company default",
+      "numberPreview": "The next employee number is {number}.",
+      "hireDate": "Hire date",
+      "probationEndDate": "Probation ends",
+      "noticeGivenOn": "Notice given on",
+      "lastWorkingDay": "Last working day",
+      "exitDate": "Exit date",
+      "exitType": "Exit type",
+      "exitReason": "Exit reason",
+      "contractType": "Contract type",
+      "contractEndDate": "Contract end date",
+      "probationDays": "Probation (days)",
+      "probationDaysHint": "Up to 90 days; 0 for none. It can be extended to 180 days in total.",
+      "noticeDaysEmployee": "Notice by the employee (days)",
+      "noticeDaysEmployer": "Notice by the employer (days)",
+      "identityType": "Identity document",
+      "identityNumber": "Number",
+      "issueDate": "Issue date",
+      "expiry": "Expiry",
+      "expiryCalendar": "Calendar of the expiry date",
+      "calendars": {
+        "gregorian": "Gregorian",
+        "hijri": "Hijri"
+      },
+      "expiryDate": "Expiry date",
+      "expiryHijri": "Expiry date (Hijri)",
+      "expiryHijriHint": "Year-month-day in the Umm al-Qura calendar, for example 1447-09-12.",
+      "hijriSuffix": "AH"
+    },
+    "hire": {
+      "title": "Hire an employee",
+      "description": "The employee number is given from the company's sequence when you save.",
+      "job": "Job",
+      "hireDateHint": "The first working day.",
+      "contract": "Contract",
+      "person": "Personal details",
+      "identity": "Identity document",
+      "identityHint": "Optional: the national ID for Saudis, otherwise the Iqama. You can add others later.",
+      "submit": "Hire employee",
+      "submitting": "Saving…",
+      "noCompany": "No company to hire into",
+      "noCompanyBody": "Add a company, with a branch and a department, first."
+    },
+    "record": {
+      "work": "Work",
+      "workSince": "In this position since",
+      "noPlace": "No current position.",
+      "personal": "Personal details",
+      "limitedNote": "You see this employee as their manager: job details only.",
+      "edit": "Edit",
+      "editTitle": "Edit personal details",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Details saved."
+    },
+    "photo": {
+      "title": "Photo",
+      "upload": "Upload a photo",
+      "replace": "Replace the photo",
+      "hint": "PNG or JPG, up to 2 MB.",
+      "uploading": "Uploading…",
+      "uploaded": "Photo saved.",
+      "uploadFailed": "The upload didn't finish. Try again."
+    },
+    "identity": {
+      "title": "Identity documents",
+      "description": "National ID, Iqama, passport and visa are also kept as documents, so their expiry is tracked.",
+      "empty": "No identity documents yet.",
+      "add": "Add",
+      "addTitle": "Add an identity document",
+      "renew": "Renew",
+      "renewTitle": "Renew the {type}",
+      "renewHint": "The new details replace the current ones; the old ones stay in the history.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Identity document saved.",
+      "retire": "Remove",
+      "retireTitle": "Remove the {type}?",
+      "retireBody": "It is no longer shown as current. Its history is kept.",
+      "retiring": "Removing…",
+      "retired": "Identity document removed."
+    },
+    "bank": {
+      "title": "Bank account",
+      "empty": "No bank account yet.",
+      "add": "New account",
+      "addTitle": "New bank account",
+      "addHint": "Salaries go to the new account from its start date; the previous one ends the day before.",
+      "bankName": "Bank",
+      "iban": "IBAN",
+      "ibanHint": "SA followed by 22 digits. Spaces are ignored.",
+      "accountHolder": "Account holder",
+      "effectiveFrom": "From",
+      "status": "Status",
+      "current": "Current",
+      "scheduled": "Scheduled",
+      "previous": "Previous",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Bank account saved."
+    },
+    "invite": {
+      "section": "Self-service access",
+      "trigger": "Invite",
+      "title": "Invite to self-service",
+      "description": "The employee gets an email to create an account. It is linked to this record and gets the Employee role.",
+      "email": "Email",
+      "send": "Send invitation",
+      "sending": "Sending…",
+      "sent": "Invitation sent.",
+      "linked": "This employee has an account and can see their own profile and documents.",
+      "pending": "An invitation was sent and hasn't been accepted yet.",
+      "none": "This employee has no account yet."
+    },
+    "lifecycle": {
+      "confirm": "Confirm",
+      "confirmTitle": "Confirm the employee",
+      "confirmHint": "Probation ends the day before the date you choose. The request goes for approval.",
+      "confirmDate": "Confirmed from",
+      "extend": "Extend probation",
+      "extendTitle": "Extend probation",
+      "extendHint": "Probation currently ends on {date}. In total it can't be longer than 180 days.",
+      "newEndDate": "New end of probation",
+      "exit": "Record an exit",
+      "exitTitle": "Resignation or termination",
+      "exitHint": "The request goes for approval. The employee leaves on the exit date.",
+      "exitKind": "Kind",
+      "kinds": {
+        "resignation": "Resignation",
+        "termination": "Termination"
+      },
+      "exitType": "Exit type",
+      "noticeGivenOn": "Notice given on",
+      "lastWorkingDay": "Last working day",
+      "exitDate": "Exit date",
+      "exitDateHint": "The last day of employment.",
+      "reason": "Reason",
+      "note": "Note",
+      "submitForApproval": "Send for approval",
+      "submitting": "Sending…",
+      "submitted": "Sent for approval.",
+      "pendingNotice": "A {type} request is waiting for approval.",
+      "viewRequest": "View the request",
+      "change": "Promote or transfer",
+      "changeTitle": "Promotion or transfer",
+      "changeHint": "Once approved, a new employment record starts on the date you choose and the current one ends the day before.",
+      "changeType": "Change",
+      "types": {
+        "promotion": "Promotion",
+        "transfer": "Transfer"
+      },
+      "effectiveDate": "From",
+      "save": "Save",
+      "saving": "Saving…",
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw this change?",
+      "withdrawBody": "The planned change is removed and the current employment continues.",
+      "withdrawing": "Withdrawing…",
+      "withdrawn": "Change withdrawn.",
+      "rehire": "Rehire",
+      "rehireTitle": "Rehire the employee",
+      "rehireHint": "A new employment starts on the date you choose. The earlier ones are kept.",
+      "rehireDate": "Rehire date",
+      "rehired": "Employee rehired."
+    },
+    "history": {
+      "title": "Employment history",
+      "description": "Every position, from the date it started.",
+      "from": "From",
+      "to": "To",
+      "current": "Current",
+      "scheduled": "Planned",
+      "events": "Changes and requests",
+      "noEvents": "No changes yet.",
+      "effective": "Date",
+      "event": "Change"
+    },
+    "contracts": {
+      "title": "Contracts",
+      "empty": "No contracts.",
+      "startDate": "Start date",
+      "notice": "Notice (days)",
+      "noticeDays": "Employee {employee} · Employer {employer}",
+      "statuses": {
+        "active": "Current",
+        "renewed": "Renewed",
+        "ended": "Ended"
+      },
+      "renew": "Renew contract",
+      "renewTitle": "Renew the contract",
+      "renewHint": "The new contract replaces the current one from its start date; the current one stays in the history.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Contract saved."
+    },
+    "family": {
+      "contacts": "Emergency contacts",
+      "dependants": "Dependants",
+      "noContacts": "No emergency contacts yet.",
+      "noDependants": "No dependants yet.",
+      "addContact": "Add contact",
+      "addContactTitle": "Add an emergency contact",
+      "editContactTitle": "Edit the emergency contact",
+      "addDependant": "Add dependant",
+      "addDependantTitle": "Add a dependant",
+      "editDependantTitle": "Edit the dependant",
+      "edit": "Edit",
+      "name": "Name",
+      "nameAr": "Name in Arabic",
+      "nameEn": "Name in English",
+      "relationship": "Relationship",
+      "phone": "Phone",
+      "primary": "Primary",
+      "birthDate": "Date of birth",
+      "identityNumber": "Identity number",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved.",
+      "remove": "Remove",
+      "removeTitle": "Remove {name}?",
+      "removeBody": "This can't be undone.",
+      "removing": "Removing…",
+      "removed": "Removed."
+    },
+    "events": {
+      "title": "Employment change",
+      "back": "Employment",
+      "approval": "Approval history",
+      "details": "Details",
+      "effectiveDate": "From",
+      "previousEnd": "Probation ended",
+      "newEnd": "New end of probation",
+      "note": "Note"
+    },
+    "exit": {
+      "noticeGivenOn": "Notice given on",
+      "lastWorkingDay": "Last working day",
+      "exitDate": "Exit date",
+      "exitType": "Exit type",
+      "reason": "Reason"
+    },
+    "import": {
+      "title": "Import employees",
+      "description": "Check every row first; nothing is saved until all rows are valid, then all employees are created at once.",
+      "back": "All employees",
+      "noCompany": "No company to import into",
+      "step1": "Download the template and fill one row per employee.",
+      "template": "Download the template",
+      "step2": "Required columns: {columns}. Branches, departments and other items are given by their codes.",
+      "step3": "Choose the company and the file, then check it. If every row is valid, create the employees.",
+      "company": "Company",
+      "file": "Workbook",
+      "fileHint": "Excel (.xlsx), up to 5 MB and 2,000 rows.",
+      "chooseCompany": "Choose the company.",
+      "chooseFile": "Choose the workbook.",
+      "check": "Check the file",
+      "checking": "Checking…",
+      "uploadFailed": "The upload didn't finish. Try again.",
+      "ready": "{count, plural, one {# row is ready.} other {All # rows are ready.}}",
+      "readyHint": "Nothing has been saved yet.",
+      "create": "{count, plural, one {Create # employee} other {Create # employees}}",
+      "creating": "Creating…",
+      "created": "{count, plural, one {# employee created.} other {# employees created.}}",
+      "toEmployees": "Go to employees",
+      "problems": "{count, plural, one {# problem} other {# problems}} in {rows, plural, one {# row} other {# rows}}. Nothing was saved.",
+      "truncated": "Only the first 500 problems are listed. Fix them and check again.",
+      "fixAndRetry": "Fix the file and check it again.",
+      "row": "Row",
+      "column": "Column",
+      "problem": "Problem",
+      "columns": {
+        "employee_number": {
+          "label": "Employee number",
+          "hint": "Leave empty to use the company's next number."
+        },
+        "first_name_ar": {
+          "label": "First name (Arabic)"
+        },
+        "father_name_ar": {
+          "label": "Father's name (Arabic)"
+        },
+        "grandfather_name_ar": {
+          "label": "Grandfather's name (Arabic)"
+        },
+        "family_name_ar": {
+          "label": "Family name (Arabic)"
+        },
+        "first_name_en": {
+          "label": "First name (English)"
+        },
+        "father_name_en": {
+          "label": "Father's name (English)"
+        },
+        "grandfather_name_en": {
+          "label": "Grandfather's name (English)"
+        },
+        "family_name_en": {
+          "label": "Family name (English)"
+        },
+        "gender": {
+          "label": "Gender",
+          "hint": "male or female"
+        },
+        "birth_date": {
+          "label": "Date of birth",
+          "hint": "YYYY-MM-DD"
+        },
+        "nationality": {
+          "label": "Nationality",
+          "hint": "Two-letter country code, for example SA"
+        },
+        "marital_status": {
+          "label": "Marital status",
+          "hint": "single, married, divorced or widowed"
+        },
+        "work_email": {
+          "label": "Work email"
+        },
+        "personal_email": {
+          "label": "Personal email"
+        },
+        "mobile": {
+          "label": "Mobile",
+          "hint": "8 to 15 digits, + allowed at the start"
+        },
+        "hire_date": {
+          "label": "Hire date",
+          "hint": "YYYY-MM-DD"
+        },
+        "branch_code": {
+          "label": "Branch code"
+        },
+        "department_code": {
+          "label": "Department code"
+        },
+        "position_code": {
+          "label": "Position code"
+        },
+        "designation_code": {
+          "label": "Job title code"
+        },
+        "grade_code": {
+          "label": "Grade code"
+        },
+        "category_code": {
+          "label": "Employee category code"
+        },
+        "employment_type": {
+          "label": "Employment type",
+          "hint": "full_time, part_time or temporary"
+        },
+        "manager_employee_number": {
+          "label": "Manager's employee number",
+          "hint": "A current employee, or another row of this file"
+        },
+        "contract_type": {
+          "label": "Contract type",
+          "hint": "open_ended or fixed_term"
+        },
+        "contract_end_date": {
+          "label": "Contract end date",
+          "hint": "YYYY-MM-DD; required for fixed_term"
+        },
+        "probation_days": {
+          "label": "Probation (days)",
+          "hint": "0 to 180; empty means 90"
+        },
+        "notice_days_employee": {
+          "label": "Notice by the employee (days)",
+          "hint": "Empty means 30"
+        },
+        "notice_days_employer": {
+          "label": "Notice by the employer (days)",
+          "hint": "Empty means 60"
+        },
+        "identity_type": {
+          "label": "Identity document",
+          "hint": "national_id, iqama, passport or border_number"
+        },
+        "identity_number": {
+          "label": "Identity number"
+        },
+        "identity_expiry": {
+          "label": "Identity expiry",
+          "hint": "YYYY-MM-DD"
+        },
+        "iban": {
+          "label": "IBAN",
+          "hint": "SA followed by 22 digits"
+        },
+        "bank_name": {
+          "label": "Bank"
+        }
+      }
+    }
+  },
+  "documents": {
+    "title": "Documents",
+    "description": "Documents that expired, expire soon or were requested, across the employees and companies you can see.",
+    "back": "Documents",
+    "actions": "Actions",
+    "view": "View",
+    "download": "Download",
+    "noFile": "No file yet",
+    "hijriSuffix": "AH",
+    "versionSize": "Version {version} · {size}",
+    "emptyEmployee": "No documents yet",
+    "emptyCompany": "No company documents yet",
+    "fields": {
+      "title": "Title",
+      "category": "Category",
+      "number": "Document number",
+      "issueDate": "Issue date",
+      "expiryDate": "Expiry date",
+      "status": "Status",
+      "file": "File"
+    },
+    "statuses": {
+      "valid": "Valid",
+      "expiring": "Expiring soon",
+      "expired": "Expired",
+      "requested": "Requested"
+    },
+    "sensitivities": {
+      "normal": "Normal",
+      "identity": "Identity",
+      "confidential": "Confidential"
+    },
+    "company": {
+      "title": "Company documents",
+      "heading": "Company documents",
+      "pageTitle": "Documents of {company}",
+      "noCategories": "There's no active category for company documents. Add one on the categories page."
+    },
+    "expiry": {
+      "heading": "Needs attention",
+      "views": "Which documents",
+      "view": {
+        "attention": "Needs attention",
+        "expired": "Expired",
+        "expiring": "Expiring soon",
+        "requested": "Requested",
+        "all": "All with an expiry"
+      },
+      "filter": "Filter documents",
+      "allCategories": "All categories",
+      "apply": "Apply",
+      "owner": "Employee or company",
+      "empty": {
+        "attention": "Nothing needs attention",
+        "expired": "No expired documents",
+        "expiring": "Nothing expires soon",
+        "requested": "No documents are waiting to be uploaded",
+        "all": "No documents with an expiry date"
+      }
+    },
+    "upload": {
+      "trigger": "Upload",
+      "title": "Upload a document",
+      "description": "The file is stored privately; only people allowed to see it can open it.",
+      "file": "File",
+      "fileHint": "PDF, JPG or PNG, up to 20 MB.",
+      "submit": "Upload",
+      "uploading": "Uploading…",
+      "done": "Document uploaded.",
+      "failed": "The upload didn't finish. Try again.",
+      "newVersion": "New version",
+      "newVersionTitle": "New version of {title}",
+      "newVersionHint": "The new file becomes the current one; earlier versions are kept.",
+      "fulfil": "Upload",
+      "fulfilTitle": "Upload {title}",
+      "fulfilHint": "HR asked for this document.",
+      "note": "Note"
+    },
+    "versions": {
+      "trigger": "History",
+      "title": "Versions of {title}",
+      "loading": "Loading…",
+      "version": "Version {version}",
+      "current": "Current"
+    },
+    "edit": {
+      "trigger": "Edit",
+      "title": "Edit the document",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Document saved."
+    },
+    "delete": {
+      "trigger": "Delete",
+      "title": "Delete {title}?",
+      "description": "The document is no longer shown. Its files are kept for the audit trail.",
+      "reason": "Reason",
+      "confirm": "Delete",
+      "deleting": "Deleting…",
+      "deleted": "Document deleted."
+    },
+    "request": {
+      "trigger": "Request from employee",
+      "title": "Request a document",
+      "description": "The employee is asked to upload it from their own documents page.",
+      "note": "Message to the employee",
+      "send": "Send request",
+      "sending": "Sending…",
+      "sent": "Request sent."
+    },
+    "categories": {
+      "title": "Document categories",
+      "description": "What kinds of documents are kept, whether their expiry is tracked and who may see them.",
+      "add": "Add category",
+      "addTitle": "Add a category",
+      "edit": "Edit",
+      "editTitle": "Edit the category",
+      "name": "Name",
+      "code": "Code",
+      "codeHint": "Lowercase letters, digits and underscores, for example work_permit.",
+      "appliesTo": "For",
+      "owners": {
+        "employee": "Employees",
+        "company": "Companies"
+      },
+      "sensitivity": "Who may see",
+      "sensitivityHint": "Identity and confidential documents need an extra permission.",
+      "tracksExpiry": "Track the expiry date",
+      "reminderOffsets": "Remind before expiry (days)",
+      "reminderOffsetsHint": "For example 60, 30, 7. A reminder on the expiry date is always sent.",
+      "reminders": "Reminders",
+      "remindersDays": "{days} days before",
+      "noExpiry": "No expiry",
+      "preset": "Preset",
+      "inactive": "Inactive",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Category saved."
+    }
   }
 }

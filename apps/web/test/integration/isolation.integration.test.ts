@@ -1,7 +1,22 @@
 // TESTING.md §4 "Cross-tenant generator" (MODULES AC-X1): every DAL operation that takes a
 // record ID, called with tenant A's context and a tenant B ID, answers NOT_FOUND and writes
 // nothing. New DAL operations are added to OPERATIONS below; the suite runs each one.
+import { addDays } from "@dmhr/business-logic";
 import { withTenant } from "@dmhr/database";
+import {
+  bankAccountInput,
+  contractInput,
+  dependantInput,
+  documentCategoryInput,
+  documentUpdateInput,
+  documentUploadInput,
+  emergencyContactInput,
+  employeeProfileInput,
+  exitInput,
+  hireInput,
+  identityInput,
+  rehireInput,
+} from "@dmhr/validation";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import type { TenantContext } from "@/server/context";
 import {
@@ -14,6 +29,7 @@ import {
   resendInvitation,
   revokeInvitation,
   revokeMemberSessions,
+  inviteEmployee,
   inviteMember,
 } from "@/server/dal/members";
 import { cloneRole, getRole, saveRole } from "@/server/dal/roles";
@@ -27,6 +43,54 @@ import {
   saveWorkflowDefinition,
 } from "@/server/dal/workflow";
 import { listAuditLog } from "@/server/dal/audit-log";
+import "@/server/dal/subjects";
+import {
+  confirmDocumentUpload,
+  deleteDocument,
+  documentLink,
+  listCompanyDocuments,
+  listDocumentCategories,
+  listDocumentVersions,
+  listEmployeeDocuments,
+  requestDocumentFromEmployee,
+  requestDocumentUpload,
+  saveDocumentCategory,
+  setDocumentCategoryActive,
+  updateDocument,
+} from "@/server/dal/documents";
+import {
+  confirmPhoto,
+  employmentOn,
+  getEmployee,
+  getEmployeeRelations,
+  getEmploymentHistory,
+  hireEmployee,
+  listEmployees,
+  removeDependant,
+  removeEmergencyContact,
+  renewContract,
+  requestPhotoUpload,
+  retireIdentity,
+  saveBankAccount,
+  saveDependant,
+  saveEmergencyContact,
+  saveIdentity,
+  updateProfile,
+} from "@/server/dal/employees/employees";
+import { commitImport, getImportBatch, requestImportUpload, validateImport } from "@/server/dal/employees/import";
+import {
+  changeEmployment,
+  getEvent,
+  lifecycleState,
+  orgHeads,
+  peopleChart,
+  rehireEmployee,
+  setOrgHead,
+  submitConfirmation,
+  submitExit,
+  submitProbationExtension,
+  withdrawEmploymentChange,
+} from "@/server/dal/employees/lifecycle";
 import {
   getBranch,
   pairKiosk,
@@ -110,12 +174,41 @@ type Foreign = {
   calendarId: string;
   holidayId: string;
   settingsVersionId: string;
+  // Phase 8: employees and documents.
+  employeeId: string;
+  identityId: string;
+  contactId: string;
+  dependantId: string;
+  eventId: string;
+  categoryId: string;
+  documentId: string;
+  versionId: string;
+  fileId: string;
+  batchId: string;
 };
 
 /** Tenant A's own company and department, for operations that mix in one foreign ID. */
 let ownCompanyA: string;
 let ownDepartmentA: string;
 let ownCalendarA: string;
+/** Tenant A's own branch, employee and document category, for the same reason. */
+let ownBranchA: string;
+let ownEmployeeA: string;
+let ownCategoryA: string;
+
+/** Business dates are Riyadh dates (D45). */
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+const PERSON = {
+  firstNameAr: "سارة",
+  familyNameAr: "الاختبار",
+  firstNameEn: "Sara",
+  familyNameEn: "Test",
+  gender: "female",
+  nationality: "SA",
+  address: {},
+};
+const hire = (companyId: string, branchId: string, departmentId: string) =>
+  hireInput.parse({ ...PERSON, companyId, branchId, departmentId, hireDate: addDays(today(), -30) });
 
 const NO_ADDRESS = { street: null, building: null, district: null, city: null, postalCode: null };
 const company = (crNumber: string, prefix: string) => ({
@@ -255,6 +348,98 @@ beforeAll(async () => {
     })
   ).departmentId;
   ownCalendarA = (await listCalendars(db(), ctxA, ownCompanyA)).calendars[0]!.id;
+  ownBranchA = (
+    await saveBranch(db(), ctxA, {
+      companyId: ownCompanyA,
+      code: "HQ",
+      nameAr: "المقر",
+      nameEn: "HQ",
+      timezone: null,
+      address: NO_ADDRESS,
+      workCalendarId: null,
+    })
+  ).branchId;
+  ownEmployeeA = (await hireEmployee(db(), ctxA, hire(ownCompanyA, ownBranchA, ownDepartmentA))).employeeId;
+  ownCategoryA = (await listDocumentCategories(db(), ctxA)).find((c) => c.code === "certificate")!.id;
+
+  // Tenant B's employee, with one of everything.
+  const { employeeId } = await hireEmployee(db(), ctxB, hire(companyId, branchId, departmentId));
+  await saveIdentity(
+    db(),
+    ctxB,
+    identityInput.parse({ employeeId, identityType: "national_id", identityNumber: "1000000008" }),
+  );
+  await saveEmergencyContact(
+    db(),
+    ctxB,
+    emergencyContactInput.parse({ employeeId, name: "Contact", relationship: "Sister", phone: "+966500000001" }),
+  );
+  await saveDependant(
+    db(),
+    ctxB,
+    dependantInput.parse({ employeeId, nameAr: "تابع", nameEn: "Dependant", relationship: "Son" }),
+  );
+  const { eventId } = await changeEmployment(db(), ctxB, {
+    employeeId,
+    type: "transfer",
+    effectiveDate: addDays(today(), 30),
+    companyId,
+    branchId,
+    departmentId,
+    teamId: null,
+    positionId: null,
+    designationId: null,
+    gradeId: null,
+    employeeCategoryId: null,
+    managerEmployeeId: null,
+    employmentType: "full_time",
+    workCalendarId: null,
+    note: null,
+  });
+  const categoryId = (await listDocumentCategories(db(), ctxB)).find((c) => c.code === "certificate")!.id;
+  const { documentId } = await requestDocumentFromEmployee(db(), ctxB, {
+    employeeId,
+    categoryId,
+    title: "Degree",
+    requestNote: null,
+  });
+  const { fileId } = await requestDocumentUpload(
+    db(),
+    ctxB,
+    documentUploadInput.parse({
+      mode: "version",
+      documentId,
+      fileName: "d.pdf",
+      contentType: "application/pdf",
+      size: 10,
+    }),
+  );
+  const { fileId: importFileId } = await requestImportUpload(db(), ctxB, {
+    fileName: "people.xlsx",
+    contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    size: 10,
+  });
+  // A version and an import batch need a stored file; their rows are enough to test isolation.
+  const { identityId, contactId, dependantId, versionId, batchId } = await withTenant(
+    db(),
+    { tenantId: B.tenantId, userId: B.owner.id },
+    async (tx) => {
+      const where = { tenantId: B.tenantId, employeeId };
+      const version = await tx.documentVersion.create({
+        data: { tenantId: B.tenantId, documentId, version: 1, fileId },
+      });
+      const batch = await tx.importBatch.create({
+        data: { tenantId: B.tenantId, kind: "employees", fileId: importFileId, status: "validated" },
+      });
+      return {
+        identityId: (await tx.employeeIdentity.findFirstOrThrow({ where })).id,
+        contactId: (await tx.emergencyContact.findFirstOrThrow({ where })).id,
+        dependantId: (await tx.dependant.findFirstOrThrow({ where })).id,
+        versionId: version.id,
+        batchId: batch.id,
+      };
+    },
+  );
 
   foreign = {
     companyId,
@@ -277,6 +462,16 @@ beforeAll(async () => {
     instanceId,
     taskId: task!.id,
     definitionId,
+    employeeId,
+    identityId,
+    contactId,
+    dependantId,
+    eventId,
+    categoryId,
+    documentId,
+    versionId,
+    fileId,
+    batchId,
   };
 });
 
@@ -582,6 +777,345 @@ const OPERATIONS: [string, (ctx: TenantContext, f: Foreign) => Promise<unknown>]
         includeSensitive: false,
       }),
   ],
+  // Phase 8: employees (MODULES E).
+  ["getEmployee", (ctx, f) => getEmployee(db(), ctx, f.employeeId)],
+  ["getEmployeeRelations", (ctx, f) => getEmployeeRelations(db(), ctx, f.employeeId)],
+  ["getEmploymentHistory", (ctx, f) => getEmploymentHistory(db(), ctx, f.employeeId)],
+  ["employmentOn", (ctx, f) => employmentOn(db(), ctx, f.employeeId, today())],
+  ["hireEmployee: foreign company", (ctx, f) => hireEmployee(db(), ctx, hire(f.companyId, f.branchId, f.departmentId))],
+  [
+    "hireEmployee: foreign manager",
+    (ctx, f) =>
+      hireEmployee(db(), ctx, { ...hire(ownCompanyA, ownBranchA, ownDepartmentA), managerEmployeeId: f.employeeId }),
+  ],
+  [
+    "updateProfile",
+    (ctx, f) =>
+      updateProfile(db(), ctx, employeeProfileInput.parse({ ...PERSON, employeeId: f.employeeId, expectedVersion: 1 })),
+  ],
+  [
+    "saveIdentity",
+    (ctx, f) =>
+      saveIdentity(
+        db(),
+        ctx,
+        identityInput.parse({ employeeId: f.employeeId, identityType: "passport", identityNumber: "A1234567" }),
+      ),
+  ],
+  ["retireIdentity", (ctx, f) => retireIdentity(db(), ctx, f.employeeId, f.identityId)],
+  ["retireIdentity: foreign identity", (ctx, f) => retireIdentity(db(), ctx, ownEmployeeA, f.identityId)],
+  [
+    "saveBankAccount",
+    (ctx, f) =>
+      saveBankAccount(
+        db(),
+        ctx,
+        bankAccountInput.parse({
+          employeeId: f.employeeId,
+          bankName: "Bank",
+          iban: "SA0380000000608010167519",
+          accountHolder: "X",
+          effectiveFrom: today(),
+        }),
+      ),
+  ],
+  [
+    "saveEmergencyContact",
+    (ctx, f) =>
+      saveEmergencyContact(
+        db(),
+        ctx,
+        emergencyContactInput.parse({ employeeId: f.employeeId, name: "X", relationship: "X", phone: "+966500000002" }),
+      ),
+  ],
+  [
+    "saveEmergencyContact: foreign contact",
+    (ctx, f) =>
+      saveEmergencyContact(
+        db(),
+        ctx,
+        emergencyContactInput.parse({
+          id: f.contactId,
+          employeeId: ownEmployeeA,
+          name: "X",
+          relationship: "X",
+          phone: "+966500000002",
+        }),
+      ),
+  ],
+  ["removeEmergencyContact", (ctx, f) => removeEmergencyContact(db(), ctx, f.employeeId, f.contactId)],
+  ["removeEmergencyContact: foreign contact", (ctx, f) => removeEmergencyContact(db(), ctx, ownEmployeeA, f.contactId)],
+  [
+    "saveDependant",
+    (ctx, f) =>
+      saveDependant(
+        db(),
+        ctx,
+        dependantInput.parse({ employeeId: f.employeeId, nameAr: "ت", nameEn: "X", relationship: "X" }),
+      ),
+  ],
+  [
+    "saveDependant: foreign dependant",
+    (ctx, f) =>
+      saveDependant(
+        db(),
+        ctx,
+        dependantInput.parse({
+          id: f.dependantId,
+          employeeId: ownEmployeeA,
+          nameAr: "ت",
+          nameEn: "X",
+          relationship: "X",
+        }),
+      ),
+  ],
+  ["removeDependant", (ctx, f) => removeDependant(db(), ctx, f.employeeId, f.dependantId)],
+  ["removeDependant: foreign dependant", (ctx, f) => removeDependant(db(), ctx, ownEmployeeA, f.dependantId)],
+  [
+    "renewContract",
+    (ctx, f) => renewContract(db(), ctx, contractInput.parse({ employeeId: f.employeeId, startDate: today() })),
+  ],
+  [
+    "requestPhotoUpload",
+    (ctx, f) =>
+      requestPhotoUpload(db(), ctx, {
+        employeeId: f.employeeId,
+        fileName: "p.png",
+        contentType: "image/png",
+        size: 10,
+      }),
+  ],
+  ["confirmPhoto", (ctx, f) => confirmPhoto(db(), ctx, { employeeId: f.employeeId, fileId: f.fileId })],
+  ["confirmPhoto: foreign file", (ctx, f) => confirmPhoto(db(), ctx, { employeeId: ownEmployeeA, fileId: f.fileId })],
+  [
+    "inviteEmployee",
+    (ctx, f) => inviteEmployee(db(), ctx, { employeeId: f.employeeId, email: "x@example.com" }, APP_URL),
+  ],
+  // Lifecycle (D45) and organization heads (D41).
+  [
+    "changeEmployment",
+    (ctx, f) =>
+      changeEmployment(db(), ctx, {
+        employeeId: f.employeeId,
+        type: "transfer",
+        effectiveDate: addDays(today(), 40),
+        companyId: f.companyId,
+        branchId: f.branchId,
+        departmentId: f.departmentId,
+        teamId: null,
+        positionId: null,
+        designationId: null,
+        gradeId: null,
+        employeeCategoryId: null,
+        managerEmployeeId: null,
+        employmentType: "full_time",
+        workCalendarId: null,
+        note: null,
+      }),
+  ],
+  [
+    "changeEmployment: foreign department",
+    (ctx, f) =>
+      changeEmployment(db(), ctx, {
+        employeeId: ownEmployeeA,
+        type: "transfer",
+        effectiveDate: addDays(today(), 40),
+        companyId: ownCompanyA,
+        branchId: ownBranchA,
+        departmentId: f.departmentId,
+        teamId: null,
+        positionId: null,
+        designationId: null,
+        gradeId: null,
+        employeeCategoryId: null,
+        managerEmployeeId: null,
+        employmentType: "full_time",
+        workCalendarId: null,
+        note: null,
+      }),
+  ],
+  ["withdrawEmploymentChange", (ctx, f) => withdrawEmploymentChange(db(), ctx, f.eventId)],
+  ["getEvent", (ctx, f) => getEvent(db(), ctx, f.eventId)],
+  ["lifecycleState", (ctx, f) => lifecycleState(db(), ctx, f.employeeId)],
+  [
+    "submitConfirmation",
+    (ctx, f) => submitConfirmation(db(), ctx, { employeeId: f.employeeId, effectiveDate: today(), note: null }),
+  ],
+  [
+    "submitProbationExtension",
+    (ctx, f) =>
+      submitProbationExtension(db(), ctx, { employeeId: f.employeeId, newEndDate: addDays(today(), 70), note: "x" }),
+  ],
+  [
+    "submitExit",
+    (ctx, f) =>
+      submitExit(
+        db(),
+        ctx,
+        exitInput.parse({
+          employeeId: f.employeeId,
+          kind: "termination",
+          noticeGivenOn: today(),
+          lastWorkingDay: today(),
+          exitDate: today(),
+          exitType: "termination",
+          reason: "x",
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      ),
+  ],
+  [
+    "rehireEmployee",
+    (ctx, f) =>
+      rehireEmployee(
+        db(),
+        ctx,
+        rehireInput.parse({
+          employeeId: f.employeeId,
+          hireDate: addDays(today(), 10),
+          companyId: ownCompanyA,
+          branchId: ownBranchA,
+          departmentId: ownDepartmentA,
+        }),
+      ),
+  ],
+  [
+    "setOrgHead: foreign branch",
+    (ctx, f) => setOrgHead(db(), ctx, { kind: "branch", id: f.branchId, employeeId: null }),
+  ],
+  [
+    "setOrgHead: foreign head",
+    (ctx, f) => setOrgHead(db(), ctx, { kind: "department", id: ownDepartmentA, employeeId: f.employeeId }),
+  ],
+  ["orgHeads", (ctx, f) => orgHeads(db(), ctx, f.companyId)],
+  ["peopleChart", (ctx, f) => peopleChart(db(), ctx, { companyId: f.companyId, asOf: today() })],
+  // Import (MODULES E AC3).
+  ["validateImport: foreign file", (ctx, f) => validateImport(db(), ctx, { fileId: f.fileId, companyId: ownCompanyA })],
+  ["getImportBatch", (ctx, f) => getImportBatch(db(), ctx, f.batchId)],
+  ["commitImport", (ctx, f) => commitImport(db(), ctx, f.batchId)],
+  // Documents (MODULES F).
+  [
+    "saveDocumentCategory: edit",
+    (ctx, f) =>
+      saveDocumentCategory(
+        db(),
+        ctx,
+        documentCategoryInput.parse({
+          id: f.categoryId,
+          code: "hijacked",
+          nameAr: "م",
+          nameEn: "Hijacked",
+          tracksExpiry: false,
+        }),
+      ),
+  ],
+  ["setDocumentCategoryActive", (ctx, f) => setDocumentCategoryActive(db(), ctx, f.categoryId, false)],
+  ["listEmployeeDocuments", (ctx, f) => listEmployeeDocuments(db(), ctx, f.employeeId)],
+  ["listCompanyDocuments", (ctx, f) => listCompanyDocuments(db(), ctx, f.companyId)],
+  ["listDocumentVersions", (ctx, f) => listDocumentVersions(db(), ctx, f.documentId)],
+  [
+    "requestDocumentUpload: foreign employee",
+    (ctx, f) =>
+      requestDocumentUpload(
+        db(),
+        ctx,
+        documentUploadInput.parse({
+          mode: "new",
+          ownerType: "employee",
+          employeeId: f.employeeId,
+          categoryId: ownCategoryA,
+          title: "X",
+          fileName: "x.pdf",
+          contentType: "application/pdf",
+          size: 10,
+        }),
+      ),
+  ],
+  [
+    "requestDocumentUpload: foreign category",
+    (ctx, f) =>
+      requestDocumentUpload(
+        db(),
+        ctx,
+        documentUploadInput.parse({
+          mode: "new",
+          ownerType: "employee",
+          employeeId: ownEmployeeA,
+          categoryId: f.categoryId,
+          title: "X",
+          fileName: "x.pdf",
+          contentType: "application/pdf",
+          size: 10,
+        }),
+      ),
+  ],
+  [
+    "requestDocumentUpload: foreign document",
+    (ctx, f) =>
+      requestDocumentUpload(
+        db(),
+        ctx,
+        documentUploadInput.parse({
+          mode: "version",
+          documentId: f.documentId,
+          fileName: "x.pdf",
+          contentType: "application/pdf",
+          size: 10,
+        }),
+      ),
+  ],
+  [
+    "confirmDocumentUpload",
+    (ctx, f) =>
+      confirmDocumentUpload(
+        db(),
+        ctx,
+        documentUploadInput.parse({
+          mode: "version",
+          documentId: f.documentId,
+          fileName: "d.pdf",
+          contentType: "application/pdf",
+          size: 10,
+        }),
+        f.fileId,
+      ),
+  ],
+  ["documentLink", (ctx, f) => documentLink(db(), ctx, { versionId: f.versionId, disposition: "inline" })],
+  [
+    "updateDocument",
+    (ctx, f) =>
+      updateDocument(
+        db(),
+        ctx,
+        documentUpdateInput.parse({
+          documentId: f.documentId,
+          expectedVersion: 1,
+          categoryId: ownCategoryA,
+          title: "X",
+        }),
+      ),
+  ],
+  ["deleteDocument", (ctx, f) => deleteDocument(db(), ctx, { documentId: f.documentId, reason: "x" })],
+  [
+    "requestDocumentFromEmployee: foreign employee",
+    (ctx, f) =>
+      requestDocumentFromEmployee(db(), ctx, {
+        employeeId: f.employeeId,
+        categoryId: ownCategoryA,
+        title: "X",
+        requestNote: null,
+      }),
+  ],
+  [
+    "requestDocumentFromEmployee: foreign category",
+    (ctx, f) =>
+      requestDocumentFromEmployee(db(), ctx, {
+        employeeId: ownEmployeeA,
+        categoryId: f.categoryId,
+        title: "X",
+        requestNote: null,
+      }),
+  ],
 ];
 
 describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
@@ -615,6 +1149,22 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
       expect(instance.status).toBe("pending");
       const role = await tx.role.findUniqueOrThrow({ where: { id: foreign.roleId } });
       expect(role.nameEn).not.toBe("Hijacked");
+      const employee = await tx.employee.findUniqueOrThrow({ where: { id: foreign.employeeId } });
+      expect(employee.version).toBe(1);
+      expect(employee.photoFileId).toBeNull();
+      const event = await tx.employeeEvent.findUniqueOrThrow({ where: { id: foreign.eventId } });
+      expect(event.status).not.toBe("withdrawn");
+      const doc = await tx.document.findUniqueOrThrow({ where: { id: foreign.documentId } });
+      expect(doc.deletedAt).toBeNull();
+      expect(doc.title).toBe("Degree");
+      const category = await tx.documentCategory.findUniqueOrThrow({ where: { id: foreign.categoryId } });
+      expect(category.active).toBe(true);
+      expect(category.nameEn).not.toBe("Hijacked");
+      const batch = await tx.importBatch.findUniqueOrThrow({ where: { id: foreign.batchId } });
+      expect(batch.status).toBe("validated");
+      expect(await tx.employeeIdentity.count({ where: { employeeId: foreign.employeeId, retiredAt: null } })).toBe(1);
+      expect(await tx.emergencyContact.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
+      expect(await tx.dependant.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
     });
   });
 
@@ -622,6 +1172,16 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
     const members = await listMembers(db(), ctxA);
     expect(members.map((m) => m.membershipId)).not.toContain(foreign.membershipId);
     expect((await listCompanies(db(), ctxA)).map((c) => c.id)).not.toContain(foreign.companyId);
+    const employees = await listEmployees(db(), ctxA, {
+      q: null,
+      companyId: null,
+      branchId: null,
+      departmentId: null,
+      status: null,
+      page: 1,
+    });
+    expect(employees.items.map((e) => e.id)).not.toContain(foreign.employeeId);
+    expect((await listDocumentCategories(db(), ctxA)).map((c) => c.id)).not.toContain(foreign.categoryId);
     const log = await listAuditLog(db(), ctxA, { page: 1 });
     expect(log.items.every((e) => e.entityId !== foreign.instanceId)).toBe(true);
   });

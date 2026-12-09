@@ -16,6 +16,10 @@ export const QUEUES = {
   billingDocument: "billing.document",
   /** Daily: abandoned uploads and the objects of deleted files (Phase 7). */
   filesCleanup: "files.cleanup",
+  /** Daily: employee statuses from their dates (Phase 8). */
+  employeeStatus: "employees.status",
+  /** Daily: document expiry and probation reminders (Phase 8, MODULES F AC2). */
+  reminders: "employees.reminders",
   /** Jobs that failed every retry, kept for inspection. */
   deadLetter: "system.dead-letter",
 } as const;

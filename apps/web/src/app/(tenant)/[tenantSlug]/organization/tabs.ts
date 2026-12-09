@@ -1,14 +1,14 @@
 import type { PermissionCode } from "@dmhr/permissions";
 import { type TenantContext, allows } from "@/server/context";
 
-/** The company pages and the permission each needs (PERMISSIONS §4: admin pages need manage permissions). */
+/** The company pages and the permission each needs (D48: view permissions open them read-only; editing needs the manage permission). */
 export const COMPANY_TABS = [
-  { key: "profile", path: "", codes: ["company.profile.manage"] },
-  { key: "settings", path: "/settings", codes: ["company.settings.manage"] },
-  { key: "branches", path: "/branches", codes: ["branch.manage", "kiosk.manage"] },
-  { key: "departments", path: "/departments", codes: ["org.structure.manage"] },
-  { key: "jobs", path: "/jobs", codes: ["org.structure.manage"] },
-  { key: "calendars", path: "/calendars", codes: ["org.calendar.manage"] },
+  { key: "profile", path: "", codes: ["company.view"] },
+  { key: "settings", path: "/settings", codes: ["company.view"] },
+  { key: "branches", path: "/branches", codes: ["branch.view", "kiosk.manage"] },
+  { key: "departments", path: "/departments", codes: ["org.structure.view"] },
+  { key: "jobs", path: "/jobs", codes: ["org.structure.view"] },
+  { key: "calendars", path: "/calendars", codes: ["org.calendar.view"] },
 ] as const satisfies readonly { key: string; path: string; codes: readonly PermissionCode[] }[];
 
 export type CompanyTab = (typeof COMPANY_TABS)[number];

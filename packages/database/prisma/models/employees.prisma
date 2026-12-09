@@ -1,0 +1,537 @@
+// Employees (MODULES E, DATABASE.md §3.6) and documents (MODULES F, §3.7). Class T: RLS on
+// tenant_id. Effective-dated rows use [effective_from, effective_to) with an exclusion
+// constraint per employee (hand-written SQL in the migration). Religion is never stored
+// (PRD §12.2). Salary and salary changes arrive with payroll (Phase 11, D45).
+
+enum EmployeeStatus {
+  pre_boarding
+  probation
+  active
+  on_notice
+  exited
+
+  @@map("employee_status")
+}
+
+enum Gender {
+  male
+  female
+
+  @@map("gender")
+}
+
+enum MaritalStatus {
+  single
+  married
+  divorced
+  widowed
+
+  @@map("marital_status")
+}
+
+enum IdentityType {
+  national_id
+  iqama
+  passport
+  border_number
+  visa
+
+  @@map("identity_type")
+}
+
+enum EmploymentType {
+  full_time
+  part_time
+  temporary
+
+  @@map("employment_type")
+}
+
+enum ExitType {
+  resignation
+  termination
+  termination_art80
+  contract_expiry
+  mutual_agreement
+  death
+  disability
+  other
+
+  @@map("exit_type")
+}
+
+enum ContractType {
+  fixed_term
+  open_ended
+
+  @@map("contract_type")
+}
+
+enum ContractStatus {
+  active
+  renewed
+  ended
+
+  @@map("contract_status")
+}
+
+enum EmployeeEventType {
+  hire
+  confirmation
+  probation_extension
+  promotion
+  transfer
+  salary_change
+  resignation
+  termination
+  rehire
+  profile_change
+
+  @@map("employee_event_type")
+}
+
+enum EmployeeEventStatus {
+  draft
+  pending
+  approved
+  applied
+  rejected
+  cancelled
+
+  @@map("employee_event_status")
+}
+
+enum DocumentSensitivity {
+  normal
+  identity
+  confidential
+
+  @@map("document_sensitivity")
+}
+
+enum DocumentOwnerType {
+  employee
+  company
+
+  @@map("document_owner_type")
+}
+
+enum ImportStatus {
+  validated
+  committed
+  failed
+
+  @@map("import_status")
+}
+
+/// The person (MODULES E). One record across rehires; each stay is an employment period.
+model Employee {
+  tenantId          String         @map("tenant_id") @db.Uuid
+  id                String         @id @default(uuid(7)) @db.Uuid
+  /// Given out by the hiring company's numbering (D21); unique in the tenant.
+  employeeNumber    String         @map("employee_number")
+  firstNameAr       String         @map("first_name_ar")
+  fatherNameAr      String?        @map("father_name_ar")
+  grandfatherNameAr String?        @map("grandfather_name_ar")
+  familyNameAr      String         @map("family_name_ar")
+  firstNameEn       String         @map("first_name_en")
+  fatherNameEn      String?        @map("father_name_en")
+  grandfatherNameEn String?        @map("grandfather_name_en")
+  familyNameEn      String         @map("family_name_en")
+  gender            Gender
+  birthDate         DateTime?      @map("birth_date") @db.Date
+  maritalStatus     MaritalStatus? @map("marital_status")
+  /// ISO 3166-1 alpha-2; "SA" is Saudi.
+  nationality       String         @db.Char(2)
+  workEmail         String?        @map("work_email")
+  personalEmail     String?        @map("personal_email")
+  mobile            String?
+  /// street, building, district, city, postalCode (orgAddress in @dmhr/validation).
+  address           Json           @default("{}")
+  photoFileId       String?        @map("photo_file_id") @db.Uuid
+  /// Social-insurance registration date: the contribution cohort (CALCULATIONS §8).
+  siRegisteredOn    DateTime?      @map("si_registered_on") @db.Date
+  status            EmployeeStatus @default(pre_boarding)
+  version           Int            @default(1)
+  /// Soft delete, only while pre-boarding (a hire entered by mistake).
+  deletedAt         DateTime?      @map("deleted_at") @db.Timestamptz
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy         String?        @map("created_by") @db.Uuid
+  updatedBy         String?        @map("updated_by") @db.Uuid
+
+  tenant            Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  photoFile         FileObject?           @relation("EmployeePhoto", fields: [tenantId, photoFileId], references: [tenantId, id], onDelete: Restrict)
+  identities        EmployeeIdentity[]
+  bankAccounts      EmployeeBankAccount[]
+  emergencyContacts EmergencyContact[]
+  dependants        Dependant[]
+  periods           EmploymentPeriod[]
+  records           EmploymentRecord[]    @relation("EmploymentRecordEmployee")
+  reports           EmploymentRecord[]    @relation("EmploymentRecordManager")
+  contracts         Contract[]
+  events            EmployeeEvent[]
+  documents         Document[]
+  membership        TenantMembership[]
+  invitations       Invitation[]
+  managedBranches   Branch[]
+  headedDepartments Department[]
+  ledTeams          Team[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeNumber])
+  @@index([tenantId, status])
+  @@map("employee")
+}
+
+/// National ID, Iqama, passport, border number or visa (sensitive: employee.identity.*).
+/// A changed number retires the row and adds a new one, so history is kept.
+model EmployeeIdentity {
+  tenantId    String       @map("tenant_id") @db.Uuid
+  id          String       @id @default(uuid(7)) @db.Uuid
+  employeeId  String       @map("employee_id") @db.Uuid
+  type        IdentityType
+  number      String
+  issueDate   DateTime?    @map("issue_date") @db.Date
+  expiryDate  DateTime?    @map("expiry_date") @db.Date
+  /// The expiry as entered in Umm al-Qura Hijri (YYYY-MM-DD), when entered that way (D25).
+  expiryHijri String?      @map("expiry_hijri")
+  retiredAt   DateTime?    @map("retired_at") @db.Timestamptz
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  createdBy   String?      @map("created_by") @db.Uuid
+
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId, type], map: "employee_identity_current_key", where: raw("retired_at IS NULL"))
+  @@unique([tenantId, type, number], map: "employee_identity_number_key", where: raw("retired_at IS NULL"))
+  @@map("employee_identity")
+}
+
+/// Salary bank account, effective-dated (sensitive: employee.bank.*).
+model EmployeeBankAccount {
+  tenantId      String    @map("tenant_id") @db.Uuid
+  id            String    @id @default(uuid(7)) @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  bankName      String    @map("bank_name")
+  /// Normalised (no spaces, upper case) and checksum-validated.
+  iban          String
+  accountHolder String    @map("account_holder")
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  createdBy     String?   @map("created_by") @db.Uuid
+
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("employee_bank_account")
+}
+
+model EmergencyContact {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  id           String   @id @default(uuid(7)) @db.Uuid
+  employeeId   String   @map("employee_id") @db.Uuid
+  name         String
+  relationship String
+  phone        String
+  isPrimary    Boolean  @default(false) @map("is_primary")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("emergency_contact")
+}
+
+model Dependant {
+  tenantId       String    @map("tenant_id") @db.Uuid
+  id             String    @id @default(uuid(7)) @db.Uuid
+  employeeId     String    @map("employee_id") @db.Uuid
+  nameAr         String    @map("name_ar")
+  nameEn         String    @map("name_en")
+  relationship   String
+  birthDate      DateTime? @map("birth_date") @db.Date
+  /// Sensitive: shown only with employee.identity.view.
+  identityNumber String?   @map("identity_number")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("dependant")
+}
+
+/// One stay, hire to exit. A rehire opens a new period; earlier periods never change.
+model EmploymentPeriod {
+  tenantId         String    @map("tenant_id") @db.Uuid
+  id               String    @id @default(uuid(7)) @db.Uuid
+  employeeId       String    @map("employee_id") @db.Uuid
+  hireDate         DateTime  @map("hire_date") @db.Date
+  probationEndDate DateTime? @map("probation_end_date") @db.Date
+  /// Notice was given on this date (resignation or termination submitted).
+  noticeGivenOn    DateTime? @map("notice_given_on") @db.Date
+  lastWorkingDay   DateTime? @map("last_working_day") @db.Date
+  exitDate         DateTime? @map("exit_date") @db.Date
+  exitType         ExitType? @map("exit_type")
+  exitReason       String?   @map("exit_reason")
+  version          Int       @default(1)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  employee  Employee           @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  records   EmploymentRecord[]
+  contracts Contract[]
+  reminders ProbationReminderLog[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId, id])
+  @@unique([tenantId, employeeId], map: "employment_period_open_key", where: raw("exit_date IS NULL"))
+  @@map("employment_period")
+}
+
+/// Where and how the employee works, effective-dated [from, to) inside a period. No overlaps
+/// (exclusion constraint) and no gaps inside a period (checked in the same transaction).
+model EmploymentRecord {
+  tenantId           String         @map("tenant_id") @db.Uuid
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  employeeId         String         @map("employee_id") @db.Uuid
+  periodId           String         @map("period_id") @db.Uuid
+  effectiveFrom      DateTime       @map("effective_from") @db.Date
+  effectiveTo        DateTime?      @map("effective_to") @db.Date
+  companyId          String         @map("company_id") @db.Uuid
+  branchId           String         @map("branch_id") @db.Uuid
+  departmentId       String         @map("department_id") @db.Uuid
+  teamId             String?        @map("team_id") @db.Uuid
+  positionId         String?        @map("position_id") @db.Uuid
+  designationId      String?        @map("designation_id") @db.Uuid
+  gradeId            String?        @map("grade_id") @db.Uuid
+  employeeCategoryId String?        @map("employee_category_id") @db.Uuid
+  managerEmployeeId  String?        @map("manager_employee_id") @db.Uuid
+  employmentType     EmploymentType @default(full_time) @map("employment_type")
+  /// Empty: the branch's calendar, else the company's default.
+  workCalendarId     String?        @map("work_calendar_id") @db.Uuid
+  /// The lifecycle event that wrote this row.
+  eventId            String?        @map("event_id") @db.Uuid
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  employee     Employee          @relation("EmploymentRecordEmployee", fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  period       EmploymentPeriod  @relation(fields: [tenantId, employeeId, periodId], references: [tenantId, employeeId, id], onDelete: Restrict)
+  company      Company           @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  branch       Branch            @relation(fields: [tenantId, companyId, branchId], references: [tenantId, companyId, id], onDelete: Restrict)
+  department   Department        @relation(fields: [tenantId, companyId, departmentId], references: [tenantId, companyId, id], onDelete: Restrict)
+  team         Team?             @relation(fields: [tenantId, departmentId, teamId], references: [tenantId, departmentId, id], onDelete: Restrict)
+  position     Position?         @relation(fields: [tenantId, companyId, positionId], references: [tenantId, companyId, id], onDelete: Restrict)
+  designation  Designation?      @relation(fields: [tenantId, companyId, designationId], references: [tenantId, companyId, id], onDelete: Restrict)
+  grade        Grade?            @relation(fields: [tenantId, companyId, gradeId], references: [tenantId, companyId, id], onDelete: Restrict)
+  category     EmployeeCategory? @relation(fields: [tenantId, companyId, employeeCategoryId], references: [tenantId, companyId, id], onDelete: Restrict)
+  manager      Employee?         @relation("EmploymentRecordManager", fields: [tenantId, managerEmployeeId], references: [tenantId, id], onDelete: Restrict)
+  workCalendar WorkCalendar?     @relation(fields: [tenantId, companyId, workCalendarId], references: [tenantId, companyId, id], onDelete: Restrict)
+  event        EmployeeEvent?    @relation(fields: [tenantId, eventId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, employeeId, effectiveFrom])
+  @@index([tenantId, companyId, effectiveFrom])
+  @@index([tenantId, managerEmployeeId])
+  @@map("employment_record")
+}
+
+/// Employment contract (MODULES E). The signed copy is a document.
+model Contract {
+  tenantId           String         @map("tenant_id") @db.Uuid
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  employeeId         String         @map("employee_id") @db.Uuid
+  periodId           String         @map("period_id") @db.Uuid
+  type               ContractType
+  startDate          DateTime       @map("start_date") @db.Date
+  endDate            DateTime?      @map("end_date") @db.Date
+  probationDays      Int            @default(90) @map("probation_days") @db.SmallInt
+  noticeDaysEmployee Int            @default(30) @map("notice_days_employee") @db.SmallInt
+  noticeDaysEmployer Int            @default(60) @map("notice_days_employer") @db.SmallInt
+  documentId         String?        @map("document_id") @db.Uuid
+  status             ContractStatus @default(active)
+  renewedFromId      String?        @map("renewed_from_id") @db.Uuid
+  version            Int            @default(1)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy          String?        @map("created_by") @db.Uuid
+
+  employee    Employee         @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  period      EmploymentPeriod @relation(fields: [tenantId, employeeId, periodId], references: [tenantId, employeeId, id], onDelete: Restrict)
+  document    Document?        @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Restrict)
+  renewedFrom Contract?        @relation("ContractRenewal", fields: [tenantId, renewedFromId], references: [tenantId, id], onDelete: Restrict)
+  renewals    Contract[]       @relation("ContractRenewal")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId], map: "contract_active_key", where: raw("status = 'active'"))
+  @@map("contract")
+}
+
+/// The lifecycle and history timeline (MODULES E). Applying an event writes its effective-dated
+/// rows in one transaction; events needing approval wait for their workflow (D45).
+model EmployeeEvent {
+  tenantId           String              @map("tenant_id") @db.Uuid
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  employeeId         String              @map("employee_id") @db.Uuid
+  type               EmployeeEventType
+  effectiveDate      DateTime            @map("effective_date") @db.Date
+  /// What the event changes, validated by its Zod schema (schema_version).
+  payload            Json
+  schemaVersion      Int                 @default(1) @map("schema_version")
+  note               String?
+  status             EmployeeEventStatus @default(draft)
+  workflowInstanceId String?             @map("workflow_instance_id") @db.Uuid
+  requestedBy        String?             @map("requested_by") @db.Uuid
+  appliedAt          DateTime?           @map("applied_at") @db.Timestamptz
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+
+  employee Employee           @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  records  EmploymentRecord[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId], map: "employee_event_pending_key", where: raw("(status = ANY (ARRAY['pending'::employee_event_status, 'approved'::employee_event_status]))"))
+  @@index([tenantId, employeeId, effectiveDate])
+  @@map("employee_event")
+}
+
+/// Document categories (MODULES F). Saudi presets are copied into each tenant.
+model DocumentCategory {
+  tenantId        String              @map("tenant_id") @db.Uuid
+  id              String              @id @default(uuid(7)) @db.Uuid
+  code            String
+  nameAr          String              @map("name_ar")
+  nameEn          String              @map("name_en")
+  tracksExpiry    Boolean             @default(false) @map("tracks_expiry")
+  /// Days before expiry to remind; a reminder on the expiry day itself is always sent.
+  reminderOffsets Int[]               @map("reminder_offsets") @db.SmallInt
+  sensitivity     DocumentSensitivity @default(normal)
+  appliesTo       DocumentOwnerType   @default(employee) @map("applies_to")
+  presetCode      String?             @map("preset_code")
+  active          Boolean             @default(true)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  documents Document[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@map("document_category")
+}
+
+/// An employee's or a company's document; its files are versions. A request from HR is a
+/// document with no version yet (D46).
+model Document {
+  tenantId         String            @map("tenant_id") @db.Uuid
+  id               String            @id @default(uuid(7)) @db.Uuid
+  ownerType        DocumentOwnerType @map("owner_type")
+  employeeId       String?           @map("employee_id") @db.Uuid
+  companyId        String?           @map("company_id") @db.Uuid
+  categoryId       String            @map("category_id") @db.Uuid
+  title            String
+  number           String?
+  issueDate        DateTime?         @map("issue_date") @db.Date
+  expiryDate       DateTime?         @map("expiry_date") @db.Date
+  /// The expiry as entered in Umm al-Qura Hijri (YYYY-MM-DD), when entered that way (D25).
+  expiryHijri      String?           @map("expiry_hijri")
+  currentVersionId String?           @map("current_version_id") @db.Uuid
+  requestedAt      DateTime?         @map("requested_at") @db.Timestamptz
+  requestedBy      String?           @map("requested_by") @db.Uuid
+  requestNote      String?           @map("request_note")
+  deletedAt        DateTime?         @map("deleted_at") @db.Timestamptz
+  deletedReason    String?           @map("deleted_reason")
+  deletedBy        String?           @map("deleted_by") @db.Uuid
+  version          Int               @default(1)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy        String?           @map("created_by") @db.Uuid
+
+  category       DocumentCategory      @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  employee       Employee?             @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  company        Company?              @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  currentVersion DocumentVersion?      @relation("DocumentCurrentVersion", fields: [tenantId, currentVersionId], references: [tenantId, id], onDelete: Restrict)
+  versions       DocumentVersion[]     @relation("DocumentVersions")
+  reminders      DocumentReminderLog[]
+  contracts      Contract[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, employeeId])
+  @@index([tenantId, expiryDate])
+  @@map("document")
+}
+
+/// A file of a document. Append-only.
+model DocumentVersion {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  id         String   @id @default(uuid(7)) @db.Uuid
+  documentId String   @map("document_id") @db.Uuid
+  version    Int
+  fileId     String   @map("file_id") @db.Uuid
+  note       String?
+  uploadedBy String?  @map("uploaded_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  document  Document   @relation("DocumentVersions", fields: [tenantId, documentId], references: [tenantId, id], onDelete: Restrict)
+  file      FileObject @relation("DocumentVersionFile", fields: [tenantId, fileId], references: [tenantId, id], onDelete: Restrict)
+  currentOf Document[] @relation("DocumentCurrentVersion")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, documentId, version])
+  @@map("document_version")
+}
+
+/// One row per reminder sent: exactly one per document, expiry date and offset (MODULES F, AC2).
+model DocumentReminderLog {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  id         String   @id @default(uuid(7)) @db.Uuid
+  documentId String   @map("document_id") @db.Uuid
+  expiryDate DateTime @map("expiry_date") @db.Date
+  offsetDays Int      @map("offset_days") @db.SmallInt
+  sentAt     DateTime @default(now()) @map("sent_at") @db.Timestamptz
+
+  document Document @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, documentId, expiryDate, offsetDays])
+  @@map("document_reminder_log")
+}
+
+/// An Excel import (MODULES E): validated first (dry run), then committed all or nothing.
+model ImportBatch {
+  tenantId    String       @map("tenant_id") @db.Uuid
+  id          String       @id @default(uuid(7)) @db.Uuid
+  kind        String
+  fileId      String       @map("file_id") @db.Uuid
+  status      ImportStatus
+  /// Row count, errors by row, and what was created.
+  summary     Json         @default("{}")
+  createdBy   String?      @map("created_by") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  committedAt DateTime?    @map("committed_at") @db.Timestamptz
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  file   FileObject @relation("ImportFile", fields: [tenantId, fileId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("import_batch")
+}
+
+/// One row per probation reminder sent (MODULES E): exactly once per period, end date and
+/// offset, so an extension (a new end date) gets its own reminders.
+model ProbationReminderLog {
+  tenantId         String   @map("tenant_id") @db.Uuid
+  id               String   @id @default(uuid(7)) @db.Uuid
+  periodId         String   @map("period_id") @db.Uuid
+  probationEndDate DateTime @map("probation_end_date") @db.Date
+  offsetDays       Int      @map("offset_days") @db.SmallInt
+  sentAt           DateTime @default(now()) @map("sent_at") @db.Timestamptz
+
+  period EmploymentPeriod @relation(fields: [tenantId, periodId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, periodId, probationEndDate, offsetDays])
+  @@map("probation_reminder_log")
+}

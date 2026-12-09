@@ -29,6 +29,7 @@ import { enqueue } from "../outbox";
 import { invitationTenant } from "../platform/lookups";
 import { consume } from "../rate-limit";
 import { DomainError } from "../result";
+import { employeeTarget } from "./employees/access";
 import { departmentPath } from "./organization/scope";
 
 /** Invitation links stay valid for seven days. */
@@ -431,6 +432,112 @@ export async function inviteMember(
   }
 }
 
+/**
+ * Self-service access for an employee (D46): HR invites from the employee's record. The
+ * account gets the Employee role at the employee's company and is linked to the record (the
+ * self scope). Gated by employee.update on the employee; the role is still checked for
+ * escalation. Someone already in the tenant is linked at once instead of invited.
+ */
+export async function inviteEmployee(
+  db: DbClient,
+  ctx: TenantContext,
+  input: { employeeId: string; email: string },
+  appUrl: string,
+): Promise<{ invitationId: string | null; linked: boolean }> {
+  requirePermission(ctx, "employee.update");
+  await consume(db, "invitePerMember", ctx.membershipId);
+  try {
+    return await inTenant(db, ctx, async (tx) => {
+      const employee = await tx.employee.findFirst({
+        where: { tenantId: ctx.tenantId, id: input.employeeId, deletedAt: null },
+        select: { id: true, status: true },
+      });
+      if (!employee) throw new DomainError("NOT_FOUND");
+      const { target, position } = await employeeTarget(tx, ctx, employee.id);
+      requirePermission(ctx, "employee.update", target);
+      if (employee.status === "exited" || !position)
+        throw new DomainError("BUSINESS_RULE", "errors.employees.notEmployed");
+      if ((await tx.tenantMembership.count({ where: { tenantId: ctx.tenantId, employeeId: employee.id } })) > 0) {
+        throw new DomainError("BUSINESS_RULE", "errors.employees.alreadyLinked");
+      }
+      const role = await tx.role.findFirst({
+        where: { tenantId: ctx.tenantId, templateCode: "employee", active: true },
+        select: { id: true },
+      });
+      if (!role) throw new DomainError("BUSINESS_RULE", "errors.employees.noEmployeeRole");
+      const grant = {
+        roleId: role.id,
+        scope: { type: "company" as const, companyId: position.companyId },
+        includeSensitive: false,
+      };
+      const valid = await validateGrant(tx, ctx.tenantId, ctx.access, grant);
+
+      const existingUser = await tx.user.findUnique({ where: { email: input.email }, select: { id: true } });
+      const member = existingUser
+        ? await tx.tenantMembership.findFirst({
+            where: { tenantId: ctx.tenantId, userId: existingUser.id, status: "active", isSupportGrant: false },
+            select: { id: true, employeeId: true },
+          })
+        : null;
+      if (member) {
+        if (member.employeeId) throw new DomainError("BUSINESS_RULE", "errors.employees.memberLinkedElsewhere");
+        await tx.tenantMembership.update({
+          where: { id: member.id },
+          data: { employeeId: employee.id, updatedBy: ctx.userId, version: { increment: 1 } },
+        });
+        await tx.membershipRole.createMany({
+          data: [
+            {
+              tenantId: ctx.tenantId,
+              membershipId: member.id,
+              roleId: valid.roleId,
+              ...scopeColumns(grant.scope),
+              includeSensitive: false,
+              createdBy: ctx.userId,
+            },
+          ],
+          skipDuplicates: true,
+        });
+        await audit(tx, ctx, {
+          action: "membership.link_employee",
+          entityType: "membership",
+          entityId: member.id,
+          changes: { employeeId: [null, employee.id] },
+        });
+        return { invitationId: null, linked: true };
+      }
+
+      const { token, tokenHash } = newToken();
+      const invitation = await tx.invitation.create({
+        data: {
+          tenantId: ctx.tenantId,
+          email: input.email,
+          tokenHash,
+          roleGrants: [grant],
+          schemaVersion: INVITATION_GRANTS_SCHEMA_VERSION,
+          employeeId: employee.id,
+          invitedByMembershipId: ctx.membershipId,
+          expiresAt: new Date(ctx.now().getTime() + INVITATION_TTL_DAYS * 86_400_000),
+        },
+        select: { id: true },
+      });
+      await sendInvitationEmail(tx, ctx, { email: input.email, token, appUrl });
+      await audit(tx, ctx, {
+        action: "invitation.create",
+        entityType: "invitation",
+        entityId: invitation.id,
+        changes: { email: [null, input.email], employeeId: [null, employee.id], roleGrants: [null, [grant]] },
+      });
+      return { invitationId: invitation.id, linked: false };
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new DomainError("BUSINESS_RULE", "errors.members.alreadyInvited");
+    }
+    throw error;
+  }
+}
+
 /** Sends the invitation again with a fresh link and expiry; the old link stops working. */
 export async function resendInvitation(
   db: DbClient,
@@ -572,18 +679,40 @@ export async function acceptInvitation(
       roleIds: grants.map((g) => g.roleId),
       membershipId: existing?.id,
     });
+    // An employee's invitation (D46) links the account to the record, once.
+    if (inv.employeeId) {
+      const linked = await tx.tenantMembership.findFirst({
+        where: { tenantId: found.tenantId, employeeId: inv.employeeId },
+        select: { userId: true },
+      });
+      const employee = await tx.employee.findFirst({
+        where: { tenantId: found.tenantId, id: inv.employeeId, deletedAt: null, status: { not: "exited" } },
+        select: { id: true },
+      });
+      if (!employee || (linked && linked.userId !== input.user.id)) {
+        throw new DomainError("NOT_FOUND", "errors.invitations.invalid");
+      }
+    }
+    const existingEmployee = existing
+      ? (await tx.tenantMembership.findUniqueOrThrow({ where: { id: existing.id }, select: { employeeId: true } }))
+          .employeeId
+      : null;
+    if (inv.employeeId && existingEmployee && existingEmployee !== inv.employeeId) {
+      throw new DomainError("NOT_FOUND", "errors.invitations.invalid");
+    }
+    const link = inv.employeeId ? { employeeId: inv.employeeId } : {};
     let membershipId: string;
     if (existing) {
       membershipId = existing.id;
-      if (existing.status !== "active") {
+      if (existing.status !== "active" || (inv.employeeId && !existingEmployee)) {
         await tx.tenantMembership.update({
           where: { id: existing.id },
-          data: { status: "active", updatedBy: input.user.id, version: { increment: 1 } },
+          data: { status: "active", ...link, updatedBy: input.user.id, version: { increment: 1 } },
         });
       }
     } else {
       const created = await tx.tenantMembership.create({
-        data: { tenantId: found.tenantId, userId: input.user.id, status: "active", createdBy: input.user.id },
+        data: { tenantId: found.tenantId, userId: input.user.id, status: "active", ...link, createdBy: input.user.id },
         select: { id: true },
       });
       membershipId = created.id;
@@ -607,7 +736,7 @@ export async function acceptInvitation(
       action: "invitation.accept",
       entityType: "membership",
       entityId: membershipId,
-      changes: { invitationId: inv.id, roles: grants.map((g) => g.roleId) },
+      changes: { invitationId: inv.id, roles: grants.map((g) => g.roleId), employeeId: inv.employeeId },
     });
     return { slug: inv.tenant.slug };
   });

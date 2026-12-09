@@ -35,8 +35,12 @@ export function enabledSettingsAreas(ctx: TenantContext): SettingsArea[] {
   return SETTINGS_AREAS.filter((a) => ctx.access.enabledModules.has(SETTINGS_AREA_FEATURE[a] as FeatureCode));
 }
 
-function gate(ctx: TenantContext, area: SettingsArea) {
-  requirePermission(ctx, "company.settings.manage");
+function gate(
+  ctx: TenantContext,
+  area: SettingsArea,
+  code: "company.view" | "company.settings.manage" = "company.settings.manage",
+) {
+  requirePermission(ctx, code);
   requireFeature(ctx, SETTINGS_AREA_FEATURE[area] as FeatureCode);
 }
 
@@ -47,10 +51,10 @@ export async function listSettingsVersions(
   companyId: string,
   area: SettingsArea,
 ): Promise<{ today: string; versions: SettingsVersion[] }> {
-  gate(ctx, area);
+  gate(ctx, area, "company.view");
   return inTenant(db, ctx, async (tx) => {
     const company = await findCompany(tx, ctx.tenantId, companyId);
-    requirePermission(ctx, "company.settings.manage", companyTarget(company.id));
+    requirePermission(ctx, "company.view", companyTarget(company.id));
     const today = localDate(ctx.now(), company.timezone);
     const rows = await tx.companySettingVersion.findMany({
       where: { tenantId: ctx.tenantId, companyId: company.id, area },

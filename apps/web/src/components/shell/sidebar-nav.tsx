@@ -6,8 +6,10 @@ import {
   BellIcon,
   Building2Icon,
   ClipboardCheckIcon,
+  ContactRoundIcon,
   CreditCardIcon,
   DownloadIcon,
+  FileTextIcon,
   HistoryIcon,
   HouseIcon,
   KeyRoundIcon,
@@ -19,6 +21,7 @@ import {
   ScrollTextIcon,
   SettingsIcon,
   ShieldCheckIcon,
+  UserRoundIcon,
   UsersIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -44,6 +47,9 @@ const ICONS: Record<NavIcon, typeof HouseIcon> = {
   activity: ActivityIcon,
   organization: LandmarkIcon,
   orgChart: NetworkIcon,
+  employees: ContactRoundIcon,
+  documents: FileTextIcon,
+  me: UserRoundIcon,
 };
 
 /** Sidebar links. Active item: white text on teal-900 with a teal-300 start bar (DESIGN_SYSTEM §6). */

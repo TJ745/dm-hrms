@@ -6,6 +6,14 @@ export const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
 /** Objects removed per run; the rest wait for the next run. */
 export const PURGE_BATCH = 500;
 
+/** Every place a file can be referenced from (logos, photos, document versions, imports). */
+const REFERENCED = [
+  { companyLogoOf: { some: {} } },
+  { employeePhotoOf: { some: {} } },
+  { documentVersions: { some: {} } },
+  { importBatches: { some: {} } },
+];
+
 export type CleanupSummary = { abandoned: number; purged: number; kept: number; failed: number };
 
 /**
@@ -22,10 +30,10 @@ export async function cleanupFiles(db: DbClient, storage: Storage, now = new Dat
   // A deleted file that is still referenced is left alone, and is excluded from the batch so it
   // can never crowd out purgeable files; `kept` counts them so the log shows the anomaly.
   const kept = await db.fileObject.count({
-    where: { state: "deleted", purgedAt: null, companyLogoOf: { some: {} } },
+    where: { state: "deleted", purgedAt: null, OR: REFERENCED },
   });
   const files = await db.fileObject.findMany({
-    where: { state: "deleted", purgedAt: null, companyLogoOf: { none: {} } },
+    where: { state: "deleted", purgedAt: null, NOT: { OR: REFERENCED } },
     select: { id: true, storageKey: true },
     orderBy: { createdAt: "asc" },
     take: PURGE_BATCH,

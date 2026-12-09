@@ -155,7 +155,10 @@
     "export": "تصدير البيانات",
     "supportAccess": "وصول الدعم",
     "organization": "الهيكل التنظيمي",
-    "orgChart": "المخطط التنظيمي"
+    "orgChart": "المخطط التنظيمي",
+    "me": "ملفي",
+    "employees": "الموظفون",
+    "documents": "الوثائق"
   },
   "shell": {
     "skipToContent": "انتقل إلى المحتوى الرئيسي",
@@ -348,11 +351,15 @@
       "tenant_settings_manage": "إدارة إعدادات مساحة العمل",
       "tenant_billing_manage": "إدارة الفوترة والباقة",
       "tenant_data_export": "تصدير كل بيانات مساحة العمل",
+      "company_view": "عرض ملفات الشركات وإعداداتها",
       "company_profile_manage": "إدارة ملفات الشركات",
       "company_settings_manage": "إدارة إعدادات الشركات",
+      "branch_view": "عرض الفروع والمواقع",
       "branch_manage": "إدارة الفروع والمواقع",
       "kiosk_manage": "إدارة محطات رمز QR",
+      "org_structure_view": "عرض الأقسام والفرق والوظائف",
       "org_structure_manage": "إدارة الأقسام والفرق",
+      "org_calendar_view": "عرض تقويمات العمل والعطلات",
       "org_calendar_manage": "إدارة تقويمات العمل والعطلات",
       "org_chart_view": "عرض الهيكل التنظيمي",
       "user_view": "عرض الأعضاء",
@@ -511,7 +518,13 @@
     "onBehalfOf": "(نيابة عن {name})",
     "subjects": {
       "unknown": "طلب",
-      "test_subject": "طلب تجريبي"
+      "test_subject": "طلب تجريبي",
+      "employee_confirmation": "طلب تثبيت موظف",
+      "employee_probation_extension": "طلب تمديد فترة التجربة",
+      "employee_promotion": "طلب ترقية",
+      "employee_transfer": "طلب نقل موظف",
+      "employee_resignation": "طلب استقالة",
+      "employee_termination": "طلب إنهاء خدمة"
     },
     "statuses": {
       "pending": "قيد الانتظار",
@@ -547,6 +560,16 @@
         "requestRejected": "رُفض {subject}.",
         "changesRequested": "طُلبت تعديلات على {subject}.",
         "requestCancelled": "سُحب {subject} الذي كنت ستعتمده."
+      },
+      "documents": {
+        "expiring": "تنتهي {title} ({categoryAr}) الخاصة بـ{ownerAr} في {expiryDate}: {days, plural, zero {اليوم} one {بقي يوم واحد} two {بقي يومان} few {بقيت # أيام} many {بقي # يومًا} other {بقي # يوم}}.",
+        "expiresToday": "تنتهي {title} ({categoryAr}) الخاصة بـ{ownerAr} اليوم.",
+        "expired": "انتهت {title} ({categoryAr}) الخاصة بـ{ownerAr} في {expiryDate}.",
+        "requested": "طلبت منك الموارد البشرية رفع: {title}.",
+        "requestFulfilled": "رُفعت الوثيقة التي طلبتها: {title}."
+      },
+      "employees": {
+        "probationEnding": "تنتهي فترة تجربة {employeeAr} في {probationEndDate}."
       }
     }
   },
@@ -690,7 +713,22 @@
       "salaryBand": "لا يمكن أن يقل الحد الأعلى عن الحد الأدنى.",
       "holidayLength": "لا تتجاوز العطلة 31 يومًا.",
       "logoType": "ارفع صورة بصيغة PNG أو JPG.",
-      "logoSize": "الحد الأقصى لحجم الشعار 2 ميغابايت."
+      "logoSize": "الحد الأقصى لحجم الشعار 2 ميغابايت.",
+      "nationalId": "أدخل رقم هوية وطنية صحيحًا من 10 أرقام يبدأ بـ1.",
+      "iqama": "أدخل رقم إقامة صحيحًا من 10 أرقام يبدأ بـ2.",
+      "identityNumber": "استخدم من 4 إلى 20 حرفًا ورقمًا.",
+      "iban": "أدخل رقم آيبان سعوديًا صحيحًا: SA يليه 22 رقمًا.",
+      "phone": "أدخل رقم هاتف من 8 إلى 15 رقمًا، ويمكن أن يبدأ بـ+.",
+      "nationality": "اختر الجنسية.",
+      "hijriDate": "أدخل تاريخًا هجريًا صحيحًا بصيغة سنة-شهر-يوم، مثل 1447-09-12.",
+      "endDateRequired": "يحتاج العقد محدد المدة إلى تاريخ انتهاء.",
+      "categoryCode": "استخدم من 2 إلى 40 حرفًا إنجليزيًا صغيرًا أو رقمًا أو شرطة سفلية، يبدأ بحرف.",
+      "reminderOffsets": "أدخل حتى 6 أعداد من الأيام بين 1 و365، مفصولة بفواصل.",
+      "documentType": "ارفع ملف PDF أو JPG أو PNG.",
+      "documentSize": "يجب ألا يتجاوز حجم الملف 20 ميجابايت.",
+      "importType": "ارفع مصنف Excel (‎.xlsx).",
+      "importSize": "يجب ألا يتجاوز حجم المصنف 5 ميجابايت.",
+      "birthDate": "يجب أن يسبق تاريخ الميلاد تاريخ التعيين."
     },
     "unauthenticated": "انتهت جلستك. سجّل الدخول مرة أخرى.",
     "notFound": "لم نجد ما تبحث عنه. ربما حُذف، أو ليست لديك صلاحية الوصول إليه.",
@@ -744,7 +782,8 @@
       "adminUsers": "تسمح خطتك بـ {limit, plural, one {مستخدم إداري واحد} two {مستخدمَين إداريَّين} few {# مستخدمين إداريين} many {# مستخدمًا إداريًا} other {# مستخدم إداري}}. رقِّ خطتك أو أزل دورًا إداريًا أولًا.",
       "companies": "تسمح باقتك بـ{limit, plural, one {شركة واحدة} two {شركتين} few {# شركات} many {# شركة} other {# شركة}}. رقِّ باقتك أو أوقف شركة أولًا.",
       "branches": "تسمح باقتك بـ{limit, plural, one {فرع واحد} two {فرعين} few {# فروع} many {# فرعًا} other {# فرع}}. رقِّ باقتك أو أوقف فرعًا أولًا.",
-      "storage": "امتلأت مساحة تخزين الملفات في باقتك ({limit} غيغابايت). رقِّ باقتك أو احذف ملفات أولًا."
+      "storage": "امتلأت مساحة تخزين الملفات في باقتك ({limit} غيغابايت). رقِّ باقتك أو احذف ملفات أولًا.",
+      "employees": "تسمح باقتك بـ{limit, plural, one {موظف واحد} two {موظفَين} few {# موظفين} many {# موظفًا} other {# موظف}}. رقِّ باقتك أو أنهِ خدمة موظف أولًا."
     },
     "billing": {
       "downgradeBlocked": "استخدامك يتجاوز حدود تلك الخطة ({items}). قلّله أولًا.",
@@ -777,7 +816,9 @@
     },
     "files": {
       "notUploaded": "لم يصل الملف. حاول رفعه مرة أخرى.",
-      "typeMismatch": "الملف ليس صورة PNG أو JPG حقيقية. اختر ملفًا آخر."
+      "typeMismatch": "الملف ليس صورة PNG أو JPG حقيقية. اختر ملفًا آخر.",
+      "documentMismatch": "الملف ليس PDF أو JPG أو PNG فعليًا. اختر ملفًا آخر.",
+      "importMismatch": "الملف ليس مصنف Excel فعليًا (‎.xlsx). اختر ملفًا آخر."
     },
     "settings": {
       "pastDate": "اختر تاريخ اليوم أو تاريخًا لاحقًا. لا يمكن تغيير الإعدادات السارية.",
@@ -808,6 +849,51 @@
     "holiday": {
       "overlap": "تتداخل هذه التواريخ مع «{nameAr}». غيّر التواريخ أو احذف تلك العطلة.",
       "wrongYear": "يجب أن تبدأ كل عطلة في السنة المختارة."
+    },
+    "employees": {
+      "alreadyLeaving": "سُجّل خروج لهذا الموظف من قبل.",
+      "alreadyLinked": "لهذا الموظف حساب من قبل.",
+      "bankDateOrder": "يجب أن يبدأ الحساب الجديد بعد بداية الحساب الحالي.",
+      "beforeHire": "لا يمكن أن يسبق التاريخ تاريخ التعيين.",
+      "confirmationDate": "اختر تاريخًا بعد تاريخ التعيين ولا يتجاوز اليوم التالي لنهاية فترة التجربة.",
+      "contractDateOrder": "يجب أن يبدأ العقد الجديد بعد بداية العقد الحالي.",
+      "duplicate": "يحمل موظف آخر هذا الرقم. حاول مرة أخرى.",
+      "eventPending": "يوجد طلب لهذا الموظف بانتظار الموافقة.",
+      "extensionDate": "يجب أن تكون النهاية الجديدة بعد النهاية الحالية لفترة التجربة.",
+      "identityTaken": "يحمل موظف آخر رقم الهوية هذا.",
+      "laterChange": "يوجد تغيير لاحق مخطط له. اسحبه أولًا.",
+      "managerCycle": "هذا المدير يتبع الموظف مباشرة أو عبر آخرين. اختر شخصًا آخر.",
+      "memberLinkedElsewhere": "العضو صاحب هذا البريد مرتبط بموظف آخر.",
+      "noEmployeeRole": "دور «موظف» غير موجود. استعده من صفحة الأدوار أولًا.",
+      "notEmployed": "يمكن دعوة الموظف الحالي فقط.",
+      "notExited": "لا يُعاد تعيين إلا موظف ترك العمل، ومن تاريخ بعد خروجه.",
+      "notInCompany": "اختر شخصًا يعمل في هذه الشركة اليوم.",
+      "notOnProbation": "هذا الموظف ليس في فترة التجربة.",
+      "notWithdrawable": "يمكن سحب الترقية أو النقل الذي لم يبدأ بعد فقط.",
+      "outsidePeriod": "يجب أن يقع التاريخ ضمن فترة العمل الحالية.",
+      "placementInvalid": "اختر عنصرًا نشطًا من الشركة نفسها.",
+      "probationTooLong": "لا يمكن أن تتجاوز فترة التجربة {max} يومًا إجمالًا.",
+      "sameDateChange": "يبدأ تغيير آخر في هذا التاريخ. اختر تاريخًا آخر."
+    },
+    "documents": {
+      "categoryCodeTaken": "تستخدم فئة أخرى هذا الرمز.",
+      "categoryInUse": "توجد وثائق في هذه الفئة، فلا يمكن نقلها بين الموظفين والشركات."
+    },
+    "import": {
+      "bankNotAllowed": "لا يمكنك إضافة بيانات بنكية. اترك أعمدة البنك فارغة.",
+      "changedSinceValidation": "تغيّر شيء منذ الفحص. افحص الملف مرة أخرى.",
+      "duplicateInFile": "تتكرر هذه القيمة في أكثر من صف.",
+      "empty": "لا يحتوي المصنف على صفوف موظفين.",
+      "identityNotAllowed": "لا يمكنك إضافة بيانات الهوية. اترك أعمدة الهوية فارغة.",
+      "missingColumns": "توجد أعمدة مطلوبة ناقصة. ابدأ من النموذج.",
+      "notValidated": "افحص الملف مرة أخرى قبل إنشاء الموظفين.",
+      "numberTaken": "يحمل موظف آخر هذا الرقم.",
+      "outOfScope": "لا يمكنك إضافة موظفين إلى هذا الفرع أو القسم.",
+      "positionDepartment": "الوظيفة تابعة لقسم آخر.",
+      "tooManyRows": "استورد 2000 موظف كحد أقصى في الملف الواحد.",
+      "unknownCode": "لا يوجد عنصر نشط بهذا الرمز.",
+      "unknownManager": "لا يوجد موظف حالي في الشركة بهذا الرقم.",
+      "unreadable": "تعذّرت قراءة المصنف. احفظه مجددًا بصيغة ‎.xlsx انطلاقًا من النموذج."
     }
   },
   "email": {
@@ -869,6 +955,18 @@
     "support_access_requested": {
       "subject": "فريق دعم Dm HR يطلب الوصول إلى {tenantName}",
       "body": "يطلب {requesterName} من فريق دعم Dm HR وصولًا مؤقتًا إلى {tenantName} لمدة {hours} ساعة.\n\nالسبب: {reason}\n\nلن يحدث شيء ما لم توافق. وصول الدعم للقراءة فقط، وتُسجَّل كل صفحة يطّلع عليها، ويمكنك إنهاؤه في أي وقت:\n{link}"
+    },
+    "document_expiring": {
+      "subject": "تنتهي {title} الخاصة بـ{ownerAr} في {expiryDate}",
+      "body": "تنتهي {title} ({categoryAr}) الخاصة بـ{ownerAr} في {expiryDate}، خلال {days} أيام.\n\nجدّدها وارفع النسخة الجديدة في Dm HR:\n{link}"
+    },
+    "document_expired": {
+      "subject": "انتهت {title} الخاصة بـ{ownerAr}",
+      "body": "انتهت {title} ({categoryAr}) الخاصة بـ{ownerAr} في {expiryDate}.\n\nارفع النسخة المجدّدة في Dm HR:\n{link}"
+    },
+    "probation_ending": {
+      "subject": "تنتهي فترة تجربة {employeeAr} في {probationEndDate}",
+      "body": "تنتهي فترة تجربة {employeeAr} في {probationEndDate}.\n\nثبّت الموظف أو مدّد فترة التجربة قبل ذلك:\n{link}"
     }
   },
   "billing": {
@@ -1895,12 +1993,55 @@
     },
     "chart": {
       "title": "المخطط التنظيمي",
-      "description": "الأقسام والفرق. يظهر الأشخاص والمديرون هنا بعد إضافة الموظفين.",
+      "description": "الأقسام والفرق، أو من يتبع لمن في تاريخ محدد.",
       "companiesLabel": "الشركات",
       "treeLabel": "أقسام {company}",
       "emptyTitle": "لا شيء لعرضه بعد",
-      "emptyBody": "تظهر الأقسام هنا بعد إضافتها."
-    }
+      "emptyBody": "تظهر الأقسام هنا بعد إضافتها.",
+      "viewLabel": "طريقة العرض",
+      "viewStructure": "الأقسام",
+      "viewPeople": "الأشخاص",
+      "peopleDescription": "من كان يتبع من في تاريخ معيّن.",
+      "asOf": "في تاريخ",
+      "show": "عرض",
+      "noPeople": "لم يعمل أحد في هذه الشركة في ذلك التاريخ",
+      "peopleLabel": "موظفو {company}",
+      "peopleCount": "{count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}}",
+      "filtersLabel": "تاريخ المخطط وعوامل التصفية",
+      "department": "القسم",
+      "allDepartments": "كل الأقسام",
+      "branch": "الفرع",
+      "allBranches": "كل الفروع",
+      "search": "الاسم أو الرقم الوظيفي",
+      "noMatches": "لا أحد في هذا المخطط يطابق عوامل التصفية"
+    },
+    "heads": {
+      "hint": "اختر شخصًا يعمل في هذه الشركة اليوم.",
+      "none": "لا أحد",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "saved": "تم الحفظ.",
+      "branch": {
+        "set": "مدير الفرع",
+        "title": "مدير «{name}»",
+        "label": "مدير الفرع",
+        "shown": "مدير الفرع: {name}",
+        "empty": "لا يوجد مدير للفرع."
+      },
+      "department": {
+        "set": "رئيس القسم",
+        "title": "رئيس «{name}»",
+        "label": "رئيس القسم",
+        "shown": "الرئيس: {name}"
+      },
+      "team": {
+        "set": "قائد الفريق",
+        "title": "قائد «{name}»",
+        "label": "قائد الفريق",
+        "shown": "القائد: {name}"
+      }
+    },
+    "readOnly": "يمكنك الاطلاع على هذه البيانات. يحتاج تعديلها إلى صلاحية إدارة ملف الشركة."
   },
   "setup": {
     "title": "إعداد مساحة العمل",
@@ -1945,5 +2086,682 @@
     "restoreBody": "تظهر في الصفحة الرئيسية حتى تكتمل كل الخطوات.",
     "restored": "ظهرت القائمة.",
     "saving": "جارٍ الحفظ…"
+  },
+  "me": {
+    "title": "ملفي",
+    "documentsTitle": "وثائقي",
+    "tabsLabel": "صفحاتي",
+    "tabs": {
+      "profile": "الملف",
+      "documents": "الوثائق"
+    },
+    "number": "الرقم الوظيفي",
+    "readOnly": "لتعديل بياناتك، تواصل مع الموارد البشرية.",
+    "notLinked": "حسابك غير مرتبط بسجل موظف",
+    "notLinkedBody": "اطلب من الموارد البشرية دعوتك من سجلك الوظيفي.",
+    "noDocuments": "لا توجد لديك وثائق بعد.",
+    "requestedNotice": "{count, plural, one {طلبت منك الموارد البشرية رفع وثيقة واحدة.} two {طلبت منك الموارد البشرية رفع وثيقتين.} few {طلبت منك الموارد البشرية رفع # وثائق.} many {طلبت منك الموارد البشرية رفع # وثيقة.} other {طلبت منك الموارد البشرية رفع # وثيقة.}}"
+  },
+  "employees": {
+    "title": "الموظفون",
+    "description": "كل من يعمل في الشركات التي يمكنك الاطلاع عليها.",
+    "hireAction": "تعيين",
+    "importAction": "استيراد من Excel",
+    "filters": "تصفية الموظفين",
+    "search": "بحث",
+    "searchHint": "الاسم أو الرقم",
+    "all": "الكل",
+    "statusCurrent": "الموظفون الحاليون",
+    "filter": "تصفية",
+    "count": "{count, plural, zero {لا يوجد موظفون} one {موظف واحد} two {موظفان} few {# موظفين} many {# موظفًا} other {# موظف}}",
+    "empty": "لا يوجد موظفون بعد",
+    "emptyBody": "عيّن أول موظف أو استورد الموظفين من Excel.",
+    "emptyFiltered": "لا يوجد موظفون يطابقون هذه التصفية",
+    "team": "فريقك",
+    "back": "كل الموظفين",
+    "tabsLabel": "سجل الموظف",
+    "photoAlt": "صورة {name}",
+    "actions": "الإجراءات",
+    "tabs": {
+      "profile": "الملف",
+      "employment": "التوظيف",
+      "family": "الأسرة وجهات الاتصال",
+      "documents": "الوثائق"
+    },
+    "statuses": {
+      "pre_boarding": "يبدأ قريبًا",
+      "probation": "في فترة التجربة",
+      "active": "على رأس العمل",
+      "on_notice": "في فترة الإشعار",
+      "exited": "ترك العمل"
+    },
+    "genders": {
+      "male": "ذكر",
+      "female": "أنثى"
+    },
+    "maritalStatuses": {
+      "single": "أعزب",
+      "married": "متزوج",
+      "divorced": "مطلق",
+      "widowed": "أرمل"
+    },
+    "employmentTypes": {
+      "full_time": "دوام كامل",
+      "part_time": "دوام جزئي",
+      "temporary": "مؤقت"
+    },
+    "contractTypes": {
+      "open_ended": "غير محدد المدة",
+      "fixed_term": "محدد المدة"
+    },
+    "identityTypes": {
+      "national_id": "الهوية الوطنية",
+      "iqama": "الإقامة",
+      "passport": "جواز السفر",
+      "border_number": "رقم الحدود",
+      "visa": "التأشيرة"
+    },
+    "exitTypes": {
+      "resignation": "استقالة",
+      "termination": "إنهاء خدمة",
+      "termination_art80": "إنهاء خدمة وفق المادة 80",
+      "contract_expiry": "انتهاء العقد",
+      "mutual_agreement": "اتفاق الطرفين",
+      "death": "وفاة",
+      "disability": "عجز",
+      "other": "أخرى"
+    },
+    "eventTypes": {
+      "hire": "تعيين",
+      "confirmation": "تثبيت بعد التجربة",
+      "probation_extension": "تمديد فترة التجربة",
+      "promotion": "ترقية",
+      "transfer": "نقل",
+      "salary_change": "تعديل الراتب",
+      "resignation": "استقالة",
+      "termination": "إنهاء خدمة",
+      "rehire": "إعادة تعيين",
+      "profile_change": "تعديل البيانات"
+    },
+    "eventStatuses": {
+      "draft": "مسودة",
+      "pending": "بانتظار الموافقة",
+      "approved": "موافق عليه",
+      "applied": "مُنفَّذ",
+      "rejected": "مرفوض",
+      "cancelled": "مسحوب"
+    },
+    "fields": {
+      "employee": "الموظف",
+      "employeeNumber": "الرقم",
+      "name": "الاسم",
+      "nameAr": "الاسم بالعربية",
+      "nameEn": "الاسم بالإنجليزية",
+      "nameParts": {
+        "first": "الاسم الأول",
+        "father": "اسم الأب",
+        "grandfather": "اسم الجد",
+        "family": "اسم العائلة"
+      },
+      "gender": "الجنس",
+      "birthDate": "تاريخ الميلاد",
+      "maritalStatus": "الحالة الاجتماعية",
+      "nationality": "الجنسية",
+      "mobile": "الجوال",
+      "mobileHint": "مثل ‎+966 5X XXX XXXX",
+      "workEmail": "بريد العمل",
+      "personalEmail": "البريد الشخصي",
+      "address": "العنوان",
+      "siRegisteredOn": "تاريخ التسجيل في التأمينات",
+      "siRegisteredOnHint": "تاريخ أول تسجيل للموظف في التأمينات الاجتماعية.",
+      "notSet": "غير محدد",
+      "none": "لا يوجد",
+      "status": "الحالة",
+      "company": "الشركة",
+      "branch": "الفرع",
+      "department": "القسم",
+      "team": "الفريق",
+      "position": "الوظيفة",
+      "designation": "المسمى الوظيفي",
+      "grade": "الدرجة",
+      "category": "فئة الموظف",
+      "manager": "المدير المباشر",
+      "employmentType": "نوع التوظيف",
+      "workCalendar": "تقويم العمل",
+      "calendarDefault": "الافتراضي للفرع أو الشركة",
+      "numberPreview": "الرقم الوظيفي التالي هو {number}.",
+      "hireDate": "تاريخ التعيين",
+      "probationEndDate": "نهاية فترة التجربة",
+      "noticeGivenOn": "تاريخ الإشعار",
+      "lastWorkingDay": "آخر يوم عمل",
+      "exitDate": "تاريخ الخروج",
+      "exitType": "نوع الخروج",
+      "exitReason": "سبب الخروج",
+      "contractType": "نوع العقد",
+      "contractEndDate": "تاريخ انتهاء العقد",
+      "probationDays": "فترة التجربة (بالأيام)",
+      "probationDaysHint": "حتى 90 يومًا، و0 لعدم وجودها. يمكن تمديدها إلى 180 يومًا إجمالًا.",
+      "noticeDaysEmployee": "مدة إشعار الموظف (بالأيام)",
+      "noticeDaysEmployer": "مدة إشعار صاحب العمل (بالأيام)",
+      "identityType": "وثيقة الهوية",
+      "identityNumber": "الرقم",
+      "issueDate": "تاريخ الإصدار",
+      "expiry": "الانتهاء",
+      "expiryCalendar": "تقويم تاريخ الانتهاء",
+      "calendars": {
+        "gregorian": "ميلادي",
+        "hijri": "هجري"
+      },
+      "expiryDate": "تاريخ الانتهاء",
+      "expiryHijri": "تاريخ الانتهاء (هجري)",
+      "expiryHijriHint": "سنة-شهر-يوم بتقويم أم القرى، مثل 1447-09-12.",
+      "hijriSuffix": "هـ"
+    },
+    "hire": {
+      "title": "تعيين موظف",
+      "description": "يُمنح الرقم الوظيفي من تسلسل الشركة عند الحفظ.",
+      "job": "الوظيفة",
+      "hireDateHint": "أول يوم عمل.",
+      "contract": "العقد",
+      "person": "البيانات الشخصية",
+      "identity": "وثيقة الهوية",
+      "identityHint": "اختياري: الهوية الوطنية للسعوديين، وإلا فالإقامة. يمكنك إضافة غيرها لاحقًا.",
+      "submit": "تعيين الموظف",
+      "submitting": "جارٍ الحفظ…",
+      "noCompany": "لا توجد شركة للتعيين فيها",
+      "noCompanyBody": "أضف شركة بفرع وقسم أولًا."
+    },
+    "record": {
+      "work": "العمل",
+      "workSince": "في هذه الوظيفة منذ",
+      "noPlace": "لا توجد وظيفة حالية.",
+      "personal": "البيانات الشخصية",
+      "limitedNote": "تطّلع على هذا الموظف بصفتك مديره: بيانات الوظيفة فقط.",
+      "edit": "تعديل",
+      "editTitle": "تعديل البيانات الشخصية",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "saved": "حُفظت البيانات."
+    },
+    "photo": {
+      "title": "الصورة",
+      "upload": "رفع صورة",
+      "replace": "استبدال الصورة",
+      "hint": "PNG أو JPG، حتى 2 ميجابايت.",
+      "uploading": "جارٍ الرفع…",
+      "uploaded": "حُفظت الصورة.",
+      "uploadFailed": "لم يكتمل الرفع. حاول مرة أخرى."
+    },
+    "identity": {
+      "title": "وثائق الهوية",
+      "description": "تُحفظ الهوية الوطنية والإقامة وجواز السفر والتأشيرة كوثائق أيضًا، فيُتابَع تاريخ انتهائها.",
+      "empty": "لا توجد وثائق هوية بعد.",
+      "add": "إضافة",
+      "addTitle": "إضافة وثيقة هوية",
+      "renew": "تجديد",
+      "renewTitle": "تجديد {type}",
+      "renewHint": "تحل البيانات الجديدة محل الحالية، وتبقى القديمة في السجل.",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "saved": "حُفظت وثيقة الهوية.",
+      "retire": "إزالة",
+      "retireTitle": "إزالة {type}؟",
+      "retireBody": "لن تظهر كوثيقة حالية، ويبقى سجلها محفوظًا.",
+      "retiring": "جارٍ الإزالة…",
+      "retired": "أُزيلت وثيقة الهوية."
+    },
+    "bank": {
+      "title": "الحساب البنكي",
+      "empty": "لا يوجد حساب بنكي بعد.",
+      "add": "حساب جديد",
+      "addTitle": "حساب بنكي جديد",
+      "addHint": "يُحوَّل الراتب إلى الحساب الجديد من تاريخ بدايته، وينتهي الحساب السابق في اليوم الذي قبله.",
+      "bankName": "البنك",
+      "iban": "الآيبان",
+      "ibanHint": "SA يليه 22 رقمًا. تُتجاهل المسافات.",
+      "accountHolder": "صاحب الحساب",
+      "effectiveFrom": "من",
+      "status": "الحالة",
+      "current": "الحالي",
+      "scheduled": "مجدول",
+      "previous": "سابق",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "saved": "حُفظ الحساب البنكي."
+    },
+    "invite": {
+      "section": "الخدمة الذاتية",
+      "trigger": "دعوة",
+      "title": "دعوة إلى الخدمة الذاتية",
+      "description": "يتلقى الموظف بريدًا لإنشاء حساب يُربط بهذا السجل ويُمنح دور «موظف».",
+      "email": "البريد الإلكتروني",
+      "send": "إرسال الدعوة",
+      "sending": "جارٍ الإرسال…",
+      "sent": "أُرسلت الدعوة.",
+      "linked": "لهذا الموظف حساب، ويمكنه الاطلاع على ملفه ووثائقه.",
+      "pending": "أُرسلت دعوة ولم تُقبل بعد.",
+      "none": "لا يوجد حساب لهذا الموظف بعد."
+    },
+    "lifecycle": {
+      "confirm": "تثبيت",
+      "confirmTitle": "تثبيت الموظف",
+      "confirmHint": "تنتهي فترة التجربة في اليوم السابق للتاريخ الذي تختاره. يُرسل الطلب للموافقة.",
+      "confirmDate": "التثبيت اعتبارًا من",
+      "extend": "تمديد التجربة",
+      "extendTitle": "تمديد فترة التجربة",
+      "extendHint": "تنتهي فترة التجربة حاليًا في {date}. لا يمكن أن تتجاوز 180 يومًا إجمالًا.",
+      "newEndDate": "النهاية الجديدة لفترة التجربة",
+      "exit": "تسجيل خروج",
+      "exitTitle": "استقالة أو إنهاء خدمة",
+      "exitHint": "يُرسل الطلب للموافقة، ويترك الموظف العمل في تاريخ الخروج.",
+      "exitKind": "النوع",
+      "kinds": {
+        "resignation": "استقالة",
+        "termination": "إنهاء خدمة"
+      },
+      "exitType": "نوع الخروج",
+      "noticeGivenOn": "تاريخ الإشعار",
+      "lastWorkingDay": "آخر يوم عمل",
+      "exitDate": "تاريخ الخروج",
+      "exitDateHint": "آخر يوم في الخدمة.",
+      "reason": "السبب",
+      "note": "ملاحظة",
+      "submitForApproval": "إرسال للموافقة",
+      "submitting": "جارٍ الإرسال…",
+      "submitted": "أُرسل للموافقة.",
+      "pendingNotice": "طلب «{type}» بانتظار الموافقة.",
+      "viewRequest": "عرض الطلب",
+      "change": "ترقية أو نقل",
+      "changeTitle": "ترقية أو نقل",
+      "changeHint": "بعد الاعتماد يبدأ سجل توظيف جديد في التاريخ الذي تختاره، وينتهي الحالي في اليوم السابق.",
+      "changeType": "التغيير",
+      "types": {
+        "promotion": "ترقية",
+        "transfer": "نقل"
+      },
+      "effectiveDate": "اعتبارًا من",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "withdraw": "سحب",
+      "withdrawTitle": "سحب هذا التغيير؟",
+      "withdrawBody": "يُلغى التغيير المخطط له ويستمر التوظيف الحالي.",
+      "withdrawing": "جارٍ السحب…",
+      "withdrawn": "سُحب التغيير.",
+      "rehire": "إعادة تعيين",
+      "rehireTitle": "إعادة تعيين الموظف",
+      "rehireHint": "تبدأ فترة توظيف جديدة في التاريخ الذي تختاره، وتبقى الفترات السابقة محفوظة.",
+      "rehireDate": "تاريخ إعادة التعيين",
+      "rehired": "أُعيد تعيين الموظف."
+    },
+    "history": {
+      "title": "سجل التوظيف",
+      "description": "كل وظيفة من تاريخ بدايتها.",
+      "from": "من",
+      "to": "إلى",
+      "current": "الحالية",
+      "scheduled": "مخطط لها",
+      "events": "التغييرات والطلبات",
+      "noEvents": "لا توجد تغييرات بعد.",
+      "effective": "التاريخ",
+      "event": "التغيير"
+    },
+    "contracts": {
+      "title": "العقود",
+      "empty": "لا توجد عقود.",
+      "startDate": "تاريخ البداية",
+      "notice": "الإشعار (بالأيام)",
+      "noticeDays": "الموظف {employee} · صاحب العمل {employer}",
+      "statuses": {
+        "active": "الحالي",
+        "renewed": "مجدَّد",
+        "ended": "منتهٍ"
+      },
+      "renew": "تجديد العقد",
+      "renewTitle": "تجديد العقد",
+      "renewHint": "يحل العقد الجديد محل الحالي من تاريخ بدايته، ويبقى الحالي في السجل.",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "saved": "حُفظ العقد."
+    },
+    "family": {
+      "contacts": "جهات الاتصال في الطوارئ",
+      "dependants": "المرافقون والتابعون",
+      "noContacts": "لا توجد جهات اتصال بعد.",
+      "noDependants": "لا يوجد تابعون بعد.",
+      "addContact": "إضافة جهة اتصال",
+      "addContactTitle": "إضافة جهة اتصال للطوارئ",
+      "editContactTitle": "تعديل جهة الاتصال",
+      "addDependant": "إضافة تابع",
+      "addDependantTitle": "إضافة تابع",
+      "editDependantTitle": "تعديل بيانات التابع",
+      "edit": "تعديل",
+      "name": "الاسم",
+      "nameAr": "الاسم بالعربية",
+      "nameEn": "الاسم بالإنجليزية",
+      "relationship": "صلة القرابة",
+      "phone": "الهاتف",
+      "primary": "الأساسية",
+      "birthDate": "تاريخ الميلاد",
+      "identityNumber": "رقم الهوية",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "saved": "تم الحفظ.",
+      "remove": "إزالة",
+      "removeTitle": "إزالة «{name}»؟",
+      "removeBody": "لا يمكن التراجع عن ذلك.",
+      "removing": "جارٍ الإزالة…",
+      "removed": "تمت الإزالة."
+    },
+    "events": {
+      "title": "تغيير في التوظيف",
+      "back": "التوظيف",
+      "approval": "سجل الموافقة",
+      "details": "التفاصيل",
+      "effectiveDate": "اعتبارًا من",
+      "previousEnd": "نهاية التجربة السابقة",
+      "newEnd": "النهاية الجديدة لفترة التجربة",
+      "note": "ملاحظة"
+    },
+    "exit": {
+      "noticeGivenOn": "تاريخ الإشعار",
+      "lastWorkingDay": "آخر يوم عمل",
+      "exitDate": "تاريخ الخروج",
+      "exitType": "نوع الخروج",
+      "reason": "السبب"
+    },
+    "import": {
+      "title": "استيراد الموظفين",
+      "description": "تُفحص كل الصفوف أولًا، ولا يُحفظ شيء حتى تصح جميعها، ثم يُنشأ كل الموظفين دفعة واحدة.",
+      "back": "كل الموظفين",
+      "noCompany": "لا توجد شركة للاستيراد إليها",
+      "step1": "نزّل النموذج واملأ صفًا لكل موظف.",
+      "template": "تنزيل النموذج",
+      "step2": "الأعمدة المطلوبة: {columns}. تُحدَّد الفروع والأقسام وغيرها برموزها.",
+      "step3": "اختر الشركة والملف ثم افحصه. إذا صحت كل الصفوف، أنشئ الموظفين.",
+      "company": "الشركة",
+      "file": "المصنف",
+      "fileHint": "Excel (‎.xlsx)، حتى 5 ميجابايت و2000 صف.",
+      "chooseCompany": "اختر الشركة.",
+      "chooseFile": "اختر المصنف.",
+      "check": "فحص الملف",
+      "checking": "جارٍ الفحص…",
+      "uploadFailed": "لم يكتمل الرفع. حاول مرة أخرى.",
+      "ready": "{count, plural, one {الصف جاهز.} two {الصفان جاهزان.} few {الصفوف الـ# جاهزة.} many {الصفوف الـ# جاهزة.} other {الصفوف الـ# جاهزة.}}",
+      "readyHint": "لم يُحفظ شيء بعد.",
+      "create": "{count, plural, one {إنشاء موظف واحد} two {إنشاء موظفَين} few {إنشاء # موظفين} many {إنشاء # موظفًا} other {إنشاء # موظف}}",
+      "creating": "جارٍ الإنشاء…",
+      "created": "{count, plural, one {أُنشئ موظف واحد.} two {أُنشئ موظفان.} few {أُنشئ # موظفين.} many {أُنشئ # موظفًا.} other {أُنشئ # موظف.}}",
+      "toEmployees": "الانتقال إلى الموظفين",
+      "problems": "{count, plural, one {مشكلة واحدة} two {مشكلتان} few {# مشكلات} many {# مشكلة} other {# مشكلة}} في {rows, plural, one {صف واحد} two {صفين} few {# صفوف} many {# صفًا} other {# صف}}. لم يُحفظ شيء.",
+      "truncated": "تُعرض أول 500 مشكلة فقط. أصلحها ثم افحص الملف مرة أخرى.",
+      "fixAndRetry": "أصلح الملف ثم افحصه مرة أخرى.",
+      "row": "الصف",
+      "column": "العمود",
+      "problem": "المشكلة",
+      "columns": {
+        "employee_number": {
+          "label": "الرقم الوظيفي",
+          "hint": "اتركه فارغًا لاستخدام الرقم التالي للشركة."
+        },
+        "first_name_ar": {
+          "label": "الاسم الأول (بالعربية)"
+        },
+        "father_name_ar": {
+          "label": "اسم الأب (بالعربية)"
+        },
+        "grandfather_name_ar": {
+          "label": "اسم الجد (بالعربية)"
+        },
+        "family_name_ar": {
+          "label": "اسم العائلة (بالعربية)"
+        },
+        "first_name_en": {
+          "label": "الاسم الأول (بالإنجليزية)"
+        },
+        "father_name_en": {
+          "label": "اسم الأب (بالإنجليزية)"
+        },
+        "grandfather_name_en": {
+          "label": "اسم الجد (بالإنجليزية)"
+        },
+        "family_name_en": {
+          "label": "اسم العائلة (بالإنجليزية)"
+        },
+        "gender": {
+          "label": "الجنس",
+          "hint": "male (ذكر) أو female (أنثى)"
+        },
+        "birth_date": {
+          "label": "تاريخ الميلاد",
+          "hint": "YYYY-MM-DD"
+        },
+        "nationality": {
+          "label": "الجنسية",
+          "hint": "رمز الدولة من حرفين، مثل SA"
+        },
+        "marital_status": {
+          "label": "الحالة الاجتماعية",
+          "hint": "single أو married أو divorced أو widowed"
+        },
+        "work_email": {
+          "label": "بريد العمل"
+        },
+        "personal_email": {
+          "label": "البريد الشخصي"
+        },
+        "mobile": {
+          "label": "الجوال",
+          "hint": "من 8 إلى 15 رقمًا، ويمكن أن يبدأ بـ+"
+        },
+        "hire_date": {
+          "label": "تاريخ التعيين",
+          "hint": "YYYY-MM-DD"
+        },
+        "branch_code": {
+          "label": "رمز الفرع"
+        },
+        "department_code": {
+          "label": "رمز القسم"
+        },
+        "position_code": {
+          "label": "رمز الوظيفة"
+        },
+        "designation_code": {
+          "label": "رمز المسمى الوظيفي"
+        },
+        "grade_code": {
+          "label": "رمز الدرجة"
+        },
+        "category_code": {
+          "label": "رمز فئة الموظف"
+        },
+        "employment_type": {
+          "label": "نوع التوظيف",
+          "hint": "full_time أو part_time أو temporary"
+        },
+        "manager_employee_number": {
+          "label": "الرقم الوظيفي للمدير",
+          "hint": "موظف حالي، أو صف آخر في هذا الملف"
+        },
+        "contract_type": {
+          "label": "نوع العقد",
+          "hint": "open_ended أو fixed_term"
+        },
+        "contract_end_date": {
+          "label": "تاريخ انتهاء العقد",
+          "hint": "YYYY-MM-DD، مطلوب مع fixed_term"
+        },
+        "probation_days": {
+          "label": "فترة التجربة (بالأيام)",
+          "hint": "من 0 إلى 180، والفارغ يعني 90"
+        },
+        "notice_days_employee": {
+          "label": "مدة إشعار الموظف (بالأيام)",
+          "hint": "الفارغ يعني 30"
+        },
+        "notice_days_employer": {
+          "label": "مدة إشعار صاحب العمل (بالأيام)",
+          "hint": "الفارغ يعني 60"
+        },
+        "identity_type": {
+          "label": "وثيقة الهوية",
+          "hint": "national_id أو iqama أو passport أو border_number"
+        },
+        "identity_number": {
+          "label": "رقم الهوية"
+        },
+        "identity_expiry": {
+          "label": "تاريخ انتهاء الهوية",
+          "hint": "YYYY-MM-DD"
+        },
+        "iban": {
+          "label": "الآيبان",
+          "hint": "SA يليه 22 رقمًا"
+        },
+        "bank_name": {
+          "label": "البنك"
+        }
+      }
+    }
+  },
+  "documents": {
+    "title": "الوثائق",
+    "description": "الوثائق المنتهية والتي تقترب من الانتهاء والمطلوبة، لدى الموظفين والشركات التي يمكنك الاطلاع عليها.",
+    "back": "الوثائق",
+    "actions": "الإجراءات",
+    "view": "عرض",
+    "download": "تنزيل",
+    "noFile": "لا يوجد ملف بعد",
+    "hijriSuffix": "هـ",
+    "versionSize": "الإصدار {version} · {size}",
+    "emptyEmployee": "لا توجد وثائق بعد",
+    "emptyCompany": "لا توجد وثائق للشركة بعد",
+    "fields": {
+      "title": "العنوان",
+      "category": "الفئة",
+      "number": "رقم الوثيقة",
+      "issueDate": "تاريخ الإصدار",
+      "expiryDate": "تاريخ الانتهاء",
+      "status": "الحالة",
+      "file": "الملف"
+    },
+    "statuses": {
+      "valid": "سارية",
+      "expiring": "تقترب من الانتهاء",
+      "expired": "منتهية",
+      "requested": "مطلوبة"
+    },
+    "sensitivities": {
+      "normal": "عادية",
+      "identity": "هوية",
+      "confidential": "سرية"
+    },
+    "company": {
+      "title": "وثائق الشركة",
+      "heading": "وثائق الشركات",
+      "pageTitle": "وثائق {company}",
+      "noCategories": "لا توجد فئة نشطة لوثائق الشركات. أضف فئة من صفحة الفئات."
+    },
+    "expiry": {
+      "heading": "تحتاج إلى متابعة",
+      "views": "الوثائق المعروضة",
+      "view": {
+        "attention": "تحتاج إلى متابعة",
+        "expired": "منتهية",
+        "expiring": "تقترب من الانتهاء",
+        "requested": "مطلوبة",
+        "all": "كل ما له تاريخ انتهاء"
+      },
+      "filter": "تصفية الوثائق",
+      "allCategories": "كل الفئات",
+      "apply": "تطبيق",
+      "owner": "الموظف أو الشركة",
+      "empty": {
+        "attention": "لا شيء يحتاج إلى متابعة",
+        "expired": "لا توجد وثائق منتهية",
+        "expiring": "لا شيء يقترب من الانتهاء",
+        "requested": "لا توجد وثائق بانتظار الرفع",
+        "all": "لا توجد وثائق لها تاريخ انتهاء"
+      }
+    },
+    "upload": {
+      "trigger": "رفع",
+      "title": "رفع وثيقة",
+      "description": "يُخزَّن الملف بشكل خاص، ولا يفتحه إلا المصرّح لهم.",
+      "file": "الملف",
+      "fileHint": "PDF أو JPG أو PNG، حتى 20 ميجابايت.",
+      "submit": "رفع",
+      "uploading": "جارٍ الرفع…",
+      "done": "رُفعت الوثيقة.",
+      "failed": "لم يكتمل الرفع. حاول مرة أخرى.",
+      "newVersion": "إصدار جديد",
+      "newVersionTitle": "إصدار جديد من {title}",
+      "newVersionHint": "يصبح الملف الجديد هو الحالي، وتبقى الإصدارات السابقة محفوظة.",
+      "fulfil": "رفع",
+      "fulfilTitle": "رفع {title}",
+      "fulfilHint": "طلبت الموارد البشرية هذه الوثيقة.",
+      "note": "ملاحظة"
+    },
+    "versions": {
+      "trigger": "السجل",
+      "title": "إصدارات {title}",
+      "loading": "جارٍ التحميل…",
+      "version": "الإصدار {version}",
+      "current": "الحالي"
+    },
+    "edit": {
+      "trigger": "تعديل",
+      "title": "تعديل الوثيقة",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "saved": "حُفظت الوثيقة."
+    },
+    "delete": {
+      "trigger": "حذف",
+      "title": "حذف {title}؟",
+      "description": "لن تظهر الوثيقة بعد الآن، وتبقى ملفاتها محفوظة لسجل التدقيق.",
+      "reason": "السبب",
+      "confirm": "حذف",
+      "deleting": "جارٍ الحذف…",
+      "deleted": "حُذفت الوثيقة."
+    },
+    "request": {
+      "trigger": "طلب من الموظف",
+      "title": "طلب وثيقة",
+      "description": "يُطلب من الموظف رفعها من صفحة وثائقه.",
+      "note": "رسالة إلى الموظف",
+      "send": "إرسال الطلب",
+      "sending": "جارٍ الإرسال…",
+      "sent": "أُرسل الطلب."
+    },
+    "categories": {
+      "title": "فئات الوثائق",
+      "description": "أنواع الوثائق المحفوظة، وهل يُتابَع تاريخ انتهائها، ومن يمكنه الاطلاع عليها.",
+      "add": "إضافة فئة",
+      "addTitle": "إضافة فئة",
+      "edit": "تعديل",
+      "editTitle": "تعديل الفئة",
+      "name": "الاسم",
+      "code": "الرمز",
+      "codeHint": "حروف إنجليزية صغيرة وأرقام وشرطات سفلية، مثل work_permit.",
+      "appliesTo": "تخص",
+      "owners": {
+        "employee": "الموظفين",
+        "company": "الشركات"
+      },
+      "sensitivity": "من يمكنه الاطلاع",
+      "sensitivityHint": "تحتاج وثائق الهوية والوثائق السرية إلى صلاحية إضافية.",
+      "tracksExpiry": "متابعة تاريخ الانتهاء",
+      "reminderOffsets": "التذكير قبل الانتهاء (بالأيام)",
+      "reminderOffsetsHint": "مثل 60، 30، 7. يُرسل تذكير في يوم الانتهاء دائمًا.",
+      "reminders": "التذكيرات",
+      "remindersDays": "قبل {days} يوم",
+      "noExpiry": "بلا انتهاء",
+      "preset": "جاهزة",
+      "inactive": "موقوفة",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "saved": "حُفظت الفئة."
+    }
   }
 }

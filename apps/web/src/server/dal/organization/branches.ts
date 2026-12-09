@@ -21,7 +21,7 @@ import {
 } from "./scope";
 
 /** Branch pages open for branch admins and for kiosk admins (QR stations live on branches). */
-const BRANCH_READERS: readonly PermissionCode[] = ["branch.manage", "kiosk.manage"];
+const BRANCH_READERS: readonly PermissionCode[] = ["branch.view", "kiosk.manage"];
 
 export type BranchRow = {
   id: string;

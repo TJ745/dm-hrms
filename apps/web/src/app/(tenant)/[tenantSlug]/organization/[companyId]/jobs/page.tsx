@@ -6,11 +6,12 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import type * as React from "react";
 import { listDepartments, listJobs } from "@/server/dal/organization/structure";
+import { allows } from "@/server/context";
 import { appDb } from "@/server/db";
 import { getFormatter } from "@/server/format";
 import { getTenantContext, pageRead } from "@/server/tenant-context";
 import { ActiveToggle } from "../../org-ui";
-import { treeOrder } from "../departments/tree";
+import { pathOf, treeOrder } from "../departments/tree";
 import { GradeDialog, PositionDialog, SimpleOrgDialog } from "./job-controls";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -31,7 +32,13 @@ export default async function JobsPage({ params }: PageProps<"/[tenantSlug]/orga
   const f = await getFormatter();
   const slug = ctx.tenantSlug;
   const name = (o: { nameAr: string; nameEn: string }) => (ar ? o.nameAr : o.nameEn);
-  const companyWide = can(ctx.access, "org.structure.manage", { companyId });
+  // D48: company-wide view shows the catalogue; controls need the manage permission there.
+  const mayManage = allows(ctx, "org.structure.manage");
+  const companyView = can(ctx.access, "org.structure.view", { companyId });
+  const companyWide = mayManage && can(ctx.access, "org.structure.manage", { companyId });
+  const manages = (departmentId: string) =>
+    mayManage &&
+    can(ctx.access, "org.structure.manage", { companyId, departmentPath: pathOf(departments, departmentId) });
   const label = (o: { nameAr: string; nameEn: string; code: string }) => `${name(o)} (${o.code})`;
   const deptOptions = treeOrder(departments)
     .filter((d) => d.active)
@@ -54,7 +61,7 @@ export default async function JobsPage({ params }: PageProps<"/[tenantSlug]/orga
         title={t("position.title")}
         description={t("position.cardDescription")}
         action={
-          deptOptions.length > 0 && designationOptions.length > 0 ? (
+          mayManage && deptOptions.length > 0 && designationOptions.length > 0 ? (
             <PositionDialog
               slug={slug}
               companyId={companyId}
@@ -98,17 +105,19 @@ export default async function JobsPage({ params }: PageProps<"/[tenantSlug]/orga
                   <TableCell className="text-end tabular">{f.number(p.headcount)}</TableCell>
                   <TableCell>{status(p.active)}</TableCell>
                   <TableCell className="text-end">
-                    <div className="flex justify-end gap-1">
-                      <PositionDialog
-                        slug={slug}
-                        companyId={companyId}
-                        departments={deptOptions}
-                        designations={designationOptions}
-                        grades={gradeOptions}
-                        position={p}
-                      />
-                      <ActiveToggle slug={slug} kind="position" id={p.id} active={p.active} name={name(p)} />
-                    </div>
+                    {manages(p.departmentId) ? (
+                      <div className="flex justify-end gap-1">
+                        <PositionDialog
+                          slug={slug}
+                          companyId={companyId}
+                          departments={deptOptions}
+                          designations={designationOptions}
+                          grades={gradeOptions}
+                          position={p}
+                        />
+                        <ActiveToggle slug={slug} kind="position" id={p.id} active={p.active} name={name(p)} />
+                      </div>
+                    ) : null}
                   </TableCell>
                 </TableRow>
               );
@@ -139,12 +148,12 @@ export default async function JobsPage({ params }: PageProps<"/[tenantSlug]/orga
         />
       </Section>
 
-      {companyWide ? (
+      {companyView ? (
         <>
           <Section
             title={t("grade.title")}
             description={t("grade.cardDescription")}
-            action={<GradeDialog slug={slug} companyId={companyId} />}
+            action={companyWide ? <GradeDialog slug={slug} companyId={companyId} /> : null}
             empty={jobs.grades.length === 0 ? t("grade.none") : null}
           >
             <Table>
@@ -181,10 +190,12 @@ export default async function JobsPage({ params }: PageProps<"/[tenantSlug]/orga
                     </TableCell>
                     <TableCell>{status(g.active)}</TableCell>
                     <TableCell className="text-end">
-                      <div className="flex justify-end gap-1">
-                        <GradeDialog slug={slug} companyId={companyId} grade={g} />
-                        <ActiveToggle slug={slug} kind="grade" id={g.id} active={g.active} name={name(g)} />
-                      </div>
+                      {companyWide ? (
+                        <div className="flex justify-end gap-1">
+                          <GradeDialog slug={slug} companyId={companyId} grade={g} />
+                          <ActiveToggle slug={slug} kind="grade" id={g.id} active={g.active} name={name(g)} />
+                        </div>
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -195,7 +206,7 @@ export default async function JobsPage({ params }: PageProps<"/[tenantSlug]/orga
           <Section
             title={t("category.title")}
             description={t("category.cardDescription")}
-            action={<SimpleOrgDialog slug={slug} companyId={companyId} kind="category" />}
+            action={companyWide ? <SimpleOrgDialog slug={slug} companyId={companyId} kind="category" /> : null}
             empty={jobs.categories.length === 0 ? t("category.none") : null}
           >
             <CodeNameTable
@@ -203,12 +214,14 @@ export default async function JobsPage({ params }: PageProps<"/[tenantSlug]/orga
               name={name}
               status={status}
               labels={{ code: t("fields.code"), name: t("category.name"), status: t("status"), actions: t("actions") }}
-              actions={(c) => (
-                <>
-                  <SimpleOrgDialog slug={slug} companyId={companyId} kind="category" item={c} />
-                  <ActiveToggle slug={slug} kind="category" id={c.id} active={c.active} name={name(c)} />
-                </>
-              )}
+              actions={(c) =>
+                companyWide ? (
+                  <>
+                    <SimpleOrgDialog slug={slug} companyId={companyId} kind="category" item={c} />
+                    <ActiveToggle slug={slug} kind="category" id={c.id} active={c.active} name={name(c)} />
+                  </>
+                ) : null
+              }
             />
           </Section>
         </>

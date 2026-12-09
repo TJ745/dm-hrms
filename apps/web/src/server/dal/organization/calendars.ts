@@ -8,6 +8,7 @@ import { DomainError } from "../../result";
 import { companyTarget, findCompany, lockCompany } from "./scope";
 
 const CALENDAR = "org.calendar.manage" as const;
+const CALENDAR_VIEW = "org.calendar.view" as const;
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -37,10 +38,10 @@ export async function listCalendars(
   ctx: TenantContext,
   companyId: string,
 ): Promise<{ companyWorkWeek: number[]; calendars: CalendarRow[] }> {
-  requirePermission(ctx, CALENDAR);
+  requirePermission(ctx, CALENDAR_VIEW);
   return inTenant(db, ctx, async (tx) => {
     const company = await findCompany(tx, ctx.tenantId, companyId);
-    requirePermission(ctx, CALENDAR, companyTarget(company.id));
+    requirePermission(ctx, CALENDAR_VIEW, companyTarget(company.id));
     const rows = await tx.workCalendar.findMany({
       where: { tenantId: ctx.tenantId, companyId: company.id },
       include: { _count: { select: { branches: { where: { active: true } } } } },
@@ -74,10 +75,10 @@ export async function getCalendar(
   workCalendarId: string,
   year: number,
 ): Promise<CalendarRow & { companyId: string; holidays: HolidayRow[] }> {
-  requirePermission(ctx, CALENDAR);
+  requirePermission(ctx, CALENDAR_VIEW);
   return inTenant(db, ctx, async (tx) => {
     const cal = await findCalendar(tx, ctx.tenantId, workCalendarId);
-    requirePermission(ctx, CALENDAR, companyTarget(cal.companyId));
+    requirePermission(ctx, CALENDAR_VIEW, companyTarget(cal.companyId));
     const branchCount = await tx.branch.count({
       where: { tenantId: ctx.tenantId, workCalendarId: cal.id, active: true },
     });

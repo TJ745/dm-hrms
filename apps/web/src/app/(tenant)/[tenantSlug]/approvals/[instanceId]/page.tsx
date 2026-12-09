@@ -1,3 +1,4 @@
+import "@/server/dal/subjects";
 import { Badge } from "@dmhr/ui/components/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@dmhr/ui/components/card";
 import type { Metadata } from "next";
@@ -7,6 +8,7 @@ import { getTranslations } from "next-intl/server";
 import { uuid } from "@dmhr/validation";
 import { DateTime } from "@/components/dates";
 import { PageHeader } from "@/components/page-header";
+import { SubjectDetails } from "@/components/subject-details";
 import { allows } from "@/server/context";
 import { listMembers } from "@/server/dal/members";
 import { getInstance } from "@/server/dal/workflow";
@@ -110,6 +112,7 @@ export default async function InstancePage({ params }: PageProps<"/[tenantSlug]/
             </CardHeader>
             <CardContent>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+                <SubjectDetails details={inst.details} />
                 <dt className="text-muted-foreground">{t("submitted")}</dt>
                 <dd>
                   <DateTime value={inst.createdAt} />

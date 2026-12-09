@@ -195,6 +195,21 @@ The "own reporting line" (manager) and "self" (employee) scopes are **implicit**
 | `document_version` | document_id, version, file_id, note, uploaded_by | `UNIQUE(document_id, version)`. Append-only |
 | `document_reminder_log` | document_id, expiry_date, offset_days, sent_at | `UNIQUE(document_id, expiry_date, offset_days)`, which guarantees exactly one reminder per offset (MODULES F, AC2) |
 
+**As built in Phase 8** (migration `20261209000000_employees_documents`; differences from the tables in §3.6 and §3.7):
+
+- `employee` adds `work_email`; `si_exempt` isn't created (payroll, Phase 11). CHECKs: nationality is two upper-case letters; the number is 1–20 characters. `status` is derived from the period's dates (ARCHITECTURE §22 #4).
+- `employee_identity` stores `expiry_hijri` (the Hijri text as entered) and `retired_at` instead of `document_id`: a renewed or corrected identity retires the old row. Partial unique indexes: one current identity per employee and type, and one current holder per type and number. CHECK on the number's format per type. An identity with an expiry is mirrored as a `document` of its preset category.
+- `employee_bank_account`: IBAN CHECK (`SA` + 22 characters; the mod-97 check is in the app); `effective_to` is exclusive and an exclusion constraint prevents overlaps.
+- `employment_period`: `art87_exception`, `notice_served` and `continues_service_from_period_id` aren't created (end of service, Phase 12). CHECKs on date order; `exit_date` and `exit_type` are set together; a GiST exclusion constraint stops two periods of a person overlapping, on top of the one-open-period unique index.
+- `employment_record`: `effective_to` is **exclusive**; exclusion constraint against overlaps; composite foreign keys tie the branch, team, position and category to the record's company or department.
+- `contract`: CHECKs on dates, a fixed term needing an end date, and day counts; one `active` contract per employee (partial unique index).
+- `employee_event`: one `pending` or `approved` event per employee (partial unique index), so one lifecycle request waits at a time.
+- `branch.manager_employee_id`, `department.head_employee_id` and `team.lead_employee_id` are added (D41). `tenant_membership.employee_id` and `invitation.employee_id` get their composite foreign keys (D46).
+- `document_category` adds `preset_code`; the migration copies the eight Saudi presets into every existing tenant (new tenants get them at creation). `document` adds `expiry_hijri`, `requested_at`, `requested_by` and `request_note` (a document HR asked the employee to upload, D46), and `deleted_at`, `deleted_by`, `deleted_reason` (CHECK: a deleted document has a reason). `document_version` is insert-only for the app role.
+- New: `probation_reminder_log` (`UNIQUE(period_id, probation_end_date, offset_days)`, like `document_reminder_log`) and `import_batch` (kind, file, status `validated`/`committed`/`failed`, summary with the checked rows).
+- `file_purpose` adds `employee_photo`, `document` and `employee_import`.
+- Grants: people, periods, identities, bank accounts, contracts, events and documents are never deleted by the app role; contacts, dependants and (future-dated) employment records can be. The platform role reads employees, periods, records and documents, inserts reminder logs and notifications, and may update only `employee.status`, `version` and `updated_at`.
+
 ### 3.8 Shifts and schedules (class T)
 | Table | Key columns | Constraints and notes |
 |---|---|---|

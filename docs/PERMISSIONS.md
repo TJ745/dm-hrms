@@ -88,6 +88,7 @@ These permissions are **never** given out implicitly by `.manage` permissions ou
 | `kiosk.manage` | QR stations and kiosk devices |
 | `org.structure.manage` | Departments, teams, positions, designations, grades, employee categories |
 | `org.calendar.manage` | Work calendars and holidays |
+| `company.view` / `branch.view` / `org.structure.view` / `org.calendar.view` | Read-only organization pages: companies, branches, departments and the job catalogue, calendars (D48). Each matching `.manage` implies its view |
 | `org.chart.view` | The organizational chart |
 | `user.view` / `user.invite` / `user.manage` | Memberships, invitations, activation, session revocation |
 | `role.manage` / `role.assign` | Roles, and assigning roles to members |
@@ -232,6 +233,15 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 - **Scopes.** A company scope covers that company's branches, kiosks, departments and calendars; a branch scope covers that branch and its kiosks (departments belong to companies, not branches); a department scope covers the department and its sub-departments, with their teams and positions. Outside the member's scope a record answers `NOT_FOUND`. Lists show only what is in scope.
 - **Assigning scopes.** The scope chosen must exist and be active, and the grantor's own reach must cover it (rule 1 below). The owner role is assigned at tenant scope only (`errors.roles.ownerTenantWide`). An invitation carries one scope for all its roles.
 - **Setup wizard.** Open to account owners and to members holding `company.profile.manage` at tenant scope.
+
+**As built in Phase 8 (approved 2026-12-09).**
+- **Read-only organization pages (D48).** `company.view`, `branch.view`, `org.structure.view` and `org.calendar.view` open the organization pages without edit controls. They are in the HR officer, payroll officer, finance approver and auditor templates, so "V" in the table above now means these view permissions (plus the org chart). QR kiosk pairing stays with `kiosk.manage`.
+- **Employee records.** `employee.view` shows non-sensitive fields in the member's scope. `team.employee.view` shows a manager's reports, limited to job details. `self.profile.view` shows the member's own record, identity and bank details included. Identity numbers and bank accounts need `employee.identity.view` and `employee.bank.view` for that employee; every such read is audited (§3). The scope is where the employee works today.
+- **Hire and changes.** Hiring needs `employee.create` where the employee will work; promotion, transfer, probation decisions, exits and rehire need `employee.lifecycle.manage` both for the employee and for the new placement. Approvals go to the workflow (ARCHITECTURE §22 #1). Editing contacts, dependants, the photo and the profile needs `employee.update`; adding identities and bank accounts needs the matching `.manage`.
+- **Import.** `employee.import` for the company imported into. Identity and bank columns are read only for members who hold `employee.identity.manage` or `employee.bank.manage`.
+- **Documents.** Reading needs `document.view` for the employee's or company's scope, plus `document.identity.view` or `document.confidential.view` for those categories; a document the reader may not see answers `NOT_FOUND`. Uploading needs `document.upload` and the same view rights; deleting needs `document.delete` and a reason. Categories need `document.category.manage`. Employees see their own documents with `self.document.view` and upload what HR requested with `self.document.upload_requested` (D46).
+- **Self-service invitations (D46).** Inviting an employee needs `employee.update` for that employee; the account gets the Employee role, so it counts as an admin user only if more roles are added later.
+- **Organization heads.** Branch managers need `branch.manage` for the branch; department heads and team leads need `org.structure.manage` for the department.
 
 ---
 

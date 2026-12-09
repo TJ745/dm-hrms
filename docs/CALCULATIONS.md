@@ -296,7 +296,7 @@ LOAN_CAP wage 8,000.00, so the 10% cap is 800.00. A requested installment of 1,0
 | 6 | Marriage / bereavement | Marriage 5 days; death of spouse, ascendant or descendant 5 days; death of a sibling 3 days | Art. 113 as amended | Secondary sources. **VERIFY** |
 | 7 | Hajj leave | 10–15 days (including Eid al-Adha), once, after 2 years of service | Art. 114 | **VERIFY** |
 | 8 | Iddah leave (widow) | Per the current text: duration and pay to be confirmed | Art. 160 | **VERIFY** (no value set yet) |
-| 9 | Probation | Up to 90 days, extendable by written agreement, 180 days maximum in total; leave days don't count | Art. 53 as amended | Secondary sources. **VERIFY** |
+| 9 | Probation | Up to 90 days, extendable by written agreement, 180 days maximum in total; leave days don't count. *Built in Phase 8:* the end is the hire date plus the days, minus one (90 days from 1 March ends 29 May); an extension is checked against 180 days counted from the hire date. Leave days extending probation come with the leave module (Phase 10) | Art. 53 as amended | Secondary sources. **VERIFY** |
 | 10 | Notice period (open-ended contract, monthly paid) | Employee 30 days; employer 60 days | Art. 75 as amended | Secondary sources. **VERIFY** |
 | 11 | Working hours | 8 h/day, 48 h/week; Ramadan 6 h/day, 36 h/week (applied through a Ramadan schedule; see MODULES.md §H) | Art. 98 | **VERIFY** |
 | 12 | Overtime pay | Hourly wage + 50% of the basic hourly wage | Art. 107 | One secondary source says 125%/150%. **VERIFY** |

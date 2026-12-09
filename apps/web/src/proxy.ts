@@ -17,7 +17,17 @@ function isPublic(pathname: string): boolean {
   );
 }
 
-function contentSecurityPolicy(nonce: string, dev: boolean, realtime: string): string {
+/**
+ * Where the browser PUTs files with a signed URL (ARCHITECTURE §11), the same host the S3 client
+ * signs for: the endpoint itself with path-style addressing, otherwise the bucket's subdomain.
+ */
+function storageOrigin(env: ReturnType<typeof serverEnv>): string {
+  if (!env.S3_ENDPOINT) return `https://${env.S3_BUCKET}.s3.${env.S3_REGION}.amazonaws.com`;
+  const endpoint = new URL(env.S3_ENDPOINT);
+  return env.S3_FORCE_PATH_STYLE ? endpoint.origin : `${endpoint.protocol}//${env.S3_BUCKET}.${endpoint.host}`;
+}
+
+function contentSecurityPolicy(nonce: string, dev: boolean, realtime: string, storage: string): string {
   const realtimeWs = realtime.replace(/^http/, "ws");
   return [
     "default-src 'self'",
@@ -26,7 +36,7 @@ function contentSecurityPolicy(nonce: string, dev: boolean, realtime: string): s
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    `connect-src 'self' ${realtime} ${realtimeWs}${dev ? " ws:" : ""}`,
+    `connect-src 'self' ${realtime} ${realtimeWs} ${storage}${dev ? " ws:" : ""}`,
     "frame-ancestors 'none'",
     "form-action 'self'",
     "base-uri 'self'",
@@ -47,7 +57,7 @@ export function proxy(request: NextRequest) {
   const env = serverEnv();
   const dev = env.NODE_ENV !== "production";
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const csp = contentSecurityPolicy(nonce, dev, new URL(env.NEXT_PUBLIC_REALTIME_URL).origin);
+  const csp = contentSecurityPolicy(nonce, dev, new URL(env.NEXT_PUBLIC_REALTIME_URL).origin, storageOrigin(env));
   const requestId = crypto.randomUUID();
 
   const requestHeaders = new Headers(request.headers);

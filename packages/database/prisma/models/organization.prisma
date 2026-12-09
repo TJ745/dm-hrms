@@ -1,10 +1,13 @@
 // Company and organization (MODULES B and C, DATABASE.md §3.4) and stored files (§3.7).
 // Class T: RLS on tenant_id. Foreign keys that must stay inside one company include
 // company_id, so a department's parent or a position's grade can't come from another company.
-// Branch managers, department heads and team leads are employees: Phase 8 adds those columns.
+// Branch managers, department heads and team leads are employees (Phase 8, D41).
 
 enum FilePurpose {
   company_logo
+  employee_photo
+  document
+  employee_import
 
   @@map("file_purpose")
 }
@@ -36,8 +39,11 @@ model FileObject {
   purgedAt     DateTime?   @map("purged_at") @db.Timestamptz
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant        Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  companyLogoOf Company[]
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  companyLogoOf    Company[]
+  employeePhotoOf  Employee[]        @relation("EmployeePhoto")
+  documentVersions DocumentVersion[] @relation("DocumentVersionFile")
+  importBatches    ImportBatch[]     @relation("ImportFile")
 
   @@unique([tenantId, id])
   @@index([state, createdAt])
@@ -85,6 +91,8 @@ model Company {
   employeeCategories EmployeeCategory[]
   workCalendars      WorkCalendar[]
   roleAssignments    MembershipRole[]
+  employmentRecords  EmploymentRecord[]
+  documents          Document[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, crNumber])
@@ -124,32 +132,37 @@ model CompanySettingVersion {
 }
 
 model Branch {
-  tenantId       String   @map("tenant_id") @db.Uuid
-  id             String   @id @default(uuid(7)) @db.Uuid
-  companyId      String   @map("company_id") @db.Uuid
-  code           String
-  nameAr         String   @map("name_ar")
-  nameEn         String   @map("name_en")
+  tenantId          String   @map("tenant_id") @db.Uuid
+  id                String   @id @default(uuid(7)) @db.Uuid
+  companyId         String   @map("company_id") @db.Uuid
+  code              String
+  nameAr            String   @map("name_ar")
+  nameEn            String   @map("name_en")
   /// Null: the company's time zone.
-  timezone       String?
-  address        Json     @default("{}")
+  timezone          String?
+  address           Json     @default("{}")
   /// Null: the company's default calendar. Must belong to the same company.
-  workCalendarId String?  @map("work_calendar_id") @db.Uuid
-  active         Boolean  @default(true)
-  version        Int      @default(1)
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
-  createdBy      String?  @map("created_by") @db.Uuid
-  updatedBy      String?  @map("updated_by") @db.Uuid
+  workCalendarId    String?  @map("work_calendar_id") @db.Uuid
+  /// The branch manager (an employee; D41).
+  managerEmployeeId String?  @map("manager_employee_id") @db.Uuid
+  active            Boolean  @default(true)
+  version           Int      @default(1)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy         String?  @map("created_by") @db.Uuid
+  updatedBy         String?  @map("updated_by") @db.Uuid
 
-  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company         Company          @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  workCalendar    WorkCalendar?    @relation(fields: [tenantId, companyId, workCalendarId], references: [tenantId, companyId, id], onDelete: Restrict)
-  geofences       Geofence[]
-  qrStations      QrStation[]
-  roleAssignments MembershipRole[]
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company           Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  workCalendar      WorkCalendar?      @relation(fields: [tenantId, companyId, workCalendarId], references: [tenantId, companyId, id], onDelete: Restrict)
+  manager           Employee?          @relation(fields: [tenantId, managerEmployeeId], references: [tenantId, id], onDelete: Restrict)
+  geofences         Geofence[]
+  qrStations        QrStation[]
+  roleAssignments   MembershipRole[]
+  employmentRecords EmploymentRecord[]
 
   @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
   @@unique([tenantId, companyId, code])
   @@index([tenantId, companyId])
   @@map("branch")
@@ -210,27 +223,31 @@ model QrStation {
 
 /// Nested departments. No cycles: checked in the transaction and by a trigger.
 model Department {
-  tenantId  String   @map("tenant_id") @db.Uuid
-  id        String   @id @default(uuid(7)) @db.Uuid
-  companyId String   @map("company_id") @db.Uuid
-  parentId  String?  @map("parent_id") @db.Uuid
-  code      String
-  nameAr    String   @map("name_ar")
-  nameEn    String   @map("name_en")
-  active    Boolean  @default(true)
-  version   Int      @default(1)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
-  createdBy String?  @map("created_by") @db.Uuid
-  updatedBy String?  @map("updated_by") @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  id             String   @id @default(uuid(7)) @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  parentId       String?  @map("parent_id") @db.Uuid
+  /// The department head (an employee; D41).
+  headEmployeeId String?  @map("head_employee_id") @db.Uuid
+  code           String
+  nameAr         String   @map("name_ar")
+  nameEn         String   @map("name_en")
+  active         Boolean  @default(true)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy      String?  @map("created_by") @db.Uuid
+  updatedBy      String?  @map("updated_by") @db.Uuid
 
-  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company         Company          @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  parent          Department?      @relation("DepartmentTree", fields: [tenantId, companyId, parentId], references: [tenantId, companyId, id], onDelete: Restrict)
-  children        Department[]     @relation("DepartmentTree")
-  teams           Team[]
-  positions       Position[]
-  roleAssignments MembershipRole[]
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company           Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  parent            Department?        @relation("DepartmentTree", fields: [tenantId, companyId, parentId], references: [tenantId, companyId, id], onDelete: Restrict)
+  head              Employee?          @relation(fields: [tenantId, headEmployeeId], references: [tenantId, id], onDelete: Restrict)
+  children          Department[]       @relation("DepartmentTree")
+  teams             Team[]
+  positions         Position[]
+  roleAssignments   MembershipRole[]
+  employmentRecords EmploymentRecord[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -240,21 +257,26 @@ model Department {
 }
 
 model Team {
-  tenantId     String   @map("tenant_id") @db.Uuid
-  id           String   @id @default(uuid(7)) @db.Uuid
-  departmentId String   @map("department_id") @db.Uuid
-  nameAr       String   @map("name_ar")
-  nameEn       String   @map("name_en")
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
-  createdBy    String?  @map("created_by") @db.Uuid
-  updatedBy    String?  @map("updated_by") @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  id             String   @id @default(uuid(7)) @db.Uuid
+  departmentId   String   @map("department_id") @db.Uuid
+  /// The team lead (an employee; D41).
+  leadEmployeeId String?  @map("lead_employee_id") @db.Uuid
+  nameAr         String   @map("name_ar")
+  nameEn         String   @map("name_en")
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy      String?  @map("created_by") @db.Uuid
+  updatedBy      String?  @map("updated_by") @db.Uuid
 
-  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  department Department @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict)
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  department        Department         @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict)
+  lead              Employee?          @relation(fields: [tenantId, leadEmployeeId], references: [tenantId, id], onDelete: Restrict)
+  employmentRecords EmploymentRecord[]
 
   @@unique([tenantId, id])
+  @@unique([tenantId, departmentId, id])
   @@unique([tenantId, departmentId, nameEn])
   @@map("team")
 }
@@ -273,9 +295,10 @@ model Designation {
   createdBy String?  @map("created_by") @db.Uuid
   updatedBy String?  @map("updated_by") @db.Uuid
 
-  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company   Company    @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  positions Position[]
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company           Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  positions         Position[]
+  employmentRecords EmploymentRecord[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -301,9 +324,10 @@ model Grade {
   createdBy String?  @map("created_by") @db.Uuid
   updatedBy String?  @map("updated_by") @db.Uuid
 
-  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company   Company    @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  positions Position[]
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company           Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  positions         Position[]
+  employmentRecords EmploymentRecord[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -329,13 +353,15 @@ model Position {
   createdBy     String?  @map("created_by") @db.Uuid
   updatedBy     String?  @map("updated_by") @db.Uuid
 
-  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company     Company     @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  department  Department  @relation(fields: [tenantId, companyId, departmentId], references: [tenantId, companyId, id], onDelete: Restrict)
-  designation Designation @relation(fields: [tenantId, companyId, designationId], references: [tenantId, companyId, id], onDelete: Restrict)
-  grade       Grade?      @relation(fields: [tenantId, companyId, gradeId], references: [tenantId, companyId, id], onDelete: Restrict)
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company           Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  department        Department         @relation(fields: [tenantId, companyId, departmentId], references: [tenantId, companyId, id], onDelete: Restrict)
+  designation       Designation        @relation(fields: [tenantId, companyId, designationId], references: [tenantId, companyId, id], onDelete: Restrict)
+  grade             Grade?             @relation(fields: [tenantId, companyId, gradeId], references: [tenantId, companyId, id], onDelete: Restrict)
+  employmentRecords EmploymentRecord[]
 
   @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
   @@unique([tenantId, companyId, code])
   @@map("position")
 }
@@ -353,10 +379,12 @@ model EmployeeCategory {
   createdBy String?  @map("created_by") @db.Uuid
   updatedBy String?  @map("updated_by") @db.Uuid
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company Company @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company           Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  employmentRecords EmploymentRecord[]
 
   @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
   @@unique([tenantId, companyId, code])
   @@map("employee_category")
 }
@@ -377,10 +405,11 @@ model WorkCalendar {
   createdBy        String?  @map("created_by") @db.Uuid
   updatedBy        String?  @map("updated_by") @db.Uuid
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company  Company   @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  branches Branch[]
-  holidays Holiday[]
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company           Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  branches          Branch[]
+  holidays          Holiday[]
+  employmentRecords EmploymentRecord[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])

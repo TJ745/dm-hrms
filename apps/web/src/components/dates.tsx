@@ -9,3 +9,14 @@ export async function DateTime({ value, withTime = true }: { value: Date; withTi
     </bdi>
   );
 }
+
+/** A business date (YYYY-MM-DD, DATABASE §1) in the user's language and digits. */
+export async function Day({ value }: { value: string | null | undefined }) {
+  if (!value) return <span aria-hidden>—</span>;
+  const f = await getFormatter();
+  return (
+    <bdi>
+      <time dateTime={value}>{f.date(new Date(`${value}T00:00:00Z`))}</time>
+    </bdi>
+  );
+}

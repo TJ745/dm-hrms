@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { listCalendars } from "@/server/dal/organization/calendars";
+import { allows } from "@/server/context";
+import { can } from "@dmhr/permissions";
 import { appDb } from "@/server/db";
 import { getTenantContext, pageRead } from "@/server/tenant-context";
 import { CalendarDialog } from "../../calendar-controls";
@@ -22,13 +24,14 @@ export default async function CalendarsPage({ params }: PageProps<"/[tenantSlug]
   const ar = (await getLocale()) === "ar";
   const slug = ctx.tenantSlug;
   const base = `/${slug}/organization/${companyId}/calendars`;
+  const manage = allows(ctx, "org.calendar.manage") && can(ctx.access, "org.calendar.manage", { companyId });
   return (
     <section aria-labelledby="calendars-h" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="calendars-h" className="text-h2 font-semibold">
           {t("tabs.calendars")}
         </h2>
-        <CalendarDialog slug={slug} companyId={companyId} companyWorkWeek={companyWorkWeek} />
+        {manage ? <CalendarDialog slug={slug} companyId={companyId} companyWorkWeek={companyWorkWeek} /> : null}
       </div>
       <ul className="flex flex-col divide-y rounded-lg border bg-card">
         {calendars.map((c) => {
@@ -53,12 +56,14 @@ export default async function CalendarsPage({ params }: PageProps<"/[tenantSlug]
                   {t("calendar.branches", { count: c.branchCount })}
                 </span>
               </span>
-              <span className="flex items-center gap-1">
-                <CalendarDialog slug={slug} companyId={companyId} companyWorkWeek={companyWorkWeek} calendar={c} />
-                {c.isDefault ? null : (
-                  <ActiveToggle slug={slug} kind="calendar" id={c.id} active={c.active} name={name} />
-                )}
-              </span>
+              {manage ? (
+                <span className="flex items-center gap-1">
+                  <CalendarDialog slug={slug} companyId={companyId} companyWorkWeek={companyWorkWeek} calendar={c} />
+                  {c.isDefault ? null : (
+                    <ActiveToggle slug={slug} kind="calendar" id={c.id} active={c.active} name={name} />
+                  )}
+                </span>
+              ) : null}
             </li>
           );
         })}

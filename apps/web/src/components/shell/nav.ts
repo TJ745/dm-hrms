@@ -17,5 +17,8 @@ export type NavIcon =
   | "staff"
   | "activity"
   | "organization"
-  | "orgChart";
+  | "orgChart"
+  | "employees"
+  | "documents"
+  | "me";
 export type NavItem = { href: string; label: string; icon: NavIcon; count?: number; exact?: boolean };

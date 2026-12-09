@@ -1,3 +1,4 @@
+import "@/server/dal/subjects";
 import { Badge } from "@dmhr/ui/components/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@dmhr/ui/components/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@dmhr/ui/components/table";

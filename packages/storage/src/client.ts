@@ -98,6 +98,12 @@ export function createStorage(config: StorageConfig) {
       return res.Body ? new Uint8Array(await res.Body.transformToByteArray()) : new Uint8Array();
     },
 
+    /** The whole object, for files the server processes itself (imports). Callers cap the size first. */
+    async read(key: string): Promise<Uint8Array> {
+      const res = await s3.send(new GetObjectCommand({ Bucket, Key: key }));
+      return res.Body ? new Uint8Array(await res.Body.transformToByteArray()) : new Uint8Array();
+    },
+
     /** Deletes an object. Deleting one that doesn't exist succeeds (S3 semantics). */
     async remove(key: string): Promise<void> {
       await s3.send(new DeleteObjectCommand({ Bucket, Key: key }));

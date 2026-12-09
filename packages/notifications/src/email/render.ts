@@ -22,6 +22,10 @@ export const EMAIL_TEMPLATES = [
   "invoice_issued",
   "credit_note_issued",
   "support_access_requested",
+  // Employees and documents (Phase 8)
+  "document_expiring",
+  "document_expired",
+  "probation_ending",
 ] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 export type EmailLocale = "ar" | "en";
@@ -46,6 +50,17 @@ const SECURITY_EVENTS = [
 
 /** Params holding an ISO instant, shown as a date and time in the reader's language. */
 const DATE_PARAMS = ["trialEndsAt", "graceEndsAt", "purgeAfter"];
+
+/** Params holding a calendar date (YYYY-MM-DD), shown as a date in the reader's language. */
+const DAY_PARAMS = ["expiryDate", "probationEndDate"];
+
+function formatDay(iso: string | null | undefined, locale: EmailLocale): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso ?? "";
+  return new Intl.DateTimeFormat(`${locale === "en" ? "en-GB" : "ar"}-u-nu-latn-ca-gregory`, {
+    timeZone: "UTC",
+    dateStyle: "medium",
+  }).format(new Date(`${iso}T00:00:00Z`));
+}
 
 function interpolate(text: string, params: Record<string, string>): string {
   return text.replace(/\{(\w+)\}/g, (_, name: string) => params[name] ?? "");
@@ -74,7 +89,11 @@ export function renderEmail(input: RenderInput): EmailMessage {
   const footer = typeof cat.footer === "string" ? cat.footer : "";
   const params: Record<string, string> = {};
   for (const [k, v] of Object.entries(input.params)) {
-    params[k] = DATE_PARAMS.includes(k) ? formatWhen(v, input.locale) : (v ?? "");
+    params[k] = DATE_PARAMS.includes(k)
+      ? formatWhen(v, input.locale)
+      : DAY_PARAMS.includes(k)
+        ? formatDay(v, input.locale)
+        : (v ?? "");
   }
 
   let subject: string;

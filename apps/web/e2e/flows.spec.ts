@@ -1,4 +1,11 @@
-import { expect as baseExpect, test, type Browser, type BrowserContext } from "@playwright/test";
+import {
+  expect as baseExpect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import {
   ar,
   CODE,
@@ -31,11 +38,16 @@ test.beforeAll(async () => {
 
 /**
  * Each browser gets its own client address. Without a proxy in front, Next.js keeps the
- * X-Forwarded-For the client sends, so this keeps reruns clear of the per-IP signup limit.
+ * X-Forwarded-For the client sends, so this keeps reruns clear of the per-IP signup limit. Only
+ * the app's own requests carry it: on the direct upload to storage it would be an extra header
+ * the bucket's CORS rule doesn't allow.
  */
 async function newContext(browser: Browser, baseURL: string, locale: "ar" | "en"): Promise<BrowserContext> {
   const ip = `198.18.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}`;
-  const context = await browser.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": ip } });
+  const context = await browser.newContext({ baseURL });
+  await context.route(`${new URL(baseURL).origin}/**`, (route) =>
+    route.continue({ headers: { ...route.request().headers(), "x-forwarded-for": ip } }),
+  );
   await setLocaleCookie(context, baseURL, locale);
   return context;
 }
@@ -152,6 +164,109 @@ test("shows the organization pages in English and Arabic", async ({ browser, bas
   }
 });
 
+/** Picks an option of a labelled select (a Radix listbox, not a native select). */
+async function choose(scope: Page | Locator, page: Page, label: string, option: string) {
+  await scope.getByRole("combobox", { name: label }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
+
+async function signIn(page: Page, m: typeof en, path: string) {
+  await page.goto(path);
+  await page.getByLabel(m.auth.login.email).fill(owner.email);
+  await page.getByLabel(m.auth.login.password).fill(PASSWORD);
+  await page.getByRole("button", { name: m.auth.login.submit }).click();
+  await expect(page).toHaveURL(new RegExp(`${path.replace(/[?]/g, "\\?")}$`));
+}
+
+test("hires an employee and keeps their documents, in English and Arabic", async ({ browser, baseURL }) => {
+  test.setTimeout(240_000);
+  const context = await newContext(browser, baseURL!, "en");
+  const page = await context.newPage();
+  const o = en.organization;
+  const f = en.employees.fields;
+
+  // The departments step was skipped at signup; a hire needs one.
+  await signIn(page, en, `/${owner.slug}/setup?step=departments`);
+  await page.getByRole("textbox", { name: o.fields.code, exact: true }).fill("OPS");
+  await page.getByLabel(o.fields.nameAr).fill("العمليات");
+  await page.getByLabel(o.fields.nameEn).fill("Operations");
+  await page.getByRole("button", { name: en.setup.addDepartment }).click();
+  await expect(page.getByRole("list", { name: en.setup.added })).toContainText("Operations");
+
+  await page.goto(`/${owner.slug}/employees`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.employees.title);
+  await expectNoAxeViolations(page);
+  await page.getByRole("link", { name: en.employees.hireAction }).click();
+  await expect(page).toHaveURL(new RegExp(`/${owner.slug}/employees/new$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.employees.hire.title);
+  await expectNoAxeViolations(page);
+
+  // The only company is chosen already; the hire date defaults to today.
+  await choose(page, page, f.branch, "Riyadh branch (RUH)");
+  await choose(page, page, f.department, "Operations (OPS)");
+  const arabic = page.getByRole("group", { name: f.nameAr });
+  await arabic.getByLabel(f.nameParts.first).fill("سارة");
+  await arabic.getByLabel(f.nameParts.family).fill("القحطاني");
+  const english = page.getByRole("group", { name: f.nameEn });
+  await english.getByLabel(f.nameParts.first).fill("Sara");
+  await english.getByLabel(f.nameParts.family).fill("Al-Qahtani");
+  await choose(page, page, f.gender, en.employees.genders.female);
+  await page.getByRole("button", { name: en.employees.hire.submit }).click();
+  await expect(page).toHaveURL(new RegExp(`/${owner.slug}/employees/[0-9a-f-]{36}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Sara");
+  await expectNoAxeViolations(page);
+
+  const tabs = page.getByRole("navigation", { name: en.employees.tabsLabel });
+  for (const tab of ["employment", "family", "documents"] as const) {
+    await tabs.getByRole("link", { name: en.employees.tabs[tab] }).click();
+    await expect(tabs.getByRole("link", { name: en.employees.tabs[tab] })).toHaveAttribute("aria-current", "page");
+    await expectNoAxeViolations(page);
+  }
+
+  // A document, uploaded straight to storage and checked by its bytes (D47).
+  await page.getByRole("button", { name: en.documents.upload.trigger }).click();
+  const dialog = page.getByRole("dialog");
+  await choose(dialog, page, en.documents.fields.category, "Certificates");
+  await dialog.getByLabel(en.documents.fields.title).fill("Degree certificate");
+  await dialog.getByLabel(en.documents.upload.file).setInputFiles({
+    name: "degree.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n% e2e\n%%EOF\n"),
+  });
+  await expectNoAxeViolations(page);
+  await dialog.getByRole("button", { name: en.documents.upload.submit }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByText("Degree certificate")).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  await page.goto(`/${owner.slug}/documents`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.documents.title);
+  await expectNoAxeViolations(page);
+  await page.goto(`/${owner.slug}/employees/import`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.employees.import.title);
+  await expectNoAxeViolations(page);
+  await context.close();
+
+  // The same pages, right to left.
+  const arContext = await newContext(browser, baseURL!, "ar");
+  const arPage = await arContext.newPage();
+  await signIn(arPage, ar, `/${owner.slug}/employees`);
+  await expect(arPage.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.employees.title);
+  await expectNoAxeViolations(arPage);
+  await arPage.getByRole("link", { name: /سارة/ }).first().click();
+  await expect(arPage.getByRole("heading", { level: 1 })).toContainText("سارة");
+  await expectNoAxeViolations(arPage);
+  const arTabs = arPage.getByRole("navigation", { name: ar.employees.tabsLabel });
+  await arTabs.getByRole("link", { name: ar.employees.tabs.documents }).click();
+  await expect(arPage.getByText("Degree certificate")).toBeVisible();
+  await expectNoAxeViolations(arPage);
+  await arPage.goto(`/${owner.slug}/documents`);
+  await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.documents.title);
+  await expectNoAxeViolations(arPage);
+  await arContext.close();
+});
+
 test("invites a member, who creates an account in Arabic and joins", async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
   const invitee = { name: "خالد العتيبي", email: uniqueEmail("member") };
@@ -255,7 +370,9 @@ test("turns on two-step verification and signs in with an authenticator code", a
   // A wrong code is refused.
   await p.getByLabel(en.auth.twoFactor.totp.label).fill("000000");
   await p.getByRole("button", { name: en.auth.twoFactor.submit }).click();
-  await expect(p.getByRole("alert")).toBeVisible();
+  // Wait for the refusal itself: Next's route announcer is an alert too, and typing the next
+  // code before this answer arrives loses it when the form resets.
+  await expect(p.getByText(en.errors.auth.invalidCode).first()).toBeVisible();
 
   // Use a fresh time step, so the code that turned 2FA on isn't reused.
   const step = (t: number) => Math.floor(t / 30_000);

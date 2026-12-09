@@ -51,7 +51,7 @@ export async function listDepartments(
   db: DbClient,
   ctx: TenantContext,
   companyId: string,
-  code: "org.structure.manage" | "org.chart.view" = STRUCTURE,
+  code: "org.structure.view" | "org.chart.view" = "org.structure.view",
 ): Promise<DepartmentNode[]> {
   requirePermission(ctx, code);
   return inTenant(db, ctx, async (tx) => {
@@ -361,10 +361,10 @@ export type JobsCatalog = {
  * they need the permission at the company; positions also show to department-scoped members.
  */
 export async function listJobs(db: DbClient, ctx: TenantContext, companyId: string): Promise<JobsCatalog> {
-  requirePermission(ctx, STRUCTURE);
+  requirePermission(ctx, "org.structure.view");
   return inTenant(db, ctx, async (tx) => {
     const company = await findCompany(tx, ctx.tenantId, companyId);
-    const reach = await reachOf(tx, ctx, [STRUCTURE]);
+    const reach = await reachOf(tx, ctx, ["org.structure.view"]);
     const companyWide = reach.all || reach.companyIds.includes(company.id);
     const where = { tenantId: ctx.tenantId, companyId: company.id };
     const order = [{ active: "desc" as const }, { code: "asc" as const }];

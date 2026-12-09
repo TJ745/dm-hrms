@@ -385,6 +385,9 @@ importers:
       '@dmhr/notifications':
         specifier: workspace:*
         version: link:../../packages/notifications
+      '@dmhr/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@dmhr/storage':
         specifier: workspace:*
         version: link:../../packages/storage
@@ -741,6 +744,9 @@ importers:
 
   packages/validation:
     dependencies:
+      '@dmhr/business-logic':
+        specifier: workspace:*
+        version: link:../business-logic
       '@dmhr/permissions':
         specifier: workspace:*
         version: link:../permissions

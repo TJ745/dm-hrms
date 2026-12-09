@@ -49,11 +49,15 @@ export const PERMISSIONS = {
   "tenant.settings.manage": p("core"),
   "tenant.billing.manage": p("core"),
   "tenant.data.export": p("core"),
+  "company.view": p("organization"),
   "company.profile.manage": p("organization"),
   "company.settings.manage": p("organization"),
+  "branch.view": p("organization"),
   "branch.manage": p("organization"),
   "kiosk.manage": p("attendance"),
+  "org.structure.view": p("organization"),
   "org.structure.manage": p("organization"),
+  "org.calendar.view": p("organization"),
   "org.calendar.manage": p("organization"),
   "org.chart.view": p("organization"),
   "user.view": p("core"),
@@ -171,6 +175,12 @@ export function permissionDef(code: PermissionCode): PermissionDef {
  * it (PERMISSIONS §3), which the tests check.
  */
 export const IMPLIES: Partial<Record<PermissionCode, readonly PermissionCode[]>> = {
+  // Read-only organization pages (D48).
+  "company.profile.manage": ["company.view"],
+  "company.settings.manage": ["company.view"],
+  "branch.manage": ["branch.view"],
+  "org.structure.manage": ["org.structure.view"],
+  "org.calendar.manage": ["org.calendar.view"],
   "user.invite": ["user.view"],
   "user.manage": ["user.view"],
   "role.assign": ["user.view"],

@@ -106,6 +106,25 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
 - `isolation.integration.test.ts`: every Phase 7 read and write called with tenant B's company, branch, department, calendar, holiday, station and file IDs returns `NOT_FOUND`; `permissions.integration.test.ts`: the organization rows (owner and HR admin allowed; the org chart for everyone).
 - Unit: `packages/business-logic/test/organization.test.ts` (Umm al-Qura dates against the announced 1446 AH dates, the Saudi holiday preset, employee-number formatting), `apps/worker/test/files-cleanup.test.ts` (abandoned uploads, purge batches, storage failures retried, referenced files kept).
 
+**Added in Phase 8 (approved 2026-12-09):**
+- `apps/web/test/integration/employees.integration.test.ts`:
+  - **Effective dating (MODULES E AC2):** numbers from the company; a transfer waits for approval, then "where did they work on date X" answers both sides of the date; records contiguous with an exclusive end; one request at a time; a later change, a same-day change and a manager cycle refused; an approved change that hasn't started withdrawn, one in effect not.
+  - **Employees limit:** pre-boarding hires count.
+  - **Lifecycle through the workflow (D45):** confirmation, then exit, each applied only after approval (an HR admin approves); rehire into a new period.
+  - **Sensitive fields (MODULES E AC1):** the HR officer sees identity numbers but not bank accounts; the auditor with sensitive data sees both; one `employee.sensitive_read` audit row per read naming the groups; a manager gets their report's job details only and nobody else; the employee sees their own.
+  - **Invitations (D46):** the accepted account is linked to the employee with the Employee role.
+  - **Heads and D48:** a department head must work in the company; HR officers can read companies but not edit them.
+  - **Import (MODULES E AC3):** a file with bad rows reports every row and saves nothing; a valid file creates every row at once; a file whose data changed since the check creates nothing.
+  - **Documents (MODULES F):** bytes that don't match the declared type refused; confidential documents absent for those without the permission; signed links of at most 5 minutes; another employee's documents `NOT_FOUND` for an employee; the employee uploads what HR requested.
+- `apps/web/test/integration/reminders.integration.test.ts` (the worker's jobs run as the platform role against tenants built through the DAL):
+  - **Document reminders (MODULES F AC2):** two runs at once send each reminder once; only the most urgent due offset is sent, every due offset is recorded; recipients are HR who may see the category (the payroll officer isn't told about identity documents), the employee and the manager; one email per notification; the next offset once on its day; an expired document reported once without a burst.
+  - **Probation reminders:** 14 days before the end and on the last day, once each, to HR who manage the lifecycle and the manager.
+  - **Contract expiry:** a fixed-term contract's end is mirrored as a confidential document that follows renewals and stops when the contract becomes open-ended.
+  - **Status sync:** statuses move to what the dates say; a second run changes nothing.
+- `isolation.integration.test.ts`: every Phase 8 read and write (employees, identities, bank accounts, contacts, dependants, contracts, photos, invitations, lifecycle events, heads, the people chart, imports, document categories, documents and versions) called with tenant B's IDs returns `NOT_FOUND` and writes nothing; tenant A's lists don't show tenant B's employees or categories.
+- `permissions.integration.test.ts`: the Phase 8 rows (employees, the sensitive groups, lifecycle, invitations, import, heads, the people chart, document categories and the expiry dashboard) and the D48 changes to the Phase 7 rows.
+- Unit: `packages/business-logic/test/employees.test.ts` (Saudi ID and Iqama check digits, IBAN, Hijri entry, probation end and status from dates, document expiry status and due reminders), `packages/validation/test/employees.test.ts` (hire defaults, fixed-term end dates, the probation cap, Hijri expiry, exits, D47 file types and size), `packages/notifications/test/render.test.ts` (document and probation reminder emails in both languages, dates formatted as dates).
+
 ---
 
 ## 5. Database integrity tests
@@ -149,6 +168,8 @@ Each journey runs in **Arabic (RTL) and English (LTR)**, and at desktop and mobi
 Phase 6 adds `apps/web/e2e/billing.spec.ts`: an owner subscribes through the test checkout and sees the plan active; a non-staff user gets 404 at `/platform`; a staff member must turn on two-step sign-in first, then opens the dashboard, a tenant and the plans, with axe checks. Suspending and reactivating (journey 9) is covered at the integration level until Phase 7's onboarding gives the e2e a tenant with employees.
 
 Phase 7 extends `apps/web/e2e/flows.spec.ts`: after signup the owner lands in the setup wizard, creates the company, adds a branch, skips a step and finds the checklist on the home page; then the organization pages (companies, each company tab, a calendar with the Saudi holiday estimate, the org chart) are opened in English and Arabic with axe checks. `billing.spec.ts` expects the wizard after signup. Journey 9 stays at the integration level until employees exist (Phase 8).
+
+Phase 8 adds to `flows.spec.ts`: the owner adds a department, hires an employee through the form, opens each tab of the record, uploads a PDF to their documents (checked by its bytes), and opens the expiry dashboard and the import page; then the list, the record and the dashboard in Arabic. Axe checks on every page and dialog.
 
 Visual snapshots of key screens in RTL and LTR catch layout-direction regressions.
 

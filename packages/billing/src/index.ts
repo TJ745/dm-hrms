@@ -35,6 +35,7 @@ export {
 } from "./settings";
 export {
   activeEmployees,
+  BILLABLE_EMPLOYEE,
   BYTES_PER_GB,
   bytesToGb,
   countAdminUsers,

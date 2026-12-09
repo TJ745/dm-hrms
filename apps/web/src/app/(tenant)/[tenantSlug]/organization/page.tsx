@@ -30,7 +30,7 @@ export default async function OrganizationPage({ params }: PageProps<"/[tenantSl
   const ar = (await getLocale()) === "ar";
   const f = await getFormatter();
   const base = `/${ctx.tenantSlug}/organization`;
-  const admin = allows(ctx, "company.profile.manage") || allows(ctx, "company.settings.manage");
+  const admin = allows(ctx, "company.view");
   if (companyTabs(ctx).length === 0) redirect(allows(ctx, "org.chart.view") ? `${base}/chart` : `/${ctx.tenantSlug}`);
   // Creating a company needs the permission tenant-wide.
   const canCreate = allows(ctx, "company.profile.manage") && can(ctx.access, "company.profile.manage", {});

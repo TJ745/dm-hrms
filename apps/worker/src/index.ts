@@ -2,6 +2,7 @@ import { createMailer } from "@dmhr/notifications";
 import pg from "pg";
 import { PgBoss } from "pg-boss";
 import { startBilling } from "./billing/jobs";
+import { startEmployees } from "./employees/jobs";
 import { loadEnv } from "./env";
 import { log } from "./log";
 import { handleEmail, handleRealtime } from "./outbox/handlers";
@@ -78,6 +79,7 @@ async function main() {
   });
 
   const stopBilling = await startBilling(boss, env);
+  const stopEmployees = await startEmployees(boss, env);
 
   // The relay: a short loop rather than a cron job, since cron's smallest step is a minute.
   let stopping = false;
@@ -105,6 +107,7 @@ async function main() {
     await relaying;
     await boss.stop({ graceful: true, timeout: 30_000 });
     await stopBilling();
+    await stopEmployees();
     await platform.end();
     log("info", "worker stopped");
     process.exit(0);

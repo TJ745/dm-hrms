@@ -57,6 +57,9 @@ const TEAM_ALL: PermissionCode[] = [
   "team.report.view",
 ];
 
+/** Read-only organization pages (D48): companies, branches, structure and calendars. */
+const ORG_VIEW: PermissionCode[] = ["company.view", "branch.view", "org.structure.view", "org.calendar.view"];
+
 const HR_ADMIN: PermissionCode[] = [
   "tenant.settings.manage",
   "company.profile.manage",
@@ -117,6 +120,7 @@ const HR_ADMIN: PermissionCode[] = [
 
 const HR_OFFICER: PermissionCode[] = [
   "org.chart.view",
+  ...ORG_VIEW,
   "employee.view",
   "employee.create",
   "employee.update",
@@ -144,6 +148,7 @@ const HR_OFFICER: PermissionCode[] = [
 
 const PAYROLL_OFFICER: PermissionCode[] = [
   "org.chart.view",
+  ...ORG_VIEW,
   "employee.view",
   "employee.salary.manage",
   "employee.bank.manage",
@@ -171,6 +176,7 @@ const PAYROLL_OFFICER: PermissionCode[] = [
 
 const FINANCE_APPROVER: PermissionCode[] = [
   "org.chart.view",
+  ...ORG_VIEW,
   "employee.view",
   "employee.salary.view",
   "attendance.view",
@@ -189,6 +195,7 @@ const EMPLOYEE: PermissionCode[] = ["org.chart.view", ...SELF_ALL];
 /** Auditor (Q11): read-only. Sensitive views are in the role but apply only when the assignment opts in. */
 const AUDITOR: PermissionCode[] = [
   "org.chart.view",
+  ...ORG_VIEW,
   "user.view",
   "audit.login.view",
   "audit.view",

@@ -5,6 +5,8 @@ import { SETTINGS_AREAS, SETTINGS_VERIFY, type SettingsArea } from "@dmhr/valida
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { can } from "@dmhr/permissions";
+import { allows } from "@/server/context";
 import { EmptyState } from "@/components/page-header";
 import { enabledSettingsAreas, listSettingsVersions } from "@/server/dal/organization/settings";
 import { appDb } from "@/server/db";
@@ -42,6 +44,7 @@ export default async function SettingsPage({
   const current = versions.find((v) => v.current) ?? versions.at(-1);
   const base = `/${ctx.tenantSlug}/organization/${companyId}/settings`;
   const verify = SETTINGS_VERIFY[area];
+  const manage = allows(ctx, "company.settings.manage") && can(ctx.access, "company.settings.manage", { companyId });
 
   return (
     <div className="flex flex-col gap-6">
@@ -107,7 +110,7 @@ export default async function SettingsPage({
                       .join(" · ")}
                   </TableCell>
                   <TableCell className="text-end">
-                    {v.future ? (
+                    {manage && v.future ? (
                       <DeleteVersionButton
                         action={deleteSettingsVersionAction.bind(null, ctx.tenantSlug, v.id)}
                         date={v.effectiveFrom}
@@ -121,25 +124,27 @@ export default async function SettingsPage({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h3>{t("newVersionTitle")}</h3>
-          </CardTitle>
-          <CardDescription>{t("newVersionDescription")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <SettingsForm
-            key={`${area}-${versions.length}`}
-            slug={ctx.tenantSlug}
-            companyId={companyId}
-            area={area}
-            today={today}
-            current={versions[0]?.settings ?? current?.settings ?? {}}
-            verify={verify}
-          />
-        </CardContent>
-      </Card>
+      {manage ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h3>{t("newVersionTitle")}</h3>
+            </CardTitle>
+            <CardDescription>{t("newVersionDescription")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SettingsForm
+              key={`${area}-${versions.length}`}
+              slug={ctx.tenantSlug}
+              companyId={companyId}
+              area={area}
+              today={today}
+              current={versions[0]?.settings ?? current?.settings ?? {}}
+              verify={verify}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   );
 }

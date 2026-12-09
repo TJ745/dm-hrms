@@ -32,10 +32,14 @@ import {
 } from "./scope";
 
 /** Codes that open a company's admin pages (profile and settings). */
-const COMPANY_ADMIN: readonly PermissionCode[] = ["company.profile.manage", "company.settings.manage"];
+const COMPANY_READERS: readonly PermissionCode[] = ["company.view"];
 
 /** Codes that show a company in the switcher and pickers: anyone who works on the organization. */
 export const ORG_CODES: readonly PermissionCode[] = [
+  "company.view",
+  "branch.view",
+  "org.structure.view",
+  "org.calendar.view",
   "company.profile.manage",
   "company.settings.manage",
   "branch.manage",
@@ -105,9 +109,9 @@ export type CompanyRow = CompanyOption & {
 
 /** The companies page (MODULES B): companies the member manages the profile or settings of. */
 export async function listCompanies(db: DbClient, ctx: TenantContext): Promise<CompanyRow[]> {
-  requireAny(ctx, COMPANY_ADMIN);
+  requireAny(ctx, COMPANY_READERS);
   return inTenant(db, ctx, async (tx) => {
-    const ids = await reachCompanyIds(tx, ctx, await reachOf(tx, ctx, COMPANY_ADMIN));
+    const ids = await reachCompanyIds(tx, ctx, await reachOf(tx, ctx, COMPANY_READERS));
     const rows = await tx.company.findMany({
       where: { tenantId: ctx.tenantId, ...(ids ? { id: { in: ids } } : {}) },
       select: {
@@ -130,7 +134,7 @@ export async function listCompanies(db: DbClient, ctx: TenantContext): Promise<C
 }
 
 export async function getCompany(db: DbClient, ctx: TenantContext, companyId: string): Promise<CompanyDetail> {
-  requireAny(ctx, COMPANY_ADMIN);
+  requireAny(ctx, COMPANY_READERS);
   const c = await inTenant(db, ctx, async (tx) => {
     const company = await tx.company.findFirst({
       where: { tenantId: ctx.tenantId, id: companyId },
@@ -139,7 +143,7 @@ export async function getCompany(db: DbClient, ctx: TenantContext, companyId: st
       },
     });
     if (!company) throw new DomainError("NOT_FOUND");
-    requireAny(ctx, COMPANY_ADMIN, companyTarget(company.id));
+    requireAny(ctx, COMPANY_READERS, companyTarget(company.id));
     return company;
   });
   const logoFile = c.logoFile?.state === "active" ? c.logoFile : null;
@@ -332,7 +336,7 @@ export async function setCompanyActive(
 // ---------------------------------------------------------------------------------------
 
 /** Storage limit (PRD §4): confirmed files plus uploads in flight, so parallel uploads can't overshoot. */
-async function assertStorageCapacity(tx: Tx, ctx: TenantContext, adding: number): Promise<void> {
+export async function assertStorageCapacity(tx: Tx, ctx: TenantContext, adding: number): Promise<void> {
   const limitGb = ctx.entitlements?.limits.storage_gb ?? null;
   if (limitGb === null) return;
   await lockTenant(tx, ctx.tenantId);
@@ -481,6 +485,18 @@ export async function removeLogo(db: DbClient, ctx: TenantContext, companyId: st
  * first allocation locks the number format (trigger company_employee_number_guard).
  */
 export async function allocateEmployeeNumber(tx: Tx, tenantId: string, companyId: string): Promise<string> {
+  const [number] = await allocateEmployeeNumbers(tx, tenantId, companyId, 1);
+  return number!;
+}
+
+/** Gives out `count` consecutive numbers at once (the Excel import), under the same lock. */
+export async function allocateEmployeeNumbers(
+  tx: Tx,
+  tenantId: string,
+  companyId: string,
+  count: number,
+): Promise<string[]> {
+  if (count === 0) return [];
   const rows = await tx.$queryRaw<{ prefix: string; padding: number; next: number; active: boolean }[]>`
     SELECT employee_number_prefix AS prefix, employee_number_padding AS padding,
            employee_number_next AS next, active
@@ -490,7 +506,7 @@ export async function allocateEmployeeNumber(tx: Tx, tenantId: string, companyId
   if (!c.active) throw new DomainError("BUSINESS_RULE", "errors.company.inactive");
   await tx.company.update({
     where: { id: companyId },
-    data: { employeeNumberNext: { increment: 1 }, employeeNumbersLocked: true },
+    data: { employeeNumberNext: { increment: count }, employeeNumbersLocked: true },
   });
-  return formatEmployeeNumber(c.prefix, Number(c.next), Number(c.padding));
+  return Array.from({ length: count }, (_, i) => formatEmployeeNumber(c.prefix, Number(c.next) + i, Number(c.padding)));
 }

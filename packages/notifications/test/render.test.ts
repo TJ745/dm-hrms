@@ -86,6 +86,34 @@ describe("email templates", () => {
     expect(trial.text).toContain("https://app.example.com/acme/billing");
   });
 
+  it("renders document and probation reminders in both languages, dates as dates", () => {
+    const params = {
+      title: "Iqama",
+      categoryAr: "الإقامة",
+      categoryEn: "Iqama",
+      ownerAr: "سارة أحمد",
+      ownerEn: "Sara Ahmed",
+      employeeAr: "سارة أحمد",
+      employeeEn: "Sara Ahmed",
+      expiryDate: "2027-01-08",
+      probationEndDate: "2027-01-08",
+      days: "30",
+      link: "https://app.example/acme/me/documents",
+    };
+    for (const template of ["document_expiring", "document_expired", "probation_ending"] as const) {
+      const en = renderEmail({ to: "a@example.com", locale: "en", template, params });
+      expect(en.text).toContain("8 Jan 2027");
+      expect(en.text).toContain("Sara Ahmed");
+      expect(en.text).not.toMatch(/\{\w+\}/);
+      expect(en.text).toContain(params.link);
+      const ar = renderEmail({ to: "a@example.com", locale: "ar", template, params });
+      expect(ar.text).toContain("سارة أحمد");
+      expect(ar.text).not.toContain("2027-01-08");
+      expect(ar.text).not.toMatch(/\{\w+\}/);
+      expect(ar.html).toContain('dir="rtl"');
+    }
+  });
+
   it("refuses unknown events instead of sending an empty notice", () => {
     expect(() =>
       renderEmail({ to: "d@example.com", locale: "en", template: "security_notice", params: { event: "nope" } }),

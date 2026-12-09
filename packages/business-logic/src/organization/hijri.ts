@@ -47,3 +47,37 @@ export function gregorianDatesOf(year: number, hijriMonth: number, hijriDay: num
   }
   return out;
 }
+
+const hijriOrdinal = (h: HijriDate) => h.year * 354.367 + (h.month - 1) * 29.5306 + h.day;
+
+/**
+ * The Gregorian date (YYYY-MM-DD) of an Umm al-Qura date, or null when that day doesn't exist
+ * (the 30th of a 29-day month). Used where Hijri entry is allowed: identity and document expiry
+ * dates (D25). Converges from an estimate, then checks the neighbouring days exactly.
+ */
+export function gregorianOfHijri(h: HijriDate): string | null {
+  if (!Number.isInteger(h.year) || h.month < 1 || h.month > 12 || h.day < 1 || h.day > 30) return null;
+  if (h.year < 1300 || h.year > 1600) return null;
+  let guess = isoDay(new Date(Date.UTC(Math.round(h.year * 0.970224 + 621.5774), 0, 1)));
+  for (let i = 0; i < 6; i++) {
+    const step = Math.round(hijriOrdinal(h) - hijriOrdinal(hijriOf(guess)));
+    if (step === 0) break;
+    guess = addDays(guess, step);
+  }
+  for (const delta of [0, -1, 1, -2, 2, -3, 3]) {
+    const iso = addDays(guess, delta);
+    const got = hijriOf(iso);
+    if (got.year === h.year && got.month === h.month && got.day === h.day) return iso;
+  }
+  return null;
+}
+
+/** "1447-09-12" → { year, month, day }, or null. */
+export function parseHijri(value: string): HijriDate | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return m ? { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) } : null;
+}
+
+export function formatHijri(h: HijriDate): string {
+  return `${h.year}-${String(h.month).padStart(2, "0")}-${String(h.day).padStart(2, "0")}`;
+}

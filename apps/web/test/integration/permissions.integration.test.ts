@@ -1,4 +1,4 @@
-// TESTING.md §4 "Permission matrix" (PERMISSIONS §8): every Phase 5 DAL operation × every
+// TESTING.md §4 "Permission matrix" (PERMISSIONS §8): DAL operations of each phase × every
 // default role, compared with the checked-in expectation table below. "allow" means the
 // permission gate let the call through; "deny" means FORBIDDEN.
 import { uuidv7 } from "@dmhr/database";
@@ -6,9 +6,14 @@ import type { RoleTemplateCode } from "@dmhr/permissions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TenantContext } from "@/server/context";
 import { listAccessEvents, listAuditLog } from "@/server/dal/audit-log";
+import { expiryDashboard, listDocumentCategories, saveDocumentCategory } from "@/server/dal/documents";
+import { hireEmployee, listEmployees, saveBankAccount, saveIdentity } from "@/server/dal/employees/employees";
+import { requestImportUpload } from "@/server/dal/employees/import";
+import { changeEmployment, peopleChart, setOrgHead } from "@/server/dal/employees/lifecycle";
 import {
   assignRole,
   deactivateMember,
+  inviteEmployee,
   inviteMember,
   listMembers,
   listOpenInvitations,
@@ -23,6 +28,7 @@ import { addSettingsVersion } from "@/server/dal/organization/settings";
 import { departmentChart, saveDepartment } from "@/server/dal/organization/structure";
 import { reassignTask, saveWorkflowDefinition } from "@/server/dal/workflow";
 import { DomainError } from "@/server/result";
+import { documentCategoryInput, hireInput } from "@dmhr/validation";
 import { APP_URL, type TestTenant, addMember, closeClients, contextFor, createTenant, db, uniq } from "./fixtures";
 
 type Subject = RoleTemplateCode | "auditor+sensitive";
@@ -59,7 +65,19 @@ type Op =
   | "saveDepartment"
   | "listCalendars"
   | "departmentChart"
-  | "scopeOptions";
+  | "scopeOptions"
+  | "listEmployees"
+  | "hireEmployee"
+  | "saveIdentity"
+  | "saveBankAccount"
+  | "changeEmployment"
+  | "inviteEmployee"
+  | "requestImportUpload"
+  | "setOrgHead"
+  | "peopleChart"
+  | "listDocumentCategories"
+  | "saveDocumentCategory"
+  | "expiryDashboard";
 
 const Y = "allow" as const;
 const N = "deny" as const;
@@ -81,15 +99,30 @@ const EXPECTED: Record<Op, ("allow" | "deny")[]> = {
   saveWorkflowDefinition: [Y, Y, N, N, N, N, N, N, N],
   reassignTask: [Y, Y, N, N, N, N, N, N, N],
   // Phase 7: the organization admin pages need the manage permissions; everyone sees the chart.
-  listCompanies: [Y, Y, N, N, N, N, N, N, N],
+  // D48 (Phase 8): the HR officer, payroll officer, finance approver and auditor may read them.
+  listCompanies: [Y, Y, Y, Y, Y, N, N, Y, Y],
   saveCompany: [Y, Y, N, N, N, N, N, N, N],
   addSettingsVersion: [Y, Y, N, N, N, N, N, N, N],
   saveBranch: [Y, Y, N, N, N, N, N, N, N],
   saveQrStation: [Y, Y, N, N, N, N, N, N, N],
   saveDepartment: [Y, Y, N, N, N, N, N, N, N],
-  listCalendars: [Y, Y, N, N, N, N, N, N, N],
+  listCalendars: [Y, Y, Y, Y, Y, N, N, Y, Y],
   departmentChart: [Y, Y, Y, Y, Y, Y, Y, Y, Y],
   scopeOptions: [Y, Y, N, N, N, N, N, N, N],
+  // Phase 8: employees (managers see their team), sensitive groups, lifecycle, import, documents.
+  listEmployees: [Y, Y, Y, Y, Y, Y, N, Y, Y],
+  hireEmployee: [Y, Y, Y, N, N, N, N, N, N],
+  saveIdentity: [Y, Y, Y, N, N, N, N, N, N],
+  saveBankAccount: [Y, Y, N, Y, N, N, N, N, N],
+  changeEmployment: [Y, Y, Y, N, N, N, N, N, N],
+  inviteEmployee: [Y, Y, Y, N, N, N, N, N, N],
+  requestImportUpload: [Y, Y, Y, N, N, N, N, N, N],
+  setOrgHead: [Y, Y, N, N, N, N, N, N, N],
+  peopleChart: [Y, Y, Y, Y, Y, Y, Y, Y, Y],
+  // Employees and managers read the categories of their own documents (self.document.view).
+  listDocumentCategories: [Y, Y, Y, Y, N, Y, Y, Y, Y],
+  saveDocumentCategory: [Y, Y, N, N, N, N, N, N, N],
+  expiryDashboard: [Y, Y, Y, Y, N, N, N, Y, Y],
 };
 
 let t: TestTenant;
@@ -175,6 +208,83 @@ const OPS: Record<Op, (ctx: TenantContext) => Promise<unknown>> = {
   listCalendars: (ctx) => listCalendars(db(), ctx, companyId),
   departmentChart: (ctx) => departmentChart(db(), ctx, companyId),
   scopeOptions: (ctx) => scopeOptions(db(), ctx),
+  listEmployees: (ctx) =>
+    listEmployees(db(), ctx, { q: null, companyId: null, branchId: null, departmentId: null, status: null, page: 1 }),
+  hireEmployee: (ctx) =>
+    hireEmployee(
+      db(),
+      ctx,
+      hireInput.parse({
+        firstNameAr: "سارة",
+        familyNameAr: "الصلاحيات",
+        firstNameEn: "Sara",
+        familyNameEn: "Matrix",
+        gender: "female",
+        nationality: "SA",
+        address: {},
+        companyId,
+        branchId,
+        departmentId: uuidv7(),
+        hireDate: "2026-01-01",
+      }),
+    ),
+  saveIdentity: (ctx) =>
+    saveIdentity(db(), ctx, {
+      employeeId: uuidv7(),
+      identityType: "passport",
+      identityNumber: "A1234567",
+      issueDate: null,
+      expiryDate: null,
+      expiryHijri: null,
+    }),
+  saveBankAccount: (ctx) =>
+    saveBankAccount(db(), ctx, {
+      employeeId: uuidv7(),
+      bankName: "Bank",
+      iban: "SA0380000000608010167519",
+      accountHolder: "X",
+      effectiveFrom: "2026-01-01",
+    }),
+  changeEmployment: (ctx) =>
+    changeEmployment(db(), ctx, {
+      employeeId: uuidv7(),
+      type: "transfer",
+      effectiveDate: "2026-01-01",
+      companyId,
+      branchId,
+      departmentId: uuidv7(),
+      teamId: null,
+      positionId: null,
+      designationId: null,
+      gradeId: null,
+      employeeCategoryId: null,
+      managerEmployeeId: null,
+      employmentType: "full_time",
+      workCalendarId: null,
+      note: null,
+    }),
+  inviteEmployee: (ctx) =>
+    inviteEmployee(db(), ctx, { employeeId: uuidv7(), email: `${uniq("e")}@example.com` }, APP_URL),
+  requestImportUpload: (ctx) =>
+    requestImportUpload(db(), ctx, {
+      fileName: "people.xlsx",
+      contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      size: 10,
+    }),
+  setOrgHead: (ctx) => setOrgHead(db(), ctx, { kind: "department", id: uuidv7(), employeeId: null }),
+  peopleChart: (ctx) => peopleChart(db(), ctx, { companyId, asOf: "2026-01-01" }),
+  listDocumentCategories: (ctx) => listDocumentCategories(db(), ctx),
+  saveDocumentCategory: (ctx) =>
+    saveDocumentCategory(
+      db(),
+      ctx,
+      documentCategoryInput.parse({
+        code: uniq("c").replace("-", "_").toLowerCase(),
+        nameAr: "فئة",
+        nameEn: "Category",
+      }),
+    ),
+  expiryDashboard: (ctx) => expiryDashboard(db(), ctx, { status: "all", page: 1 }),
 };
 
 function newCompany() {

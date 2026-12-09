@@ -7,6 +7,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { uuid } from "@dmhr/validation";
 import { localDate } from "@dmhr/business-logic";
 import { getCalendar } from "@/server/dal/organization/calendars";
+import { allows } from "@/server/context";
+import { can } from "@dmhr/permissions";
 import { appDb } from "@/server/db";
 import { getTenantContext, pageRead } from "@/server/tenant-context";
 import { DeleteHolidayButton, HolidayDialog, HolidayPresetDialog } from "../../../calendar-controls";
@@ -34,6 +36,7 @@ export default async function CalendarPage({
   const slug = ctx.tenantSlug;
   const base = `/${slug}/organization/${companyId}/calendars`;
   const name = (o: { nameAr: string; nameEn: string }) => (ar ? o.nameAr : o.nameEn);
+  const manage = allows(ctx, "org.calendar.manage") && can(ctx.access, "org.calendar.manage", { companyId });
 
   return (
     <section aria-labelledby="calendar-h" className="flex flex-col gap-4">
@@ -64,10 +67,12 @@ export default async function CalendarPage({
             <bdi>{year + 1}</bdi>
           </Link>
         </nav>
-        <div className="flex flex-wrap gap-2">
-          <HolidayPresetDialog slug={slug} calendarId={cal.id} year={year} />
-          <HolidayDialog slug={slug} calendarId={cal.id} />
-        </div>
+        {manage ? (
+          <div className="flex flex-wrap gap-2">
+            <HolidayPresetDialog slug={slug} calendarId={cal.id} year={year} />
+            <HolidayDialog slug={slug} calendarId={cal.id} />
+          </div>
+        ) : null}
       </div>
       {cal.holidays.length === 0 ? (
         <p className="text-muted-foreground">{t("holiday.none", { year })}</p>
@@ -99,10 +104,12 @@ export default async function CalendarPage({
                     <Badge variant={h.kind === "public" ? "info" : "neutral"}>{t(`holiday.kinds.${h.kind}`)}</Badge>
                   </TableCell>
                   <TableCell className="text-end">
-                    <div className="flex justify-end gap-1">
-                      <HolidayDialog slug={slug} calendarId={cal.id} holiday={h} />
-                      <DeleteHolidayButton slug={slug} holidayId={h.id} name={name(h)} />
-                    </div>
+                    {manage ? (
+                      <div className="flex justify-end gap-1">
+                        <HolidayDialog slug={slug} calendarId={cal.id} holiday={h} />
+                        <DeleteHolidayButton slug={slug} holidayId={h.id} name={name(h)} />
+                      </div>
+                    ) : null}
                   </TableCell>
                 </TableRow>
               ))}

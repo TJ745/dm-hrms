@@ -1,4 +1,4 @@
-// The daily files cleanup (Phase 7, ARCHITECTURE §11): abandoned uploads are marked deleted,
+// The daily files cleanup (Phases 7–8, ARCHITECTURE §11): abandoned uploads are marked deleted,
 // deleted files lose their stored object and get `purged_at`, a still-referenced file is never
 // purged, and a storage failure leaves the row for the next run.
 import type { DbClient } from "@dmhr/database";
@@ -41,7 +41,18 @@ describe("cleanupFiles", () => {
     await run();
     expect(db.fileObject.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { state: "deleted", purgedAt: null, companyLogoOf: { none: {} } },
+        where: {
+          state: "deleted",
+          purgedAt: null,
+          NOT: {
+            OR: [
+              { companyLogoOf: { some: {} } },
+              { employeePhotoOf: { some: {} } },
+              { documentVersions: { some: {} } },
+              { importBatches: { some: {} } },
+            ],
+          },
+        },
         orderBy: { createdAt: "asc" },
         take: PURGE_BATCH,
       }),

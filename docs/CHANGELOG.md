@@ -5,6 +5,15 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-09 — Phase 8: employee and document management (approved):
+  - **Employee records.** Bilingual names, personal and contact details, photo, national address; numbers from the company's numbering. Identity documents (national ID and Iqama with check digits, passport, border number, visa) with Gregorian or Hijri expiry, and effective-dated bank accounts with IBAN checks, shown only to those allowed and audited on every read. Emergency contacts and dependants.
+  - **Employment and lifecycle (D45).** Effective-dated employment records, so any date has one answer for where someone worked. Hire and rehire apply directly; confirmation, probation extension, promotion, transfer, resignation and termination go through the approval workflow and apply on approval. Exits record the notice date, last working day, exit date, type and reason. Contracts with renewal history. Status follows the dates, with a daily status job.
+  - **Excel import.** A bilingual template; checking reports every error by row and column; creating is all or nothing.
+  - **Documents (D47).** Categories with Saudi presets, sensitivity and reminder offsets; PDF, JPG and PNG up to 20 MB checked by content; versions; 5-minute signed links; deletion with a reason; HR can ask an employee for a document. An expiry dashboard. Identity numbers and fixed-term contracts appear there as documents.
+  - **Reminders.** Daily document expiry reminders, exactly once per offset; probation reminders 14 days ahead and on the last day; in the app and by email.
+  - **Employee accounts (D46).** HR invites an employee from their record; the account is linked with the Employee role. Employees see their own profile and documents and upload what HR asked for.
+  - **Organization.** Branch managers, department heads and team leads; the people org chart for any date, with branch and department filters and search (D41). Read-only organization pages for the HR officer, payroll officer, finance approver and auditor (D48).
+  - **Tests.** Employees, reminders and status integration suites; Phase 8 rows in the isolation and permission suites; identity, IBAN, Hijri, probation and reminder unit tests; e2e for hiring and documents in Arabic and English with axe.
 - 2026-12-09 — Phase 7: company and organization management (approved):
   - **Companies.** Profile with commercial registration, VAT number and national address; time zone, fiscal year and working days; employee number format (prefix, digits, next number), fixed once numbers are given out. Private PNG or JPG logo up to 2 MB (D44). Company limit enforced; deactivate and reactivate.
   - **Company settings.** Effective-dated versions for general, payroll, attendance and leave settings, with Saudi presets marked "to be confirmed". Future versions can be scheduled and deleted before they start.
@@ -45,6 +54,8 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 - 2026-12-08 — Phase 1 documentation drafts: `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md`.
 
 ### Decided
+- 2026-12-09 — Phase 8 approved: Modules E and F, the Excel import and expiry reminders; the employee, reminder, isolation and permission suites and the end-to-end flows pass. The 18 implementation decisions in ARCHITECTURE §22 approved.
+- 2026-12-09 — Phase 8 decisions: D45 (the lifecycle except salary, approved through the workflow), D46 (employee accounts linked from the record), D47 (PDF, JPG and PNG documents up to 20 MB) and D48 (read-only organization pages).
 - 2026-12-09 — Phase 7 approved: Modules B and C and the onboarding wizard; the organization, isolation and permission suites pass. The 17 implementation decisions in ARCHITECTURE §21 approved.
 - 2026-12-08 — Phase 7 decisions: D41 (all of Modules B and C now; people-dependent parts in Phase 8), D42 (company step required, the rest skippable), D43 (estimated Saudi holidays confirmed by HR) and D44 (PNG and JPG logos only).
 - 2026-12-08 — Phase 5 approved: authentication, tenancy, permissions, the core workflow engine and in-app notifications; the isolation and permission suites pass. D31 (email-only login), D32 (one-time codes by email), D33 (partial self-service signup) and the implementation decisions in ARCHITECTURE §19 approved.
@@ -62,3 +73,5 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ### Fixed
 - 2026-12-08 — Small primary buttons showed dark text on teal (WCAG AA contrast failure). Class merging treated the design system's font sizes (`text-table` and the other `--text-*` sizes) as text colours and dropped the button's white text. `@dmhr/ui/lib/utils` now registers them as font sizes, and the UI components import `cn` from there. Found by the axe checks on the Phase 6 billing page.
 - 2026-12-08 — End-to-end runs now give the server its own address as `APP_URL`, so links it builds (the test checkout) come back to the server under test.
+- 2026-12-09 — Uploads from the browser (company logos since Phase 7; documents, photos and the employee import in Phase 8) were blocked by the Content-Security-Policy, whose `connect-src` didn't list the storage host the signed URL points to. `proxy.ts` now adds it: the endpoint with path-style addressing, otherwise the bucket's own host. Found by the Phase 8 end-to-end flow, the first to upload through a browser.
+- 2026-12-09 — End-to-end flows: the test client address (`X-Forwarded-For`) now goes only to the app, not to storage, where the bucket's CORS rule refuses the extra header. The wrong-code step of the two-step sign-in test waits for the refusal itself, not for any alert, since Next's route announcer is one too.

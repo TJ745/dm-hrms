@@ -9,11 +9,14 @@ import { uuid } from "@dmhr/validation";
 import { DateTime } from "@/components/dates";
 import { can } from "@dmhr/permissions";
 import { allows } from "@/server/context";
+import { employeeChoices } from "@/server/dal/employees/employees";
+import { orgHeads } from "@/server/dal/employees/lifecycle";
 import { getBranch } from "@/server/dal/organization/branches";
 import { calendarOptions } from "@/server/dal/organization/options";
 import { appDb } from "@/server/db";
 import { getTenantContext, pageRead } from "@/server/tenant-context";
 import { BranchDialog } from "../../../branch-dialog";
+import { HeadDialog } from "../../../head-dialog";
 import { ActiveToggle } from "../../../org-ui";
 import { GeofenceDialog, PairKioskButton, QrStationDialog, UnpairKioskButton } from "./branch-controls";
 
@@ -37,6 +40,13 @@ export default async function BranchPage({
   const manageBranch = allows(ctx, "branch.manage") && can(ctx.access, "branch.manage", target);
   const manageKiosks = allows(ctx, "kiosk.manage") && can(ctx.access, "kiosk.manage", target);
   const calendars = manageBranch ? await calendarOptions(appDb(), ctx, companyId) : [];
+  const [heads, people] = await pageRead(
+    Promise.all([
+      orgHeads(appDb(), ctx, companyId),
+      manageBranch ? employeeChoices(appDb(), ctx, ["branch.manage"]) : Promise.resolve([]),
+    ]),
+  );
+  const manager = heads.branches[branch.id];
   const name = ar ? branch.nameAr : branch.nameEn;
 
   return (
@@ -68,6 +78,25 @@ export default async function BranchPage({
       <p className="text-muted-foreground">
         {t("branch.timezoneIs", { zone: branch.timezone ?? branch.companyTimezone })}
       </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p>
+          {manager
+            ? t("heads.branch.shown", { name: `${ar ? manager.nameAr : manager.nameEn} (${manager.number})` })
+            : t("heads.branch.empty")}
+        </p>
+        {manageBranch && branch.active ? (
+          <HeadDialog
+            slug={slug}
+            kind="branch"
+            id={branch.id}
+            name={name}
+            currentId={manager?.id ?? null}
+            choices={people
+              .filter((p) => p.companyId === companyId)
+              .map((p) => ({ value: p.id, label: `${ar ? p.nameAr : p.nameEn} (${p.number})` }))}
+          />
+        ) : null}
+      </div>
 
       <Card>
         <CardHeader>
