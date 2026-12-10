@@ -40,7 +40,7 @@ export async function setupStatus(db: DbClient, ctx: TenantContext): Promise<Set
     if (!company) {
       return {
         needsCompany: true,
-        done: { company: false, branches: false, departments: false, holidays: false, admins: false },
+        done: { company: false, branches: false, departments: false, leave: false, holidays: false, admins: false },
         dismissed: tenant.setupDismissedAt !== null,
         canSetUp: allowed,
       };
@@ -54,6 +54,8 @@ export async function setupStatus(db: DbClient, ctx: TenantContext): Promise<Set
         dateFrom: { gte: new Date(`${year}-01-01T00:00:00Z`), lte: new Date(`${year}-12-31T00:00:00Z`) },
       },
     });
+    // Leave presets (Phase 10) are created with each company; the step shows them for review.
+    const leaveTypes = await tx.leaveType.count({ where: { tenantId: ctx.tenantId } });
     const members = await tx.tenantMembership.count({ where: { tenantId: ctx.tenantId, isSupportGrant: false } });
     const invitations = await tx.invitation.count({ where: { tenantId: ctx.tenantId, revokedAt: null } });
     return {
@@ -62,6 +64,7 @@ export async function setupStatus(db: DbClient, ctx: TenantContext): Promise<Set
         company: true,
         branches: branches > 0,
         departments: departments > 0,
+        leave: leaveTypes > 0,
         holidays: holidays > 0,
         admins: members > 1 || invitations > 0,
       },

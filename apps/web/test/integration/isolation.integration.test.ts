@@ -49,6 +49,44 @@ import { attendanceBoard, employeeDays, recalculateRange } from "@/server/dal/at
 import { employeeOvertime, listOvertime, requestOvertime, submitOvertime } from "@/server/dal/attendance/overtime";
 import { addManualPunch, reviewPunch, voidPunch } from "@/server/dal/attendance/punches";
 import {
+  adjustLeaveBalance,
+  leaveBalances,
+  leaveLedger,
+  projectedBalance,
+  validateOpeningImport,
+} from "@/server/dal/leave/balances";
+import {
+  addLeavePolicyVersion,
+  assignLeavePolicy,
+  createLeavePolicy,
+  deleteLeavePolicyVersion,
+  endLeavePolicyAssignment,
+  getLeavePolicy,
+  listLeavePolicies,
+  policyTargetOptions,
+} from "@/server/dal/leave/policies";
+import {
+  changeStartedLeave,
+  requestLeaveCancellation,
+  submitLeaveRequest,
+  withdrawLeaveRequest,
+} from "@/server/dal/leave/requests";
+import {
+  createLeaveType,
+  getLeaveType,
+  leaveCompanyOptions,
+  listLeaveTypes,
+  updateLeaveType,
+} from "@/server/dal/leave/types";
+import {
+  delegateOptions,
+  employeeLeaveRequests,
+  getLeaveRequest,
+  leaveCalendar,
+  listLeaveRequests,
+  requestableTypes,
+} from "@/server/dal/leave/views";
+import {
   addAttendanceBranch,
   assignSchedule,
   deleteOverride,
@@ -219,6 +257,12 @@ type Foreign = {
   attendanceBranchId: string;
   attendanceEventId: string;
   overtimeId: string;
+  // Phase 10: leave.
+  leaveTypeId: string;
+  leavePolicyId: string;
+  leavePolicyVersionId: string;
+  leaveAssignmentId: string;
+  leaveRequestId: string;
 };
 
 /** Tenant A's own company and department, for operations that mix in one foreign ID. */
@@ -560,6 +604,57 @@ beforeAll(async () => {
       attendanceBranchId: (await tx.attendanceBranch.findFirstOrThrow({ where: { employeeId } })).id,
     }),
   );
+  // Tenant B's leave (Phase 10): the preset annual type, a policy with a coming version and an
+  // assignment, a balance and a pending request.
+  const types = await listLeaveTypes(db(), ctxB, { companyId });
+  const leaveTypeId = types.find((t) => t.code === "ANNUAL")!.id;
+  const { id: leavePolicyId } = await createLeavePolicy(db(), ctxB, {
+    companyId,
+    leaveTypeId,
+    code: "EXTRA",
+    nameAr: "سياسة",
+    nameEn: "Extra",
+    effectiveFrom: today(),
+    accrualMethod: "monthly",
+    steps: [{ afterYears: 0, days: 25 }],
+    carryForwardCap: null,
+    carryExpiryMonths: null,
+    excessAction: "expire",
+    encashmentAllowed: true,
+  });
+  const { id: leavePolicyVersionId } = await addLeavePolicyVersion(db(), ctxB, {
+    policyId: leavePolicyId,
+    effectiveFrom: addDays(today(), 90),
+    accrualMethod: "monthly",
+    steps: [{ afterYears: 0, days: 26 }],
+    carryForwardCap: null,
+    carryExpiryMonths: null,
+    excessAction: "expire",
+    encashmentAllowed: true,
+  });
+  const { id: leaveAssignmentId } = await assignLeavePolicy(db(), ctxB, {
+    policyId: leavePolicyId,
+    targetType: "employee",
+    targetId: employeeId,
+    priority: 0,
+    effectiveFrom: addDays(today(), 30),
+    effectiveTo: null,
+  });
+  await adjustLeaveBalance(db(), ctxB, { employeeId, leaveTypeId, amount: 10, date: null, note: "Opening" });
+  const { requestId: leaveRequestId } = await submitLeaveRequest(db(), ctxB, {
+    employeeId,
+    leaveTypeId,
+    startDate: addDays(today(), 20),
+    endDate: addDays(today(), 21),
+    startHalf: false,
+    endHalf: false,
+    hours: null,
+    reason: null,
+    contact: null,
+    delegateEmployeeId: null,
+    attachmentFileId: null,
+  });
+
   ownShiftA = (
     await createShift(db(), ctxA, {
       companyId: ownCompanyA,
@@ -573,6 +668,11 @@ beforeAll(async () => {
   ).id;
 
   foreign = {
+    leaveTypeId,
+    leavePolicyId,
+    leavePolicyVersionId,
+    leaveAssignmentId,
+    leaveRequestId,
     shiftId,
     shiftVersionId,
     rotationId,
@@ -1407,6 +1507,136 @@ const OPERATIONS: [string, (ctx: TenantContext, f: Foreign) => Promise<unknown>]
       requestOvertime(db(), ctx, { employeeId: f.employeeId, workDate: addDays(today(), 8), minutes: 60, reason: "x" }),
   ],
   ["submitOvertime", (ctx, f) => submitOvertime(db(), ctx, { overtimeId: f.overtimeId, reason: null })],
+  // Phase 10: leave.
+  ["getLeaveType", (ctx, f) => getLeaveType(db(), ctx, f.leaveTypeId)],
+  [
+    "updateLeaveType",
+    (ctx, f) =>
+      updateLeaveType(db(), ctx, {
+        leaveTypeId: f.leaveTypeId,
+        active: false,
+        nameAr: "س",
+        nameEn: "Hijacked",
+        unit: "half_day",
+        counting: "working_days",
+        paidPercent: 100,
+        tiers: [],
+        tierYearBasis: null,
+        usesBalance: true,
+        requiresAttachment: false,
+        allowAdvance: true,
+        maxPerRequest: null,
+        maxPerYear: null,
+        minServiceMonths: null,
+        gender: null,
+        oncePerEmployment: false,
+      }),
+  ],
+  [
+    "createLeaveType: foreign company",
+    (ctx, f) =>
+      createLeaveType(db(), ctx, {
+        companyId: f.companyId,
+        code: "X",
+        category: "custom",
+        nameAr: "س",
+        nameEn: "X",
+        unit: "day",
+        counting: "working_days",
+        paidPercent: 100,
+        tiers: [],
+        tierYearBasis: null,
+        usesBalance: false,
+        requiresAttachment: false,
+        allowAdvance: true,
+        maxPerRequest: null,
+        maxPerYear: null,
+        minServiceMonths: null,
+        gender: null,
+        oncePerEmployment: false,
+      }),
+  ],
+  ["getLeavePolicy", (ctx, f) => getLeavePolicy(db(), ctx, f.leavePolicyId)],
+  [
+    "addLeavePolicyVersion",
+    (ctx, f) =>
+      addLeavePolicyVersion(db(), ctx, {
+        policyId: f.leavePolicyId,
+        effectiveFrom: addDays(today(), 120),
+        accrualMethod: "none",
+        steps: [{ afterYears: 0, days: 0 }],
+        carryForwardCap: null,
+        carryExpiryMonths: null,
+        excessAction: "expire",
+        encashmentAllowed: true,
+      }),
+  ],
+  ["deleteLeavePolicyVersion", (ctx, f) => deleteLeavePolicyVersion(db(), ctx, f.leavePolicyVersionId)],
+  [
+    "assignLeavePolicy: foreign policy",
+    (ctx, f) =>
+      assignLeavePolicy(db(), ctx, {
+        policyId: f.leavePolicyId,
+        targetType: "company",
+        targetId: null,
+        priority: 5,
+        effectiveFrom: today(),
+        effectiveTo: null,
+      }),
+  ],
+  ["endLeavePolicyAssignment", (ctx, f) => endLeavePolicyAssignment(db(), ctx, f.leaveAssignmentId)],
+  [
+    "submitLeaveRequest: foreign employee",
+    (ctx, f) =>
+      submitLeaveRequest(db(), ctx, {
+        employeeId: f.employeeId,
+        leaveTypeId: f.leaveTypeId,
+        startDate: addDays(today(), 40),
+        endDate: addDays(today(), 40),
+        startHalf: false,
+        endHalf: false,
+        hours: null,
+        reason: null,
+        contact: null,
+        delegateEmployeeId: null,
+        attachmentFileId: null,
+      }),
+  ],
+  ["getLeaveRequest", (ctx, f) => getLeaveRequest(db(), ctx, f.leaveRequestId)],
+  ["policyTargetOptions", (ctx, f) => policyTargetOptions(db(), ctx, f.leavePolicyId)],
+  ["delegateOptions", (ctx, f) => delegateOptions(db(), ctx, f.employeeId)],
+  ["requestableTypes", (ctx, f) => requestableTypes(db(), ctx, f.employeeId)],
+  ["withdrawLeaveRequest", (ctx, f) => withdrawLeaveRequest(db(), ctx, f.leaveRequestId)],
+  [
+    "requestLeaveCancellation",
+    (ctx, f) => requestLeaveCancellation(db(), ctx, { requestId: f.leaveRequestId, reason: "x" }),
+  ],
+  [
+    "changeStartedLeave",
+    (ctx, f) => changeStartedLeave(db(), ctx, { requestId: f.leaveRequestId, lastDay: null, reason: "x" }),
+  ],
+  ["leaveBalances", (ctx, f) => leaveBalances(db(), ctx, f.employeeId)],
+  ["leaveLedger", (ctx, f) => leaveLedger(db(), ctx, { employeeId: f.employeeId, leaveTypeId: f.leaveTypeId })],
+  [
+    "projectedBalance",
+    (ctx, f) => projectedBalance(db(), ctx, { employeeId: f.employeeId, leaveTypeId: f.leaveTypeId, date: today() }),
+  ],
+  [
+    "adjustLeaveBalance",
+    (ctx, f) =>
+      adjustLeaveBalance(db(), ctx, {
+        employeeId: f.employeeId,
+        leaveTypeId: f.leaveTypeId,
+        amount: 99,
+        date: null,
+        note: "x",
+      }),
+  ],
+  ["employeeLeaveRequests", (ctx, f) => employeeLeaveRequests(db(), ctx, f.employeeId)],
+  [
+    "validateOpeningImport: foreign company",
+    (ctx, f) => validateOpeningImport(db(), ctx, { companyId: f.companyId, fileId: f.fileId, asOf: today() }),
+  ],
   [
     "instanceAttachmentLink",
     (ctx, f) => instanceAttachmentLink(db(), ctx, { instanceId: f.instanceId, disposition: "inline" }),
@@ -1475,6 +1705,14 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
       expect(await tx.attendanceEvent.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
       const overtime = await tx.overtimeRecord.findUniqueOrThrow({ where: { id: foreign.overtimeId } });
       expect(overtime.status).toBe("pending");
+      const leaveType = await tx.leaveType.findUniqueOrThrow({ where: { id: foreign.leaveTypeId } });
+      expect(leaveType).toMatchObject({ nameEn: "Annual leave", active: true });
+      expect(await tx.leavePolicyVersion.count({ where: { policyId: foreign.leavePolicyId } })).toBe(2);
+      expect(await tx.leavePolicyAssignment.count({ where: { id: foreign.leaveAssignmentId } })).toBe(1);
+      const leave = await tx.leaveRequest.findUniqueOrThrow({ where: { id: foreign.leaveRequestId } });
+      expect(leave.status).toBe("pending");
+      expect(await tx.leaveCancellation.count({ where: { requestId: foreign.leaveRequestId } })).toBe(0);
+      expect(await tx.leaveLedgerEntry.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
     });
   });
 
@@ -1500,6 +1738,14 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
     expect(board.rows.map((r) => r.employeeId)).not.toContain(foreign.employeeId);
     const grid = await scheduleGrid(db(), ctxA, { from: today(), to: addDays(today(), 6), page: 1 });
     expect(grid.rows.map((r) => r.employeeId)).not.toContain(foreign.employeeId);
+    expect((await listLeaveTypes(db(), ctxA)).map((x) => x.id)).not.toContain(foreign.leaveTypeId);
+    expect((await listLeavePolicies(db(), ctxA)).map((x) => x.id)).not.toContain(foreign.leavePolicyId);
+    expect((await leaveCompanyOptions(db(), ctxA)).map((c) => c.id)).not.toContain(foreign.companyId);
+    const leave = await listLeaveRequests(db(), ctxA, { page: 1 });
+    expect(leave.rows.map((r) => r.id)).not.toContain(foreign.leaveRequestId);
+    const month = addDays(today(), 20).slice(0, 7);
+    const cal = await leaveCalendar(db(), ctxA, { month });
+    expect(cal.entries.map((e) => e.requestId)).not.toContain(foreign.leaveRequestId);
     const log = await listAuditLog(db(), ctxA, { page: 1 });
     expect(log.items.every((e) => e.entityId !== foreign.instanceId)).toBe(true);
   });

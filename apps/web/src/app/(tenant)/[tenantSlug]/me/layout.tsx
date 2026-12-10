@@ -4,7 +4,7 @@ import { allows, usable } from "@/server/context";
 import { CompanyNav } from "../organization/[companyId]/company-nav";
 import { loadMe } from "./load";
 
-/** The employee's own pages (D46): profile, documents, attendance and schedule. */
+/** The employee's own pages (D46): profile, documents, attendance, schedule and leave. */
 export default async function MeLayout({ children, params }: LayoutProps<"/[tenantSlug]/me">) {
   const { tenantSlug } = await params;
   const { ctx, employee } = await loadMe(tenantSlug);
@@ -26,6 +26,7 @@ export default async function MeLayout({ children, params }: LayoutProps<"/[tena
     items.push({ href: `${base}/attendance`, label: t("tabs.attendance"), exact: false });
     items.push({ href: `${base}/schedule`, label: t("tabs.schedule"), exact: false });
   }
+  if (usable(ctx, "self.leave.view")) items.push({ href: `${base}/leave`, label: t("tabs.leave"), exact: false });
   return (
     <>
       <div className="flex flex-col gap-1">

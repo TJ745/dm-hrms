@@ -9,6 +9,10 @@ enum FilePurpose {
   document
   employee_import
   attendance_correction
+  /// A leave request's supporting document (Phase 10).
+  leave_attachment
+  /// An opening-balance import file (Phase 10).
+  leave_import
 
   @@map("file_purpose")
 }
@@ -46,6 +50,7 @@ model FileObject {
   documentVersions   DocumentVersion[]      @relation("DocumentVersionFile")
   importBatches      ImportBatch[]          @relation("ImportFile")
   attendanceRequests AttendanceCorrection[] @relation("AttendanceCorrectionFile")
+  leaveRequests      LeaveRequest[]         @relation("LeaveRequestFile")
 
   @@unique([tenantId, id])
   @@index([state, createdAt])
@@ -82,23 +87,27 @@ model Company {
   createdBy             String?  @map("created_by") @db.Uuid
   updatedBy             String?  @map("updated_by") @db.Uuid
 
-  tenant              Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  logoFile            FileObject?             @relation(fields: [tenantId, logoFileId], references: [tenantId, id], onDelete: Restrict)
-  settingVersions     CompanySettingVersion[]
-  branches            Branch[]
-  departments         Department[]
-  designations        Designation[]
-  grades              Grade[]
-  positions           Position[]
-  employeeCategories  EmployeeCategory[]
-  workCalendars       WorkCalendar[]
-  roleAssignments     MembershipRole[]
-  employmentRecords   EmploymentRecord[]
-  documents           Document[]
-  shifts              Shift[]
-  rotationPatterns    RotationPattern[]
-  scheduleAssignments ScheduleAssignment[]
-  scheduleOverrides   ScheduleOverride[]
+  tenant                 Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  logoFile               FileObject?             @relation(fields: [tenantId, logoFileId], references: [tenantId, id], onDelete: Restrict)
+  settingVersions        CompanySettingVersion[]
+  branches               Branch[]
+  departments            Department[]
+  designations           Designation[]
+  grades                 Grade[]
+  positions              Position[]
+  employeeCategories     EmployeeCategory[]
+  workCalendars          WorkCalendar[]
+  roleAssignments        MembershipRole[]
+  employmentRecords      EmploymentRecord[]
+  documents              Document[]
+  shifts                 Shift[]
+  rotationPatterns       RotationPattern[]
+  scheduleAssignments    ScheduleAssignment[]
+  scheduleOverrides      ScheduleOverride[]
+  leaveTypes             LeaveType[]
+  leavePolicies          LeavePolicy[]
+  leavePolicyAssignments LeavePolicyAssignment[]
+  leaveRequests          LeaveRequest[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, crNumber])
@@ -158,16 +167,17 @@ model Branch {
   createdBy         String?  @map("created_by") @db.Uuid
   updatedBy         String?  @map("updated_by") @db.Uuid
 
-  tenant             Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company            Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  workCalendar       WorkCalendar?      @relation(fields: [tenantId, companyId, workCalendarId], references: [tenantId, companyId, id], onDelete: Restrict)
-  manager            Employee?          @relation(fields: [tenantId, managerEmployeeId], references: [tenantId, id], onDelete: Restrict)
-  geofences          Geofence[]
-  qrStations         QrStation[]
-  roleAssignments    MembershipRole[]
-  employmentRecords  EmploymentRecord[]
-  attendanceBranches AttendanceBranch[]
-  attendanceEvents   AttendanceEvent[]
+  tenant                 Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company                Company                 @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  workCalendar           WorkCalendar?           @relation(fields: [tenantId, companyId, workCalendarId], references: [tenantId, companyId, id], onDelete: Restrict)
+  manager                Employee?               @relation(fields: [tenantId, managerEmployeeId], references: [tenantId, id], onDelete: Restrict)
+  geofences              Geofence[]
+  qrStations             QrStation[]
+  roleAssignments        MembershipRole[]
+  employmentRecords      EmploymentRecord[]
+  attendanceBranches     AttendanceBranch[]
+  leavePolicyAssignments LeavePolicyAssignment[]
+  attendanceEvents       AttendanceEvent[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -335,10 +345,11 @@ model Grade {
   createdBy String?  @map("created_by") @db.Uuid
   updatedBy String?  @map("updated_by") @db.Uuid
 
-  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company           Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  positions         Position[]
-  employmentRecords EmploymentRecord[]
+  tenant                 Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company                Company                 @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  positions              Position[]
+  leavePolicyAssignments LeavePolicyAssignment[]
+  employmentRecords      EmploymentRecord[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])
@@ -390,9 +401,10 @@ model EmployeeCategory {
   createdBy String?  @map("created_by") @db.Uuid
   updatedBy String?  @map("updated_by") @db.Uuid
 
-  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company           Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  employmentRecords EmploymentRecord[]
+  tenant                 Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company                Company                 @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  employmentRecords      EmploymentRecord[]
+  leavePolicyAssignments LeavePolicyAssignment[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, companyId, id])

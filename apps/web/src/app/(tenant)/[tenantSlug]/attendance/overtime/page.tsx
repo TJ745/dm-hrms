@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const STATUSES = ["pending", "approved", "rejected"] as const;
 
-/** Overtime in the member's reach for a month (D50: paid; time off in lieu comes with leave). */
+/** Overtime in the member's reach for a month (D50, D52: paid, or taken as time off). */
 export default async function OvertimePage({ params, searchParams }: PageProps<"/[tenantSlug]/attendance/overtime">) {
   const { tenantSlug } = await params;
   const ctx = await getTenantContext(tenantSlug);
@@ -65,7 +65,13 @@ export default async function OvertimePage({ params, searchParams }: PageProps<"
       {items.length === 0 ? (
         <EmptyState title={t("overtime.empty")} />
       ) : (
-        <OvertimeTable slug={ctx.tenantSlug} items={items} showEmployee canSubmit={usable(ctx, "overtime.manage")} />
+        <OvertimeTable
+          slug={ctx.tenantSlug}
+          items={items}
+          showEmployee
+          canSubmit={usable(ctx, "overtime.manage")}
+          timeOff={ctx.access.enabledModules.has("leave")}
+        />
       )}
     </div>
   );

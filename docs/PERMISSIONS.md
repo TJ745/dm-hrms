@@ -255,6 +255,35 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 - **Kiosk display.** It holds no member session. The paired device authenticates with its station credential, which is stored hashed. It can only fetch its own rotating QR token.
 - **Plan.** Every page and action also needs the `shifts` or `attendance` module in the tenant's plan. Navigation hides what the plan leaves out.
 
+**As built in Phase 10 (approved 2026-12-10).** No permissions were added. This is how the existing ones apply (ARCHITECTURE §24 #13):
+
+- **Reading someone's leave.** Balances, the ledger and requests need one of:
+  - `leave.view` at the employee's current position (HR, scoped);
+  - `team.leave.view` for a manager's reports (read only);
+  - `self.leave.view` for the member's own record.
+
+  Outside these, the employee and their requests answer `NOT_FOUND`.
+- **The leave list and calendar.** They show only the employees the member can read. The calendar also allows `leave.calendar.view` at the employee's position.
+- **Requesting.**
+  - `self.leave.request`: for oneself.
+  - `leave.request.onbehalf` at the employee's position: for someone else.
+
+  The workflow still never routes a request to the person who submitted it, so it can fail with "no approver" when that person is the only one who could approve.
+- **Withdrawing, cancelling, changing (D53).**
+  - Only the requester withdraws a pending request.
+  - The employee (or whoever may request for them) asks to cancel approved leave that hasn't started. The workflow approves the cancellation.
+  - Cutting leave short, or cancelling it once it has started, needs `leave.request.onbehalf` at the employee's position, plus a reason.
+- **Approving.** The workflow does it (manager, then HR for more than 5 days); it isn't a permission.
+- **Balances.** `leave.balance.adjust` at the employee's position: manual adjustments (with a note) and the opening-balance import. The import checks every row's employee against it.
+- **Types and policies.**
+  - `leave.type.manage` for the company: add and edit leave types.
+  - `leave.policy.manage` for the company: add, edit, version and assign policies.
+
+  Either one, or `leave.view`, lets the member read them.
+- **Attachments.** A request's attachment opens like correction evidence: through a short-lived signed link, for the requester, the request's assignees and holders of `workflow.admin`. Every view is audited.
+- **Delegates.** The request form offers only colleagues from the same department (or branch, when there is no department), by name and number.
+- **Plan.** Every page and action also needs the `leave` module. Without it, overtime can only be paid (D52).
+
 ---
 
 ## 7. Integrity rules

@@ -277,6 +277,47 @@ The "own reporting line" (manager) and "self" (employee) scopes are **implicit**
 | `leave_request_day` | request_id, date, fraction (1 or 0.5), pay_percent | Day-by-day breakdown used by attendance and payroll (sick-pay tiers are resolved at approval) |
 | `leave_request_attachment` | request_id, file_id | |
 
+**As built in Phase 10** (migration `20261209200000_leave`; differences from the tables above):
+
+- `leave_type`:
+  - `company_id` is required (presets are created per company, D54) and `preset_code` records which preset a row came from.
+  - Adds `paid_percent` (0–100, used when there are no tiers), `uses_balance`, `allow_advance` and `version`. `pay_tiers` and `tier_year_basis` are both set or both null (1–6 tiers).
+  - `code` is unique per company (CHECK `^[A-Z0-9][A-Z0-9_-]{0,19}$`). A type is deactivated, never deleted. Once it has been used, its unit and `uses_balance` can't change (the DAL refuses).
+- `leave_policy` adds `code` (unique per company) and `version`. A policy is for one leave type that uses a balance.
+- `leave_policy_version`:
+  - The leave year and the negative-balance limit aren't here: they come from the company's leave settings (`company_setting_version`, area `leave`; ARCHITECTURE §24 #4).
+  - Adds `schema_version` for `entitlement_steps` (1–10 steps of `{afterYears, days}`).
+  - The `leave_policy_version_guard` trigger stops updates. It also stops a version in effect from being deleted, and a new one from starting in the past, as for shift versions.
+- `leave_policy_assignment`:
+  - Adds `leave_type_id` and `company_id`, copied from the policy for the exclusion constraint (one policy per leave type, target and priority on any date).
+  - `target_type` decides which one of `branch_id`, `grade_id`, `employee_category_id` or `employee_id` is set (CHECK). `effective_to` is **exclusive**; priority is 0–100.
+- `leave_balance` adds:
+  - `accrued_through`: how far the daily job has posted accrual;
+  - `closed`: the year end is done;
+  - `version`.
+
+  CHECK: `pending` is never negative.
+- `leave_ledger_entry`:
+  - The amount column is `amount` numeric(9,4), never zero. Hours for hourly types.
+  - Adds `overtime_credit` to `kind` (D52), and `idempotency_key` (unique per tenant) so postings can be retried.
+  - A trigger, as well as the grants, refuses UPDATE and DELETE.
+- `leave_request`:
+  - `days` is `amount` (days, or hours for hourly types).
+  - Adds `company_id`, `attachment_file_id` (one file, purpose `leave_attachment`), `requested_by`, `decided_at`, `original_end_date` and `change_reason` (HR cut it short, D53), and `version`.
+  - There is no `draft` status, and no `cancels_request_id`: cancellations are their own table.
+  - The no-overlap exclusion covers `pending` and `approved` requests over inclusive date ranges, so two half days can't share a date.
+- `leave_request_day` adds `employee_id` and `leave_year_start` (which year the day is taken from). `fraction` is `amount` (1, 0.5, or hours). `pay_percent` is set when the request is approved.
+- `leave_request_attachment` isn't created: one attachment per request, on `leave_request`.
+- New `leave_cancellation` (request_id, employee_id, reason, status `pending`/`approved`/`rejected`/`cancelled`, workflow_instance_id, requested_by, decided_at, version): a request to cancel approved leave that hasn't started (D53). A partial unique index allows one pending cancellation per request.
+- `overtime_record` gains `toil_ledger_entry_id` (D52). `file_purpose` adds `leave_attachment` and `leave_import`.
+- Grants (`dmhr_app`):
+  - Types, policies, balances, requests and cancellations are never deleted.
+  - Policy versions and request days are inserted or deleted, never updated, except `leave_request_day.pay_percent`.
+  - Ledger entries are insert-only.
+  - `attendance_day` gains DELETE: recalculation removes days that no longer apply (a Phase 9 omission, ARCHITECTURE §24 #14).
+- Grants (`dmhr_platform`, the daily leave job): reads the leave setup and requests; inserts and updates balances; inserts ledger entries.
+- The migration creates the D54 presets for existing companies. It also repeats three earlier backfills that had read no rows under forced row-level security (ARCHITECTURE §24 #11).
+
 ### 3.11 Payroll (class T)
 | Table | Key columns | Constraints and notes |
 |---|---|---|

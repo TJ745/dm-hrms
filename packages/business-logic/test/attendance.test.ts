@@ -424,3 +424,49 @@ describe("shift definitions (MODULES H)", () => {
     expect(night.ok && night.shift.segments).toEqual([{ start: 1_320, end: 1_830 }]);
   });
 });
+
+describe("days with approved leave (Phase 10)", () => {
+  const r = rules(DAY_SHIFT);
+
+  it("a full day of leave expects nothing, even before the day closes", () => {
+    for (const closed of [true, false]) {
+      expect(working(r, [], { closed, leave: { full: true, minutes: 480 } })).toMatchObject({
+        status: "leave",
+        scheduledMinutes: 480,
+        shortMinutes: 0,
+        flags: { leave: true },
+      });
+    }
+  });
+
+  it("a half day expects the other half: no punches is short time, not an absence", () => {
+    expect(working(r, [], { leave: { full: false, minutes: 240 } })).toMatchObject({
+      status: "partial",
+      shortMinutes: 240,
+      flags: { leaveMinutes: 240 },
+    });
+  });
+
+  it("an afternoon off after a morning's work is a full day, with no early departure", () => {
+    expect(working(r, inOut("08:00", "13:00"), { leave: { full: false, minutes: 240 } })).toMatchObject({
+      status: "present",
+      workedMinutes: 240,
+      earlyMinutes: 0,
+      shortMinutes: 0,
+      overtimeCandidateMinutes: 0,
+    });
+  });
+
+  it("a rest day stays a rest day; a day without a schedule shows as leave", () => {
+    const off = (kind: "rest" | "unscheduled") =>
+      evaluateDay({
+        schedule: { kind },
+        punches: [],
+        breakMode: "SCHEDULED",
+        closed: true,
+        leave: { full: true, minutes: 0 },
+      });
+    expect(off("rest").status).toBe("rest_day");
+    expect(off("unscheduled").status).toBe("leave");
+  });
+});

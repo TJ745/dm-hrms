@@ -17,12 +17,15 @@ export async function OvertimeTable({
   showEmployee,
   canSubmit,
   self,
+  timeOff,
 }: {
   slug: string;
   items: OvertimeView[];
   showEmployee: boolean;
   canSubmit: boolean;
   self?: boolean;
+  /** The plan has leave: overtime can be taken as time off (D52). */
+  timeOff?: boolean;
 }) {
   const t = await getTranslations("attendance.overtime");
   const ar = (await getLocale()) === "ar";
@@ -37,6 +40,7 @@ export async function OvertimeTable({
             <TableHead>{t("candidate")}</TableHead>
             <TableHead>{t("requested")}</TableHead>
             <TableHead>{t("approved")}</TableHead>
+            <TableHead>{t("compensation")}</TableHead>
             <TableHead>{t("statusHead")}</TableHead>
             {canSubmit ? (
               <TableHead>
@@ -72,6 +76,7 @@ export async function OvertimeTable({
               <TableCell>
                 <Minutes value={o.approvedMinutes} />
               </TableCell>
+              <TableCell>{t(`compensations.${o.compensation}`)}</TableCell>
               <TableCell>
                 <Badge variant={REQUEST_VARIANT[o.status] ?? "neutral"}>
                   {o.status === "pending" && o.inApproval ? t("inApproval") : t(`statuses.${o.status}`)}
@@ -80,7 +85,7 @@ export async function OvertimeTable({
               {canSubmit ? (
                 <TableCell>
                   {o.status === "pending" && !o.inApproval && o.candidateMinutes > 0 ? (
-                    <OvertimeSubmitDialog slug={slug} overtimeId={o.id} self={self} />
+                    <OvertimeSubmitDialog slug={slug} overtimeId={o.id} self={self} timeOff={timeOff} />
                   ) : null}
                 </TableCell>
               ) : null}

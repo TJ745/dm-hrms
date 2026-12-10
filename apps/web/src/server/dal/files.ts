@@ -13,7 +13,8 @@ import { assertStorageCapacity } from "./organization/companies";
  * caller makes the file active in its own transaction. Unconfirmed uploads are removed by the
  * daily cleanup.
  */
-export type FilePurpose = "employee_photo" | "document" | "employee_import" | "attendance_correction";
+export type FilePurpose =
+  "employee_photo" | "document" | "employee_import" | "attendance_correction" | "leave_attachment" | "leave_import";
 
 /** What the member is told when the bytes don't match what the file claims to be. */
 const MISMATCH: Record<FilePurpose, string> = {
@@ -21,6 +22,8 @@ const MISMATCH: Record<FilePurpose, string> = {
   document: "errors.files.documentMismatch",
   employee_import: "errors.files.importMismatch",
   attendance_correction: "errors.files.documentMismatch",
+  leave_attachment: "errors.files.documentMismatch",
+  leave_import: "errors.files.importMismatch",
 };
 
 export async function createPendingFile(

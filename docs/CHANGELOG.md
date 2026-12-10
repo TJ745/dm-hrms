@@ -5,6 +5,28 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-10 — Phase 10: leave management (approved):
+  - **Leave types (D54).** Every company gets the Saudi presets: annual, sick (pay tiers), marriage, bereavement, paternity (3 days), maternity, Hajj, exam, unpaid, compensatory, Iddah (inactive) and emergency (inactive). Per type:
+    - days or hours, working or calendar days;
+    - eligibility (gender, months of service, once per employment);
+    - limits per request and per year;
+    - whether an attachment is required, whether it can be booked for future dates, and a pay percentage or tiers.
+
+    HR can add more types.
+  - **Policies.** Entitlement steps by years of service. Accrual monthly, up front or on the anniversary, with proration for joiners. Carry-forward cap, expiry of carried days, and encashment of the rest. Dated versions. Assigned to a branch, grade, category or employee, with a priority.
+  - **Balances.** An append-only ledger and a balance per employee, type and leave year. Every posting is idempotent and every change locks the balance, so simultaneous requests can't overdraw it. Manual adjustments with a note, and an Excel opening-balance import that posts all or nothing. A nightly job posts accrual, closes leave years, expires carried days and fixes drift.
+  - **Requests (D55).**
+    - Checked against the balance projected to the first day, and against eligibility, limits, overlaps and locked payroll days.
+    - Working days are counted with the attendance planner.
+    - Half days, one attachment, a delegate and a contact.
+    - Approved by the manager, then HR for more than 5 days. Approved days show on the attendance record as leave.
+    - Sick-pay percentages are fixed on approval.
+    - Leave during probation extends it.
+  - **Cancelling (D53).** A pending request is withdrawn at once. Approved leave that hasn't started is cancelled with the manager's approval. HR cuts leave short, or cancels it, once it has started, with a reason. The days not taken come back.
+  - **Time off in lieu (D52).** Overtime can be taken as compensatory leave hours instead of pay: the employee chooses, or HR when HR submits it.
+  - **Pages.** Requests with a status filter, a team calendar with filters, types, policies with their versions and assignments, and the opening import. Each employee's record has a leave tab with balances, history and requests. My leave for self-service. The setup wizard gains a leave step.
+  - **Fixed.** The Arabic label of the notifications link spelled out one or two unread notifications in words while the badge showed the digit, so screen readers didn't announce what was on screen. It now always includes the number.
+  - **Tests.** Golden cases LV-01, LV-02 and LV-04, the MODULES I acceptance criteria and the balance concurrency test; a leave integration suite; Phase 10 rows in the isolation and RLS suites; e2e for adjusting, requesting, approving and cancelling leave in English and Arabic, with axe.
 - 2026-12-09 — Phase 9: attendance and shift management (approved):
   - **Shifts.** Fixed, night and split shifts with paid and unpaid, fixed and floating breaks, grace periods, a minimum overtime block and the early check-in rule; dated versions, so past days keep the rules that applied then. Rotation patterns of up to 62 days.
   - **Schedules.** A fixed shift, a weekly template or a rotation from an anchor date, for chosen employees or a whole branch or department. A seasonal layer (with a Ramadan estimate from the Umm al-Qura calendar) on top of the base, and one-day overrides on top of both. A week or month grid with filters. Extra branches where an employee may punch.
@@ -63,6 +85,8 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 - 2026-12-08 — Phase 1 documentation drafts: `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md`.
 
 ### Decided
+- 2026-12-10 — Phase 10 approved: Module I with opening balances and time off in lieu (D52); the LV-* golden cases, the leave acceptance criteria, the balance concurrency test, the leave, isolation and RLS suites and the end-to-end flows pass. The 14 implementation decisions in ARCHITECTURE §24 approved.
+- 2026-12-10 — Phase 10 decisions: D52 (overtime as pay or time off, chosen by the employee or by HR when HR submits), D53 (withdraw pending requests; cancel approved leave through the manager; HR changes leave that has started), D54 (every Saudi preset per company, Iddah inactive, paternity 3 days) and D55 (requests checked against the balance projected to the start date). The 14 implementation decisions in ARCHITECTURE §24 were proposed with the build.
 - 2026-12-09 — Phase 9 approved: Modules G and H, the kiosk QR and geofences; the ATT-* golden cases, the shift acceptance criteria, the attendance, isolation and RLS suites and the end-to-end flows pass. The 13 implementation decisions in ARCHITECTURE §23 approved.
 - 2026-12-09 — Phase 9 decisions: D49 (web check-in as a company setting, off by default, and a kiosk QR display; scanning comes with the mobile app), D50 (overtime is paid now; time off in lieu comes with leave in Phase 10) and D51 (corrections and overtime approved by the manager, then HR).
 - 2026-12-09 — Phase 8 approved: Modules E and F, the Excel import and expiry reminders; the employee, reminder, isolation and permission suites and the end-to-end flows pass. The 18 implementation decisions in ARCHITECTURE §22 approved.

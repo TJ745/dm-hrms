@@ -143,6 +143,30 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
 - `isolation.integration.test.ts`: every Phase 9 read and write (shifts, versions, rotations, assignments, overrides, extra branches, punches, voids, reviews, corrections, overtime, recalculation, the grid and the board) called with tenant B's IDs returns `NOT_FOUND` and writes nothing; tenant A's lists don't show tenant B's rows.
 - `packages/database/test/rls.integration.test.ts`: the 11 new tables have forced row-level security (65 tenant tables in all).
 
+**Added in Phase 10 (approved 2026-12-10):**
+- Unit: `packages/business-logic/test/leave.test.ts`:
+  - **Golden cases:** `LV-01` (the step to 30 days mid-month), `LV-02` (a joiner on 16 March) and `LV-04` (carry-forward capped at 10, 2.5 expiring).
+  - **Accrual and leave years:** a full year accrues the entitlement; accrual stops on the last day of service; service and calendar leave years, including 29 February hires; up-front grants (prorated for a joiner) and anniversary grants.
+  - **Counting a request (MODULES I AC2):** only working days across a weekend and a public holiday; every day for calendar-day types; half first and last days; days outside employment refused.
+  - **Sick-pay tiers (CALCULATIONS §6.3):** after 30 full-pay days, the next ones at 75%; tiers crossed inside one request; a new rolling year after twelve months.
+  - **Carried days and presets:** only carried days not used first expire; every Saudi preset, with Iddah and emergency leave inactive (D54).
+- `apps/web/test/integration/leave.integration.test.ts`:
+  - **Presets (D54):** a new company gets every type and the standard annual policy from that day.
+  - **Daily job:** `LV-01`, `LV-02` and `LV-04` posted through the job to the exact ledger amounts, and the year closed.
+  - **Requests:**
+    - MODULES I AC2: a request across a weekend and a holiday deducts only the working days and has one approval step.
+    - MODULES O AC1: more than 5 days goes to the manager, then HR.
+    - MODULES I AC3: two simultaneous requests can't together take more than the balance.
+    - Overlaps, gender and advance rules are refused, and withdrawing releases the held days.
+    - D55: leave can be booked ahead against the balance projected to the start date.
+  - **Cancelling and changing (D53):** a cancellation the manager approves returns the days; HR cuts started leave short, and the employee can't.
+  - **Pay and probation:** sick days paid in full for 30 days, then at 75%. Leave inside probation pushes its end back, and cancelling takes that back.
+  - **Time off in lieu (D52):** approved overtime hours credited to compensatory leave.
+- `isolation.integration.test.ts`: every Phase 10 read and write called with tenant B's IDs returns `NOT_FOUND` and writes nothing. That covers types, policies, versions, assignments, target and delegate options, requestable types, balances, the ledger, adjustments, requests, withdrawal and the employee's requests. Tenant A's lists and calendar don't show tenant B's rows.
+- `packages/database/test/rls.integration.test.ts`:
+  - The 9 new tables have forced row-level security (74 tenant tables in all).
+  - The ledger can't be updated or deleted, and requests, balances and cancellations can't be deleted.
+
 ---
 
 ## 5. Database integrity tests
@@ -190,6 +214,21 @@ Phase 7 extends `apps/web/e2e/flows.spec.ts`: after signup the owner lands in th
 Phase 8 adds to `flows.spec.ts`: the owner adds a department, hires an employee through the form, opens each tab of the record, uploads a PDF to their documents (checked by its bytes), and opens the expiry dashboard and the import page; then the list, the record and the dashboard in Arabic. Axe checks on every page and dialog.
 
 Phase 9 adds to `flows.spec.ts`: the owner creates a day shift, assigns it from the employee's schedule tab, adds a missed check-in by hand with its reason, and opens the attendance board, the review queue, overtime, the schedule grid and rotations; then the grid, the board and the employee's days in Arabic. Axe checks on every page and dialog. Web check-in and the kiosk QR are covered by the integration suite: the owner has no employee record to punch with, and the browser's location isn't available in CI.
+
+Phase 10 changes and adds to `flows.spec.ts`:
+- The signup flow now passes the wizard's new leave step.
+- **Owner, in English:**
+  - adds two days to the employee's annual leave and finds them in the history;
+  - asks for leave on her behalf and is told there is no one to approve it (the owner is the only possible approver);
+  - invites her to self-service.
+- **The employee:** creates her account and asks for a day of leave, seeing the projected balance.
+- **The owner again:**
+  - approves the request from Approvals;
+  - opens the leave list, the calendar, the types, the policies and a policy.
+- **The employee again:** asks to cancel the approved leave.
+- **Arabic:** the leave list, the calendar and the types.
+- Axe checks on every page and dialog.
+- The Arabic checks in the attendance and leave tests switch the owner's language cookie instead of signing in again: the owner's address would otherwise go past the sign-in limit (10 in 15 minutes) before the two-step test.
 
 Visual snapshots of key screens in RTL and LTR catch layout-direction regressions.
 

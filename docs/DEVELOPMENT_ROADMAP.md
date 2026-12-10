@@ -20,7 +20,8 @@
 | 7 | Company and organization management | ✅ Approved 2026-12-09 |
 | 8 | Employee and document management | ✅ Approved 2026-12-09 |
 | 9 | Attendance and shift management | ✅ Approved 2026-12-09 |
-| 10–18 | — | ⏳ Not started |
+| 10 | Leave management | ✅ Approved 2026-12-10 |
+| 11–18 | — | ⏳ Not started |
 
 ## Phases
 

@@ -22,6 +22,8 @@ export const QUEUES = {
   reminders: "employees.reminders",
   /** Hourly: attendance days past their close time are closed (Phase 9, CALCULATIONS §4.1). */
   attendanceClose: "attendance.close",
+  /** Nightly: leave accrual, year end, carried-day expiry and balance reconciliation (Phase 10). */
+  leaveDaily: "leave.daily",
   /** Jobs that failed every retry, kept for inspection. */
   deadLetter: "system.dead-letter",
 } as const;

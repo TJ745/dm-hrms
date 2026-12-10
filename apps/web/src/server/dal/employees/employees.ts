@@ -39,6 +39,7 @@ import {
   todayOf,
 } from "./access";
 import { readerOf } from "../attendance/access";
+import { leaveReaderOf } from "../leave/access";
 import { syncContractDocument, syncIdentityDocument } from "./identity-documents";
 
 // ---------------------------------------------------------------------------------------
@@ -365,6 +366,10 @@ export type EmployeeDetail = {
     /** Phase 9: the attendance and schedule tabs (plan module and the member's reach). */
     attendance: boolean;
     schedule: boolean;
+    /** Phase 10: the leave tab, requesting on the employee's behalf, adjusting balances. */
+    leave: boolean;
+    leaveRequest: boolean;
+    leaveAdjust: boolean;
   };
 };
 
@@ -531,6 +536,12 @@ export async function getEmployee(db: DbClient, ctx: TenantContext, employeeId: 
       invite: may(ctx, "employee.update", target) && result.membership === 0 && found.status !== "exited",
       attendance: moduleEnabled(ctx.access, "attendance.view") && readerOf(ctx, "attendance", target) !== null,
       schedule: moduleEnabled(ctx.access, "schedule.view") && readerOf(ctx, "schedule", target) !== null,
+      leave: moduleEnabled(ctx.access, "leave.view") && leaveReaderOf(ctx, target) !== null,
+      leaveRequest:
+        moduleEnabled(ctx.access, "leave.view") &&
+        found.status !== "exited" &&
+        (level === "self" ? allows(ctx, "self.leave.request") : may(ctx, "leave.request.onbehalf", target)),
+      leaveAdjust: moduleEnabled(ctx.access, "leave.view") && may(ctx, "leave.balance.adjust", target),
     },
   };
 }

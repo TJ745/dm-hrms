@@ -5,6 +5,7 @@ import {
   ActivityIcon,
   BellIcon,
   CalendarClockIcon,
+  CalendarRangeIcon,
   Building2Icon,
   ClipboardCheckIcon,
   ClockIcon,
@@ -53,6 +54,7 @@ const ICONS: Record<NavIcon, typeof HouseIcon> = {
   documents: FileTextIcon,
   attendance: ClockIcon,
   shifts: CalendarClockIcon,
+  leave: CalendarRangeIcon,
   me: UserRoundIcon,
 };
 

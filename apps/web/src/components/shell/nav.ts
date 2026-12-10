@@ -22,5 +22,6 @@ export type NavIcon =
   | "documents"
   | "attendance"
   | "shifts"
+  | "leave"
   | "me";
 export type NavItem = { href: string; label: string; icon: NavIcon; count?: number; exact?: boolean };

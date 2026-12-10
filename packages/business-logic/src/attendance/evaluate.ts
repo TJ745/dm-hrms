@@ -35,6 +35,11 @@ export type DayInput = {
   breakMode: BreakMode;
   /** The day is over (its close time has passed): missing punches now count. */
   closed: boolean;
+  /**
+   * Approved leave on the date (Phase 10): the whole day, or the minutes of a half day or of
+   * hourly leave, taken off what the day expects.
+   */
+  leave?: { full: boolean; minutes: number } | null;
 };
 
 export type DayStatus = "present" | "absent" | "partial" | "incomplete" | "leave" | "holiday" | "rest_day";
@@ -51,6 +56,9 @@ export type DayFlags = {
   noSchedule?: true;
   /** Segments of a split shift with no check-in at all. */
   missedSegments?: number;
+  /** Approved leave covers the day, or these minutes of it. */
+  leave?: true;
+  leaveMinutes?: number;
 };
 
 export type DayResult = {
@@ -341,7 +349,46 @@ function evaluateOff(kind: "rest" | "holiday" | "unscheduled", input: DayInput):
 
 export function evaluateDay(input: DayInput): DayResult {
   const s = input.schedule;
-  return s.kind === "working" ? evaluateWorking(s.rules, input) : evaluateOff(s.kind, input);
+  const leave = input.leave ?? null;
+  if (s.kind === "working") {
+    if (leave && (leave.full || leave.minutes >= s.rules.scheduledMinutes)) {
+      return { ...EMPTY, status: "leave", scheduledMinutes: s.rules.scheduledMinutes, flags: { leave: true } };
+    }
+    const result = evaluateWorking(s.rules, input);
+    return leave && leave.minutes > 0 ? withPartialLeave(result, s.rules, leave.minutes) : result;
+  }
+  const result = evaluateOff(s.kind, input);
+  // A day with no schedule that leave covers shows as leave (rest days and holidays keep theirs).
+  if (leave?.full && s.kind === "unscheduled" && result.workedMinutes === 0 && result.status !== "incomplete") {
+    return { ...result, status: "leave", flags: { ...result.flags, leave: true } };
+  }
+  return result;
+}
+
+/**
+ * Half-day and hourly leave (Phase 10): the day expects its scheduled minutes less the leave.
+ * Lateness and early departure aren't counted, since the leave covers one end of the day; no
+ * punches at all once the day closes is short time, not an absence.
+ */
+function withPartialLeave(r: DayResult, rules: ShiftRules, leaveMinutes: number): DayResult {
+  const expected = Math.max(0, rules.scheduledMinutes - leaveMinutes);
+  const flags: DayFlags = { ...r.flags, leaveMinutes };
+  if (r.status === null) return { ...r, flags };
+  if (r.status === "absent") return { ...r, status: "partial", shortMinutes: expected, flags };
+  if (r.status === "incomplete" || r.flags.open) return { ...r, lateMinutes: 0, earlyMinutes: 0, flags };
+  const short = Math.max(0, expected - r.workedMinutes);
+  const extra = r.workedMinutes - expected;
+  const overtime = extra > 0 && extra >= rules.minOvertimeMin ? extra : 0;
+  return {
+    ...r,
+    status: short > 0 ? "partial" : "present",
+    lateMinutes: 0,
+    earlyMinutes: 0,
+    shortMinutes: short,
+    overtimeCandidateMinutes: overtime,
+    overtimeKind: overtime > 0 ? "workday" : null,
+    flags,
+  };
 }
 
 /** Minutes on the work date's clock after which the day is closed. */

@@ -107,8 +107,8 @@ describe("schema guard (TESTING §5)", () => {
   it("every tenant table has RLS enabled and forced, a policy and UNIQUE (tenant_id, id)", async () => {
     const tables = await tenantTables();
     // A tripwire: a new tenant table must be added here on purpose (Phases 5–6: 25; Phase 7: 14;
-    // Phase 8: 15; Phase 9: 11).
-    expect(tables.length).toBe(65);
+    // Phase 8: 15; Phase 9: 11; Phase 10: 9).
+    expect(tables.length).toBe(74);
     const { rows } = await owner.query<{
       relname: string;
       relrowsecurity: boolean;
@@ -270,6 +270,19 @@ describe("append-only and least-privilege grants (DATABASE §6)", () => {
       await expect(inTx(app, { tenant: a!.id }, (c) => c.query(`UPDATE ${table} SET at = now()`))).rejects.toThrow(
         /permission denied/,
       );
+    }
+  });
+
+  it("the leave ledger is append-only, and requests are never deleted (Phase 10)", async () => {
+    const [a] = tenants;
+    for (const sql of [
+      `UPDATE leave_ledger_entry SET note = 'x'`,
+      `DELETE FROM leave_ledger_entry`,
+      `DELETE FROM leave_request`,
+      `DELETE FROM leave_balance`,
+      `DELETE FROM leave_cancellation`,
+    ]) {
+      await expect(inTx(app, { tenant: a!.id }, (c) => c.query(sql))).rejects.toThrow(/permission denied/);
     }
   });
 

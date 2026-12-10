@@ -21,6 +21,7 @@ import { audit, diff } from "../../audit";
 import { type TenantContext, allows, inTenant, requirePermission } from "../../context";
 import { DomainError } from "../../result";
 import { storage } from "../../storage";
+import { seedLeavePresets } from "../leave/types";
 import {
   companyTarget,
   findCompany,
@@ -259,6 +260,8 @@ export async function saveCompany(
             updatedBy: ctx.userId,
           },
         });
+        // The Saudi leave presets (D54); they wait unused while the plan has no leave module.
+        await seedLeavePresets(tx, ctx, company.id);
         await audit(tx, ctx, {
           action: "company.create",
           entityType: "company",

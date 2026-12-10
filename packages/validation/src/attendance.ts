@@ -310,17 +310,25 @@ export const correctionIdInput = z.object({ correctionId: uuid });
 
 // --- Overtime (CALCULATIONS §5.1, D50) ----------------------------------------------------------
 
+/** Pay, or time off in lieu credited as compensatory-leave hours: the employee's choice (D52). */
+export const OVERTIME_COMPENSATION = z.enum(["pay", "time_off"], { error: V.invalid });
+
 /** Asked for ahead of a day (pre-approval). Without employeeId, for oneself. */
 export const overtimeRequestInput = z.object({
   employeeId: uuid.optional(),
   workDate: isoDate,
   minutes: int(15, 720),
   reason: text(500),
+  compensation: OVERTIME_COMPENSATION.default("pay"),
 });
 export type OvertimeRequestInput = z.infer<typeof overtimeRequestInput>;
 
 /** Sends a calculated overtime record for approval. */
-export const overtimeSubmitInput = z.object({ overtimeId: uuid, reason: optional(text(500)) });
+export const overtimeSubmitInput = z.object({
+  overtimeId: uuid,
+  reason: optional(text(500)),
+  compensation: OVERTIME_COMPENSATION.default("pay"),
+});
 
 // --- Page queries ------------------------------------------------------------------------------
 

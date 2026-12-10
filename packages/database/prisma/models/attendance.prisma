@@ -428,12 +428,15 @@ model OvertimeRecord {
   workflowInstanceId String?              @map("workflow_instance_id") @db.Uuid
   requestedBy        String?              @map("requested_by") @db.Uuid
   decidedAt          DateTime?            @map("decided_at") @db.Timestamptz
+  /// The compensatory-leave credit written when time off in lieu was approved (D52).
+  toilLedgerEntryId  String?              @map("toil_ledger_entry_id") @db.Uuid
   version            Int                  @default(1)
   createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime             @updatedAt @map("updated_at") @db.Timestamptz
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  tenant          Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee        Employee          @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  toilLedgerEntry LeaveLedgerEntry? @relation(fields: [tenantId, toilLedgerEntryId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, employeeId, workDate, kind])

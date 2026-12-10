@@ -98,7 +98,13 @@ export async function recalculateDays(tx: Tx, input: RecalculateInput): Promise<
       .filter((e) => iso(e.workDate) === plan.date)
       .map((e) => ({ type: e.type, at: minutesInto(plan.date, e.occurredAt, plan.timeZone) }));
     const schedule = plan.employed ? plan.schedule : ({ kind: "unscheduled" } as const);
-    const result = evaluateDay({ schedule, punches, breakMode: plan.settings.breakMode, closed });
+    const result = evaluateDay({
+      schedule,
+      punches,
+      breakMode: plan.settings.breakMode,
+      closed,
+      leave: plan.employed ? leaveOf(plan, schedule) : null,
+    });
     const recorded = result.status !== null && plan.companyId !== null && plan.branchId !== null;
 
     if (!recorded) {
@@ -145,6 +151,19 @@ export async function recalculateDays(tx: Tx, input: RecalculateInput): Promise<
     });
   }
   return out;
+}
+
+/**
+ * Approved leave as the day's evaluation sees it (Phase 10): a whole day, or the minutes a half
+ * day (half the scheduled minutes) or hourly leave takes off a working day.
+ */
+function leaveOf(plan: DayPlan, schedule: DayPlan["schedule"]): { full: boolean; minutes: number } | null {
+  const leave = plan.leave;
+  if (!leave || (leave.days <= 0 && leave.hours <= 0)) return null;
+  if (schedule.kind !== "working") return { full: true, minutes: 0 };
+  if (leave.days >= 1) return { full: true, minutes: schedule.rules.scheduledMinutes };
+  const minutes = Math.round(leave.days * schedule.rules.scheduledMinutes + leave.hours * 60);
+  return { full: false, minutes };
 }
 
 /** When a day closes: some hours after its last scheduled minute, or after the next midnight. */

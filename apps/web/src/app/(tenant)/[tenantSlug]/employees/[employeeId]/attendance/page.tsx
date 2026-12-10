@@ -52,6 +52,7 @@ export default async function EmployeeAttendancePage({
   const slug = ctx.tenantSlug;
   const base = `/${slug}/employees/${employee.id}/attendance`;
   const canOvertime = usable(ctx, "overtime.manage");
+  const timeOff = ctx.access.enabledModules.has("leave");
   return (
     <div className="flex flex-col gap-6">
       <MonthNav
@@ -80,12 +81,20 @@ export default async function EmployeeAttendancePage({
             <h2 id="ot-h" className="text-h3 font-semibold">
               {t("overtime.title")}
             </h2>
-            {canOvertime ? <OvertimeRequestDialog slug={slug} employeeId={employee.id} min={today} /> : null}
+            {canOvertime ? (
+              <OvertimeRequestDialog slug={slug} employeeId={employee.id} min={today} timeOff={timeOff} />
+            ) : null}
           </div>
           {overtime.length === 0 ? (
             <p className="text-muted-foreground">{t("overtime.noneThisMonth")}</p>
           ) : (
-            <OvertimeTable slug={slug} items={overtime} showEmployee={false} canSubmit={canOvertime} />
+            <OvertimeTable
+              slug={slug}
+              items={overtime}
+              showEmployee={false}
+              canSubmit={canOvertime}
+              timeOff={timeOff}
+            />
           )}
         </section>
       ) : null}

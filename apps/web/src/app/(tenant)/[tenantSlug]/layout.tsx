@@ -55,6 +55,16 @@ function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number,
     items.push({ href: `${base}/attendance`, label: t("attendance"), icon: "attendance" });
   if (usable(ctx, "schedule.view") || usable(ctx, "team.schedule.view") || usable(ctx, "shift.manage"))
     items.push({ href: `${base}/shifts`, label: t("shifts"), icon: "shifts" });
+  // Leave (Phase 10): requests, the calendar and the leave setup.
+  const leaveCodes = [
+    "leave.view",
+    "team.leave.view",
+    "leave.calendar.view",
+    "leave.type.manage",
+    "leave.policy.manage",
+    "leave.balance.adjust",
+  ] as const;
+  if (leaveCodes.some((c) => usable(ctx, c))) items.push({ href: `${base}/leave`, label: t("leave"), icon: "leave" });
   // Organization (Phase 7, read-only views D48): the pages for view or manage; the chart for everyone with it.
   const orgAdmin = (
     ["company.view", "branch.view", "kiosk.manage", "org.structure.view", "org.calendar.view"] as const

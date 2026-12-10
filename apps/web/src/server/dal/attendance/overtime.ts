@@ -1,5 +1,6 @@
 import "server-only";
-import { planDay } from "@dmhr/attendance";
+import { loadLeaveEmployee, lockBalances, planDay, postEntry, yearOf } from "@dmhr/attendance";
+import { Decimal } from "@dmhr/business-logic";
 import { type DbClient, Prisma, type Tx } from "@dmhr/database";
 import type { OvertimeRequestInput } from "@dmhr/validation";
 import { audit } from "../../audit";
@@ -20,9 +21,31 @@ import { managedEmployee, readableEmployee, selfEmployeeId } from "./access";
  * Overtime (CALCULATIONS §5.1, D50). The calculation keeps one record per day and kind with its
  * candidate minutes. A record is paid only once approved (Phase 11 reads approved minutes);
  * the approved amount is the candidate up to the limit asked for ahead, or up to the candidate
- * at approval. Compensation is pay; time off in lieu arrives with leave balances (Phase 10).
- * Approval follows D51: the manager, then HR.
+ * at approval. Approval follows D51: the manager, then HR.
+ *
+ * Compensation (D52): the employee chooses pay or time off in lieu when they ask or submit; HR
+ * chooses when HR does. Approved time off is credited to the employee's compensatory-leave
+ * balance (the company's active hourly leave type with a balance), one hour per approved
+ * overtime hour, in the leave year of the approval date.
  */
+
+type Compensation = "pay" | "time_off";
+
+/** The company's compensatory-leave type: hourly, with a balance, active. */
+async function compType(tx: Tx, tenantId: string, companyId: string) {
+  return tx.leaveType.findFirst({
+    where: { tenantId, companyId, unit: "hour", usesBalance: true, active: true },
+    orderBy: [{ presetCode: { sort: "asc", nulls: "last" } }, { code: "asc" }],
+    select: { id: true, code: true },
+  });
+}
+
+/** Time off needs the leave module and a compensatory-leave type in the employee's company. */
+async function assertTimeOff(tx: Tx, ctx: TenantContext, compensation: Compensation, companyId: string | null) {
+  if (compensation !== "time_off") return;
+  if (!ctx.access.enabledModules.has("leave") || !companyId || !(await compType(tx, ctx.tenantId, companyId)))
+    throw new DomainError("VALIDATION", undefined, undefined, { compensation: ["errors.attendance.noTimeOff"] });
+}
 
 export const OVERTIME_SUBJECT = "overtime";
 
@@ -69,7 +92,7 @@ async function overtimeActor(tx: Tx, ctx: TenantContext, employeeId: string | un
 export async function requestOvertime(
   db: DbClient,
   ctx: TenantContext,
-  input: OvertimeRequestInput,
+  input: Omit<OvertimeRequestInput, "compensation"> & { compensation?: Compensation },
 ): Promise<{ overtimeId: string; status: "pending" | "approved" }> {
   return inTenant(db, ctx, async (tx) => {
     const { employeeId } = await overtimeActor(tx, ctx, input.employeeId);
@@ -88,6 +111,8 @@ export async function requestOvertime(
             ? "holiday"
             : null;
     if (!kind) throw new DomainError("BUSINESS_RULE", "errors.attendance.noSchedule");
+    const compensation = input.compensation ?? "pay";
+    await assertTimeOff(tx, ctx, compensation, plan.companyId);
     const existing = await tx.overtimeRecord.findFirst({
       where: { tenantId: ctx.tenantId, employeeId, workDate: day(input.workDate), kind },
     });
@@ -96,7 +121,7 @@ export async function requestOvertime(
     const rec = existing
       ? await tx.overtimeRecord.update({
           where: { id: existing.id },
-          data: { requestedMinutes: input.minutes, reason: input.reason, version: { increment: 1 } },
+          data: { requestedMinutes: input.minutes, reason: input.reason, compensation, version: { increment: 1 } },
         })
       : await tx.overtimeRecord.create({
           data: {
@@ -106,13 +131,14 @@ export async function requestOvertime(
             kind,
             requestedMinutes: input.minutes,
             reason: input.reason,
+            compensation,
           },
         });
     await audit(tx, ctx, {
       action: "overtime.request",
       entityType: "employee",
       entityId: employeeId,
-      changes: { overtimeId: rec.id, workDate: input.workDate, kind, minutes: input.minutes },
+      changes: { overtimeId: rec.id, workDate: input.workDate, kind, minutes: input.minutes, compensation },
     });
     const started = await startApproval(tx, ctx, rec, plan.companyId, plan.branchId);
     return { overtimeId: rec.id, status: started.status };
@@ -123,7 +149,7 @@ export async function requestOvertime(
 export async function submitOvertime(
   db: DbClient,
   ctx: TenantContext,
-  input: { overtimeId: string; reason: string | null },
+  input: { overtimeId: string; reason: string | null; compensation?: Compensation },
 ): Promise<{ status: "pending" | "approved" }> {
   return inTenant(db, ctx, async (tx) => {
     const rec = await tx.overtimeRecord.findFirst({ where: { tenantId: ctx.tenantId, id: input.overtimeId } });
@@ -134,12 +160,23 @@ export async function submitOvertime(
       throw new DomainError("CONFLICT", "errors.attendance.overtimeAsked");
     if (rec.candidateMinutes === 0) throw new DomainError("BUSINESS_RULE", "errors.attendance.noOvertime");
     const plan = await planDay(tx, ctx.tenantId, rec.employeeId, iso(rec.workDate));
-    if (input.reason) await tx.overtimeRecord.update({ where: { id: rec.id }, data: { reason: input.reason } });
+    const compensation = input.compensation ?? "pay";
+    await assertTimeOff(tx, ctx, compensation, plan.companyId);
+    await tx.overtimeRecord.update({
+      where: { id: rec.id },
+      data: { compensation, ...(input.reason ? { reason: input.reason } : {}) },
+    });
     await audit(tx, ctx, {
       action: "overtime.submit",
       entityType: "employee",
       entityId: rec.employeeId,
-      changes: { overtimeId: rec.id, workDate: iso(rec.workDate), kind: rec.kind, candidate: rec.candidateMinutes },
+      changes: {
+        overtimeId: rec.id,
+        workDate: iso(rec.workDate),
+        kind: rec.kind,
+        candidate: rec.candidateMinutes,
+        compensation,
+      },
     });
     const started = await startApproval(tx, ctx, rec, plan.companyId, plan.branchId);
     return { status: started.status };
@@ -161,16 +198,55 @@ async function decide(tx: Tx, ctx: TenantContext, overtimeId: string, status: "a
   }
   const limit = status === "approved" ? (rec.requestedMinutes ?? rec.candidateMinutes) : null;
   const approved = status === "approved" ? Math.min(rec.candidateMinutes, limit!) : 0;
+  const toil =
+    status === "approved" && rec.compensation === "time_off" && approved > 0
+      ? await creditTimeOff(tx, ctx, rec, approved)
+      : null;
   await tx.overtimeRecord.update({
     where: { id: rec.id },
-    data: { status, limitMinutes: limit, approvedMinutes: approved, decidedAt: ctx.now(), version: { increment: 1 } },
+    data: {
+      status,
+      limitMinutes: limit,
+      approvedMinutes: approved,
+      decidedAt: ctx.now(),
+      toilLedgerEntryId: toil,
+      version: { increment: 1 },
+    },
   });
   await audit(tx, ctx, {
     action: status === "approved" ? "overtime.approve" : "overtime.reject",
     entityType: "employee",
     entityId: rec.employeeId,
-    changes: { overtimeId: rec.id, workDate: iso(rec.workDate), limit, approved },
+    changes: {
+      overtimeId: rec.id,
+      workDate: iso(rec.workDate),
+      limit,
+      approved,
+      compensation: rec.compensation,
+      ...(toil ? { timeOffHours: (approved / 60).toFixed(4) } : {}),
+    },
   });
+}
+
+/** D52: approved minutes become hours of compensatory leave (an overtime_credit ledger entry). */
+async function creditTimeOff(tx: Tx, ctx: TenantContext, rec: OvertimeRow, minutes: number): Promise<string> {
+  const plan = await planDay(tx, ctx.tenantId, rec.employeeId, iso(rec.workDate));
+  const type = plan.companyId ? await compType(tx, ctx.tenantId, plan.companyId) : null;
+  const emp = await loadLeaveEmployee(tx, ctx.tenantId, rec.employeeId);
+  const year = emp ? yearOf(emp, todayOf(ctx)) : null;
+  if (!type || !emp || !year) throw new DomainError("BUSINESS_RULE", "errors.attendance.noTimeOff");
+  const rows = await lockBalances(tx, ctx.tenantId, rec.employeeId, type.id, [year.start]);
+  const id = await postEntry(tx, ctx.tenantId, rec.employeeId, type.id, rows.get(year.start)!, {
+    kind: "overtime_credit",
+    amount: new Decimal(minutes).div(60),
+    entryDate: todayOf(ctx),
+    sourceType: OVERTIME_SUBJECT,
+    sourceId: rec.id,
+    idempotencyKey: `toil:${rec.id}`,
+    createdBy: ctx.userId,
+  });
+  if (!id) throw new DomainError("CONFLICT");
+  return id;
 }
 
 const EMPLOYEE_NAMES = {
@@ -210,6 +286,11 @@ registerSubject(OVERTIME_SUBJECT, {
         kind: "text",
       },
       { label: "attendance.overtime.candidate", value: String(r.candidateMinutes), kind: "text" },
+      {
+        label: "attendance.overtime.compensation",
+        value: `attendance.overtime.compensations.${r.compensation}`,
+        kind: "key",
+      },
       { label: "attendance.overtime.reason", value: r.reason, kind: "text" },
     ];
   },
@@ -236,6 +317,7 @@ export type OvertimeView = {
   status: "pending" | "approved" | "rejected";
   inApproval: boolean;
   reason: string | null;
+  compensation: Compensation;
 };
 
 const NAME = Prisma.sql`
@@ -258,7 +340,8 @@ export async function listOvertime(
              to_char(o.work_date, 'YYYY-MM-DD') AS "workDate", o.kind::text AS kind,
              o.candidate_minutes AS "candidateMinutes", o.requested_minutes AS "requestedMinutes",
              o.limit_minutes AS "limitMinutes", o.approved_minutes AS "approvedMinutes", o.status::text AS status,
-             (o.workflow_instance_id IS NOT NULL AND o.status = 'pending') AS "inApproval", o.reason
+             (o.workflow_instance_id IS NOT NULL AND o.status = 'pending') AS "inApproval", o.reason,
+             o.compensation::text AS compensation
         FROM overtime_record o
         JOIN employee e ON e.tenant_id = o.tenant_id AND e.id = o.employee_id
         JOIN p ON p.employee_id = e.id
@@ -300,6 +383,7 @@ export async function employeeOvertime(
       status: r.status,
       inApproval: r.workflowInstanceId !== null && r.status === "pending",
       reason: r.reason,
+      compensation: r.compensation,
     }));
   });
 }

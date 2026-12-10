@@ -160,31 +160,36 @@ model Employee {
   createdBy         String?        @map("created_by") @db.Uuid
   updatedBy         String?        @map("updated_by") @db.Uuid
 
-  tenant              Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  photoFile           FileObject?            @relation("EmployeePhoto", fields: [tenantId, photoFileId], references: [tenantId, id], onDelete: Restrict)
-  identities          EmployeeIdentity[]
-  bankAccounts        EmployeeBankAccount[]
-  emergencyContacts   EmergencyContact[]
-  dependants          Dependant[]
-  periods             EmploymentPeriod[]
-  records             EmploymentRecord[]     @relation("EmploymentRecordEmployee")
-  reports             EmploymentRecord[]     @relation("EmploymentRecordManager")
-  contracts           Contract[]
-  events              EmployeeEvent[]
-  documents           Document[]
-  membership          TenantMembership[]
-  invitations         Invitation[]
-  managedBranches     Branch[]
-  headedDepartments   Department[]
-  ledTeams            Team[]
-  scheduleAssignments ScheduleAssignment[]
-  scheduleOverrides   ScheduleOverride[]
-  attendanceBranches  AttendanceBranch[]
-  attendanceEvents    AttendanceEvent[]
-  qrTokenUses         QrTokenUse[]
-  attendanceDays      AttendanceDay[]
-  attendanceRequests  AttendanceCorrection[]
-  overtimeRecords     OvertimeRecord[]
+  tenant                 Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  photoFile              FileObject?             @relation("EmployeePhoto", fields: [tenantId, photoFileId], references: [tenantId, id], onDelete: Restrict)
+  identities             EmployeeIdentity[]
+  bankAccounts           EmployeeBankAccount[]
+  emergencyContacts      EmergencyContact[]
+  dependants             Dependant[]
+  periods                EmploymentPeriod[]
+  records                EmploymentRecord[]      @relation("EmploymentRecordEmployee")
+  reports                EmploymentRecord[]      @relation("EmploymentRecordManager")
+  contracts              Contract[]
+  events                 EmployeeEvent[]
+  documents              Document[]
+  membership             TenantMembership[]
+  invitations            Invitation[]
+  managedBranches        Branch[]
+  headedDepartments      Department[]
+  ledTeams               Team[]
+  scheduleAssignments    ScheduleAssignment[]
+  scheduleOverrides      ScheduleOverride[]
+  attendanceBranches     AttendanceBranch[]
+  attendanceEvents       AttendanceEvent[]
+  qrTokenUses            QrTokenUse[]
+  attendanceDays         AttendanceDay[]
+  attendanceRequests     AttendanceCorrection[]
+  overtimeRecords        OvertimeRecord[]
+  leavePolicyAssignments LeavePolicyAssignment[]
+  leaveBalances          LeaveBalance[]
+  leaveLedgerEntries     LeaveLedgerEntry[]
+  leaveRequests          LeaveRequest[]          @relation("LeaveRequestEmployee")
+  leaveDelegations       LeaveRequest[]          @relation("LeaveRequestDelegate")
 
   @@unique([tenantId, id])
   @@unique([tenantId, employeeNumber])

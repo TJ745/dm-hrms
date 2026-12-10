@@ -67,6 +67,7 @@ export default async function MyAttendancePage({ params, searchParams }: PagePro
   const range = monthRange(query.month, now.today);
   const to = range.to < now.today ? range.to : now.today;
   const canCorrect = usable(ctx, "self.attendance.correction");
+  const timeOff = ctx.access.enabledModules.has("leave");
   const [days, corrections, overtime] = await pageRead(
     Promise.all([
       myDays(db, ctx, { from: range.from, to }),
@@ -233,13 +234,20 @@ export default async function MyAttendancePage({ params, searchParams }: PagePro
             {ta("overtime.title")}
           </h2>
           {canCorrect && now.settings?.overtimeRequiresApproval ? (
-            <OvertimeRequestDialog slug={slug} min={now.today} />
+            <OvertimeRequestDialog slug={slug} min={now.today} timeOff={timeOff} />
           ) : null}
         </div>
         {overtime.length === 0 ? (
           <p className="text-muted-foreground">{ta("overtime.noneThisMonth")}</p>
         ) : (
-          <OvertimeTable slug={slug} items={overtime} showEmployee={false} canSubmit={canCorrect} self />
+          <OvertimeTable
+            slug={slug}
+            items={overtime}
+            showEmployee={false}
+            canSubmit={canCorrect}
+            self
+            timeOff={timeOff}
+          />
         )}
       </section>
     </div>

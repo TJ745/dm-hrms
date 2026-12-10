@@ -239,11 +239,41 @@ export function RecalculateDialog({
   );
 }
 
+/** Pay or time off in lieu (D52); time off only where the plan has leave. */
+function CompensationField({ timeOff, errors }: { timeOff?: boolean; errors?: string[] }) {
+  const t = useTranslations("attendance.overtime");
+  if (!timeOff) return <input type="hidden" name="compensation" value="pay" />;
+  return (
+    <SelectField
+      name="compensation"
+      label={t("compensation")}
+      hint={t("compensationHint")}
+      required
+      defaultValue="pay"
+      options={[
+        { value: "pay", label: t("compensations.pay") },
+        { value: "time_off", label: t("compensations.time_off") },
+      ]}
+      errors={errors}
+    />
+  );
+}
+
 /**
  * Overtime asked for ahead of a day (pre-approval, CALCULATIONS §5.1). With `employeeId`, HR or
  * a manager asks for an employee (overtime.manage); without, the member asks for themself.
  */
-export function OvertimeRequestDialog({ slug, employeeId, min }: { slug: string; employeeId?: string; min: string }) {
+export function OvertimeRequestDialog({
+  slug,
+  employeeId,
+  min,
+  timeOff,
+}: {
+  slug: string;
+  employeeId?: string;
+  min: string;
+  timeOff?: boolean;
+}) {
   const t = useTranslations("attendance.overtime.request");
   return (
     <ActionDialog
@@ -285,6 +315,7 @@ export function OvertimeRequestDialog({ slug, employeeId, min }: { slug: string;
             errors={errors("minutes")}
             className="sm:max-w-40"
           />
+          <CompensationField timeOff={timeOff} errors={errors("compensation")} />
           <NoteField name="reason" label={t("reason")} required errors={errors("reason")} />
         </>
       )}
@@ -293,7 +324,17 @@ export function OvertimeRequestDialog({ slug, employeeId, min }: { slug: string;
 }
 
 /** Sends calculated overtime for approval (manager, then HR: D51). */
-export function OvertimeSubmitDialog({ slug, overtimeId, self }: { slug: string; overtimeId: string; self?: boolean }) {
+export function OvertimeSubmitDialog({
+  slug,
+  overtimeId,
+  self,
+  timeOff,
+}: {
+  slug: string;
+  overtimeId: string;
+  self?: boolean;
+  timeOff?: boolean;
+}) {
   const t = useTranslations("attendance.overtime.submit");
   return (
     <ActionDialog
@@ -308,6 +349,7 @@ export function OvertimeSubmitDialog({ slug, overtimeId, self }: { slug: string;
       {(errors) => (
         <>
           <input type="hidden" name="overtimeId" value={overtimeId} />
+          <CompensationField timeOff={timeOff} errors={errors("compensation")} />
           <NoteField name="reason" label={t("reason")} errors={errors("reason")} />
         </>
       )}

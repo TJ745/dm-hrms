@@ -1,0 +1,389 @@
+// Leave (Phase 10; MODULES I, CALCULATIONS §6, DATABASE §3.10).
+
+enum LeaveCategory {
+  annual
+  sick
+  maternity
+  paternity
+  marriage
+  bereavement
+  hajj
+  exam
+  iddah
+  unpaid
+  emergency
+  compensatory
+  custom
+
+  @@map("leave_category")
+}
+
+enum LeaveUnit {
+  day
+  half_day
+  /// Compensatory leave (time off in lieu of overtime, D52).
+  hour
+
+  @@map("leave_unit")
+}
+
+enum LeaveCounting {
+  working_days
+  calendar_days
+
+  @@map("leave_counting")
+}
+
+enum LeaveTierYearBasis {
+  /// Twelve months from the first sick day (Saudi preset).
+  rolling
+  service
+  calendar
+
+  @@map("leave_tier_year_basis")
+}
+
+enum LeaveAccrualMethod {
+  monthly
+  anniversary
+  upfront
+  none
+
+  @@map("leave_accrual_method")
+}
+
+enum LeaveExcessAction {
+  expire
+  encash
+
+  @@map("leave_excess_action")
+}
+
+enum LeavePolicyTarget {
+  company
+  branch
+  grade
+  category
+  employee
+
+  @@map("leave_policy_target")
+}
+
+enum LeaveLedgerKind {
+  opening
+  accrual
+  usage
+  usage_reversal
+  adjustment
+  carry_forward
+  expiry
+  encashment
+  /// Time off in lieu of approved overtime (D52).
+  overtime_credit
+
+  @@map("leave_ledger_kind")
+}
+
+enum LeaveRequestStatus {
+  pending
+  approved
+  rejected
+  cancelled
+
+  @@map("leave_request_status")
+}
+
+enum LeaveCancellationStatus {
+  pending
+  approved
+  rejected
+  cancelled
+
+  @@map("leave_cancellation_status")
+}
+
+/// A leave type of one company: Saudi presets (D54) and the company's own.
+model LeaveType {
+  tenantId           String              @map("tenant_id") @db.Uuid
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  companyId          String              @map("company_id") @db.Uuid
+  code               String
+  /// The preset it came from (D54); presets keep their code.
+  presetCode         String?             @map("preset_code")
+  category           LeaveCategory
+  nameAr             String              @map("name_ar")
+  nameEn             String              @map("name_en")
+  unit               LeaveUnit           @default(day)
+  counting           LeaveCounting       @default(working_days)
+  /// Pay for each day when there are no tiers (0–100).
+  paidPercent        Int                 @default(100) @map("paid_percent") @db.SmallInt
+  /// [{ days, percent }]: sick-pay tiers inside one sick-leave year (CALCULATIONS §6.3).
+  payTiers           Json?               @map("pay_tiers")
+  tierYearBasis      LeaveTierYearBasis? @map("tier_year_basis")
+  /// Requests take days from the ledger balance (annual, compensatory).
+  usesBalance        Boolean             @default(false) @map("uses_balance")
+  requiresAttachment Boolean             @default(false) @map("requires_attachment")
+  /// Can be requested for dates after today.
+  allowAdvance       Boolean             @default(true) @map("allow_advance")
+  maxPerRequest      Decimal?            @map("max_per_request") @db.Decimal(6, 2)
+  maxPerYear         Decimal?            @map("max_per_year") @db.Decimal(6, 2)
+  /// { minServiceMonths?, gender?, oncePerEmployment? }
+  eligibility        Json                @default("{}")
+  active             Boolean             @default(true)
+  version            Int                 @default(1)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy          String?             @map("created_by") @db.Uuid
+  updatedBy          String?             @map("updated_by") @db.Uuid
+
+  tenant        Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company       Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  policies      LeavePolicy[]
+  balances      LeaveBalance[]
+  ledgerEntries LeaveLedgerEntry[]
+  requests      LeaveRequest[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, id])
+  @@unique([tenantId, companyId, code])
+  @@map("leave_type")
+}
+
+/// How a leave type accrues and carries over; its rules live in dated versions.
+model LeavePolicy {
+  tenantId    String   @map("tenant_id") @db.Uuid
+  id          String   @id @default(uuid(7)) @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  leaveTypeId String   @map("leave_type_id") @db.Uuid
+  code        String
+  nameAr      String   @map("name_ar")
+  nameEn      String   @map("name_en")
+  active      Boolean  @default(true)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+
+  tenant      Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company     Company                 @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  leaveType   LeaveType               @relation(fields: [tenantId, companyId, leaveTypeId], references: [tenantId, companyId, id], onDelete: Restrict)
+  versions    LeavePolicyVersion[]
+  assignments LeavePolicyAssignment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, leaveTypeId, id])
+  @@unique([tenantId, companyId, code])
+  @@index([tenantId, leaveTypeId])
+  @@map("leave_policy")
+}
+
+/// The rules from a date on. Never changed; a change is a new version (like shift versions).
+model LeavePolicyVersion {
+  tenantId          String             @map("tenant_id") @db.Uuid
+  id                String             @id @default(uuid(7)) @db.Uuid
+  policyId          String             @map("policy_id") @db.Uuid
+  effectiveFrom     DateTime           @map("effective_from") @db.Date
+  accrualMethod     LeaveAccrualMethod @map("accrual_method")
+  /// [{ afterYears, days }]: the yearly entitlement by completed years of service.
+  entitlementSteps  Json               @map("entitlement_steps")
+  /// Null: no cap (the Saudi preset carries everything forward).
+  carryForwardCap   Decimal?           @map("carry_forward_cap") @db.Decimal(6, 2)
+  carryExpiryMonths Int?               @map("carry_expiry_months") @db.SmallInt
+  excessAction      LeaveExcessAction  @default(expire) @map("excess_action")
+  encashmentAllowed Boolean            @default(true) @map("encashment_allowed")
+  schemaVersion     Int                @default(1) @map("schema_version")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  createdBy         String?            @map("created_by") @db.Uuid
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  policy LeavePolicy @relation(fields: [tenantId, policyId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, policyId, effectiveFrom])
+  @@map("leave_policy_version")
+}
+
+/// Who a policy applies to (MODULES I): the most specific target wins, then the priority.
+model LeavePolicyAssignment {
+  tenantId           String            @map("tenant_id") @db.Uuid
+  id                 String            @id @default(uuid(7)) @db.Uuid
+  policyId           String            @map("policy_id") @db.Uuid
+  /// The policy's leave type, so overlaps can be checked per type.
+  leaveTypeId        String            @map("leave_type_id") @db.Uuid
+  companyId          String            @map("company_id") @db.Uuid
+  targetType         LeavePolicyTarget @map("target_type")
+  branchId           String?           @map("branch_id") @db.Uuid
+  gradeId            String?           @map("grade_id") @db.Uuid
+  employeeCategoryId String?           @map("employee_category_id") @db.Uuid
+  employeeId         String?           @map("employee_id") @db.Uuid
+  priority           Int               @default(0) @db.SmallInt
+  effectiveFrom      DateTime          @map("effective_from") @db.Date
+  /// Exclusive, like employment records.
+  effectiveTo        DateTime?         @map("effective_to") @db.Date
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  createdBy          String?           @map("created_by") @db.Uuid
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  policy   LeavePolicy       @relation(fields: [tenantId, leaveTypeId, policyId], references: [tenantId, leaveTypeId, id], onDelete: Restrict)
+  company  Company           @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  branch   Branch?           @relation(fields: [tenantId, companyId, branchId], references: [tenantId, companyId, id], onDelete: Restrict)
+  grade    Grade?            @relation(fields: [tenantId, companyId, gradeId], references: [tenantId, companyId, id], onDelete: Restrict)
+  category EmployeeCategory? @relation(fields: [tenantId, companyId, employeeCategoryId], references: [tenantId, companyId, id], onDelete: Restrict)
+  employee Employee?         @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, leaveTypeId])
+  @@map("leave_policy_assignment")
+}
+
+/// The balance of one leave year, kept in step with the ledger in the same transaction. This is
+/// the row locked FOR UPDATE when a request is submitted or approved (MODULES I AC3).
+model LeaveBalance {
+  tenantId       String    @map("tenant_id") @db.Uuid
+  id             String    @id @default(uuid(7)) @db.Uuid
+  employeeId     String    @map("employee_id") @db.Uuid
+  leaveTypeId    String    @map("leave_type_id") @db.Uuid
+  leaveYearStart DateTime  @map("leave_year_start") @db.Date
+  /// The sum of the ledger for this year.
+  balance        Decimal   @default(0) @db.Decimal(9, 4)
+  /// Reserved by pending requests.
+  pending        Decimal   @default(0) @db.Decimal(9, 4)
+  /// Accrual is posted up to and including this date.
+  accruedThrough DateTime? @map("accrued_through") @db.Date
+  /// The year-end entries (carry-forward and expiry) have been written.
+  closed         Boolean   @default(false)
+  version        Int       @default(1)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee  Employee  @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  leaveType LeaveType @relation(fields: [tenantId, leaveTypeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId, leaveTypeId, leaveYearStart])
+  @@map("leave_balance")
+}
+
+/// Every change to a balance (CALCULATIONS §6.1). Append-only: nothing is edited or deleted.
+model LeaveLedgerEntry {
+  tenantId       String          @map("tenant_id") @db.Uuid
+  id             String          @id @default(uuid(7)) @db.Uuid
+  employeeId     String          @map("employee_id") @db.Uuid
+  leaveTypeId    String          @map("leave_type_id") @db.Uuid
+  leaveYearStart DateTime        @map("leave_year_start") @db.Date
+  entryDate      DateTime        @map("entry_date") @db.Date
+  kind           LeaveLedgerKind
+  /// Days, or hours for hourly leave types; positive adds, negative takes.
+  amount         Decimal         @db.Decimal(9, 4)
+  sourceType     String?         @map("source_type")
+  sourceId       String?         @map("source_id") @db.Uuid
+  /// Makes jobs and imports safe to run twice (one accrual per month and year, and so on).
+  idempotencyKey String?         @map("idempotency_key")
+  note           String?
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  createdBy      String?         @map("created_by") @db.Uuid
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee        Employee         @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  leaveType       LeaveType        @relation(fields: [tenantId, leaveTypeId], references: [tenantId, id], onDelete: Restrict)
+  overtimeRecords OvertimeRecord[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, employeeId, leaveTypeId, leaveYearStart])
+  @@map("leave_ledger_entry")
+}
+
+/// A leave application (MODULES I). Pending days are reserved in the balance (`pending`).
+model LeaveRequest {
+  tenantId           String             @map("tenant_id") @db.Uuid
+  id                 String             @id @default(uuid(7)) @db.Uuid
+  employeeId         String             @map("employee_id") @db.Uuid
+  leaveTypeId        String             @map("leave_type_id") @db.Uuid
+  companyId          String             @map("company_id") @db.Uuid
+  startDate          DateTime           @map("start_date") @db.Date
+  endDate            DateTime           @map("end_date") @db.Date
+  /// Only the second half of the first day.
+  startHalf          Boolean            @default(false) @map("start_half")
+  /// Only the first half of the last day.
+  endHalf            Boolean            @default(false) @map("end_half")
+  /// Days, or hours for hourly types: the sum of the request's days.
+  amount             Decimal            @db.Decimal(9, 4)
+  reason             String?
+  contact            String?
+  delegateEmployeeId String?            @map("delegate_employee_id") @db.Uuid
+  attachmentFileId   String?            @map("attachment_file_id") @db.Uuid
+  status             LeaveRequestStatus @default(pending)
+  workflowInstanceId String?            @map("workflow_instance_id") @db.Uuid
+  requestedBy        String?            @map("requested_by") @db.Uuid
+  decidedAt          DateTime?          @map("decided_at") @db.Timestamptz
+  /// Set when HR cut a started leave short (D53): the end it had before.
+  originalEndDate    DateTime?          @map("original_end_date") @db.Date
+  /// Why HR cut it short or cancelled it.
+  changeReason       String?            @map("change_reason")
+  version            Int                @default(1)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant        Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee      Employee            @relation("LeaveRequestEmployee", fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  delegate      Employee?           @relation("LeaveRequestDelegate", fields: [tenantId, delegateEmployeeId], references: [tenantId, id], onDelete: Restrict)
+  leaveType     LeaveType           @relation(fields: [tenantId, leaveTypeId], references: [tenantId, id], onDelete: Restrict)
+  company       Company             @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  attachment    FileObject?         @relation("LeaveRequestFile", fields: [tenantId, attachmentFileId], references: [tenantId, id], onDelete: Restrict)
+  days          LeaveRequestDay[]
+  cancellations LeaveCancellation[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId, id])
+  @@index([tenantId, employeeId, startDate])
+  @@index([tenantId, startDate, endDate])
+  @@map("leave_request")
+}
+
+/// The days a request takes, day by day: attendance and payroll read these.
+model LeaveRequestDay {
+  tenantId       String   @map("tenant_id") @db.Uuid
+  id             String   @id @default(uuid(7)) @db.Uuid
+  requestId      String   @map("request_id") @db.Uuid
+  employeeId     String   @map("employee_id") @db.Uuid
+  date           DateTime @db.Date
+  /// Days (1 or 0.5) or hours, in the type's unit.
+  amount         Decimal  @db.Decimal(7, 4)
+  /// The leave year whose balance the day takes from.
+  leaveYearStart DateTime @map("leave_year_start") @db.Date
+  /// Set when the request is approved (sick tiers are resolved then).
+  payPercent     Decimal? @map("pay_percent") @db.Decimal(5, 2)
+
+  tenant  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  request LeaveRequest @relation(fields: [tenantId, employeeId, requestId], references: [tenantId, employeeId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, requestId, date])
+  @@index([tenantId, employeeId, date])
+  @@map("leave_request_day")
+}
+
+/// Cancelling approved leave that hasn't started goes to the manager (D53).
+model LeaveCancellation {
+  tenantId           String                  @map("tenant_id") @db.Uuid
+  id                 String                  @id @default(uuid(7)) @db.Uuid
+  requestId          String                  @map("request_id") @db.Uuid
+  employeeId         String                  @map("employee_id") @db.Uuid
+  reason             String
+  status             LeaveCancellationStatus @default(pending)
+  workflowInstanceId String?                 @map("workflow_instance_id") @db.Uuid
+  requestedBy        String?                 @map("requested_by") @db.Uuid
+  decidedAt          DateTime?               @map("decided_at") @db.Timestamptz
+  version            Int                     @default(1)
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  request LeaveRequest @relation(fields: [tenantId, employeeId, requestId], references: [tenantId, employeeId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, requestId], map: "leave_cancellation_pending_key", where: raw("(status = 'pending'::leave_cancellation_status)"))
+  @@map("leave_cancellation")
+}

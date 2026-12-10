@@ -164,6 +164,16 @@ Data export is not an action: it's a download route (§5.3), so the browser save
 
 `saveShift` and `publishShiftVersion` became create, update and version actions. `setOvertimeCompensation` wasn't built: overtime is paid for now (D50), and time off in lieu comes with leave (Phase 10). The workflow applies approved corrections and overtime, so there are no approve actions here.
 
+**As built in Phase 10 (approved 2026-12-10).** The "Leave" rows above were planned; the built actions are below. They are in `apps/web/src/app/(tenant)/[tenantSlug]/leave/actions.ts` and call the DAL in `apps/web/src/server/dal/leave/`, which runs the permission, scope and plan checks (PERMISSIONS, Phase 10 note). The ledger postings, accrual and projection are in `@dmhr/attendance` (ARCHITECTURE §24 #1).
+
+| Where | Actions |
+|---|---|
+| Requests (the leave pages, the employee's leave tab and My leave) | `submitLeaveAction`: for oneself or on behalf; checks the balance projected to the start date (D55) and holds the days as pending; starts the workflow. `requestLeaveUploadAction`: a signed upload link for the one attachment. `projectedBalanceAction`: what the form shows before sending. `withdrawLeaveAction`: a pending request, by the requester. `requestCancellationAction`: approved leave that hasn't started; starts the manager's approval (D53). `changeLeaveAction`: HR cuts short or cancels leave that has started, with a reason (D53) |
+| Balances | `adjustBalanceAction` (a signed amount with a note). Opening balances: `requestOpeningUploadAction`, `validateOpeningAction` (checks every row, saves nothing), `commitOpeningAction` (checks again, posts all or nothing). The template is a download route, `GET /{tenantSlug}/leave/opening/template` |
+| Types and policies | `createLeaveTypeAction`, `updateLeaveTypeAction` (with `expectedVersion`; unit and balance use fixed once used); `createLeavePolicyAction` (the policy and its first version), `updateLeavePolicyAction`, `addPolicyVersionAction` (from today or later), `deletePolicyVersionAction` (only one not yet in effect), `assignPolicyAction` (to a branch, grade, category or employee, with a priority), `endAssignmentAction` |
+
+The workflow applies approved requests and cancellations, so there are no approve actions here. A request's attachment opens from the approval through `attachmentLinkAction` (Phase 9). Overtime gains a `compensation` field (`pay` or `time_off`) on `requestOvertimeAction`, `submitOvertimeAction` and the self-service ones (D52).
+
 ---
 
 ## 5. HTTP endpoints
@@ -230,8 +240,9 @@ Payloads never contain personal or financial data (ARCHITECTURE §13).
 | `system.dead-letter` | Exhausted jobs | Kept for inspection and alerting |
 | `attendance.close` | Hourly at :05 (platform) | Built in Phase 9; replaces the planned `attendance.finalize-day`. Calculates every day whose close time has passed as closed, so absences and missing check-outs count, looking back 7 days. Skips tenants without the attendance module. Singleton queue |
 | `attendance.recalculate` | Not built as a queue | Corrections and schedule changes recalculate in the request; recalculation of a range is an action (§4) |
-| `leave.accrue` | Daily, per tenant | Writes accrual ledger entries (idempotent per employee, type and date) |
-| `leave.year-end` | Leave-year boundary | Carry-forward, expiry, encashment entries |
+| `leave.accrue` | Daily, per tenant | Built in Phase 10 as `leave.daily` (below) |
+| `leave.year-end` | Leave-year boundary | Built in Phase 10 as `leave.daily` (below) |
+| `leave.daily` | Daily at 00:20 Riyadh time (platform) | Built in Phase 10. For each tenant with the leave module: posts accrual, closes finished leave years (carry-forward, expiry, encashment), expires carried days and fixes any balance that drifted from its ledger. Every posting has an idempotency key, so a rerun posts nothing twice (ARCHITECTURE §24 #2, #3, #5). Singleton queue |
 | `employees.reminders` | Daily (platform) | Built in Phase 8, 07:00 Riyadh time; replaces the planned `documents.expiry-scan` and `hr.reminders`. Document expiry reminders, exactly once per document, expiry date and offset (`document_reminder_log`), only the most urgent sent; probation reminders 14 days before the end and on the last day (`probation_reminder_log`). Contract end dates are reminded through their mirrored documents (ARCHITECTURE §22 #8) |
 | `employees.status` | Daily (platform) | Built in Phase 8, 00:10 Riyadh time. Sets each employee's status from their latest period's dates; only rows that change are written |
 | `workflow.sla-escalation` | Every 15 min | |

@@ -7,6 +7,7 @@ import {
   localDate,
   normalizeShift,
   resolveDay,
+  weekdayOf,
 } from "@dmhr/business-logic";
 import type { Tx } from "@dmhr/database";
 import { type AttendanceSettings, SETTINGS_DEFAULTS, parseSettings } from "@dmhr/validation";
@@ -36,6 +37,10 @@ export type DayPlan = {
   shiftId: string | null;
   shiftVersionId: string | null;
   settings: AttendanceSettings;
+  /** A working day of the work calendar (its work week, not a holiday): leave counting falls back on it. */
+  calendarWorkday: boolean;
+  /** Approved leave on the date (Phase 10): days (1 or 0.5) and hours of hourly leave. */
+  leave: { days: number; hours: number } | null;
 };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -86,7 +91,7 @@ export async function planDaysFor(
 ): Promise<Map<string, DayPlan[]>> {
   if (employeeIds.length === 0) return new Map();
   const employeeId = { in: [...employeeIds] };
-  const [periods, records, assignments, overrides] = await Promise.all([
+  const [periods, records, assignments, overrides, leaveDays] = await Promise.all([
     tx.employmentPeriod.findMany({
       where: { tenantId, employeeId },
       select: { employeeId: true, hireDate: true, exitDate: true, lastWorkingDay: true },
@@ -109,7 +114,24 @@ export async function planDaysFor(
       where: { tenantId, employeeId, date: { gte: day(from), lte: day(to) } },
       select: { employeeId: true, date: true, shiftId: true },
     }),
+    tx.leaveRequestDay.findMany({
+      where: { tenantId, employeeId, date: { gte: day(from), lte: day(to) }, request: { status: "approved" } },
+      select: {
+        employeeId: true,
+        date: true,
+        amount: true,
+        request: { select: { leaveType: { select: { unit: true } } } },
+      },
+    }),
   ]);
+  const leaveByKey = new Map<string, { days: number; hours: number }>();
+  for (const l of leaveDays) {
+    const key = `${l.employeeId}:${iso(l.date)}`;
+    const cur = leaveByKey.get(key) ?? { days: 0, hours: 0 };
+    if (l.request.leaveType.unit === "hour") cur.hours += Number(l.amount);
+    else cur.days += Number(l.amount);
+    leaveByKey.set(key, cur);
+  }
 
   const companyIds = [...new Set(records.map((r) => r.companyId))];
   const branchIds = [...new Set(records.map((r) => r.branchId))];
@@ -190,7 +212,14 @@ export async function planDaysFor(
     out.set(
       id,
       dates.map((date) =>
-        planOne(date, positionOn(own, date), ownPeriods, schedule, overrideByKey.get(`${id}:${date}`)),
+        planOne(
+          date,
+          positionOn(own, date),
+          ownPeriods,
+          schedule,
+          overrideByKey.get(`${id}:${date}`),
+          leaveByKey.get(`${id}:${date}`) ?? null,
+        ),
       ),
     );
   }
@@ -202,6 +231,7 @@ export async function planDaysFor(
     ownPeriods: typeof periods,
     schedule: ScheduleAssignment[],
     override: (typeof overrides)[number] | undefined,
+    leave: { days: number; hours: number } | null,
   ): DayPlan {
     const employed = ownPeriods.some((p) => {
       const last = p.lastWorkingDay ?? p.exitDate;
@@ -236,6 +266,8 @@ export async function planDaysFor(
       timeZone,
       scheduled,
       settings,
+      calendarWorkday: !isHoliday && workWeek.includes(weekdayOf(date)),
+      leave,
     };
     if (scheduled.kind === "rest") return { ...base, schedule: { kind: "rest" }, shiftId: null, shiftVersionId: null };
     if (scheduled.kind === "holiday")

@@ -13,3 +13,4 @@ export * from "./employees/identity";
 export * from "./employees/lifecycle";
 export * from "./documents/expiry";
 export * from "./attendance";
+export * from "./leave";

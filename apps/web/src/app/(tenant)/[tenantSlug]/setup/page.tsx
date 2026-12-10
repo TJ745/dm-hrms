@@ -9,7 +9,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
-import type { TenantContext } from "@/server/context";
+import { type TenantContext, usable } from "@/server/context";
 import { listOpenInvitations } from "@/server/dal/members";
 import { getCalendar, listCalendars } from "@/server/dal/organization/calendars";
 import { companyOptions } from "@/server/dal/organization/companies";
@@ -17,6 +17,7 @@ import { calendarOptions, scopeOptions } from "@/server/dal/organization/options
 import { canSetUp, setupStatus } from "@/server/dal/organization/setup";
 import { listBranches } from "@/server/dal/organization/branches";
 import { listDepartments } from "@/server/dal/organization/structure";
+import { LEAVE_CONFIG_READERS, listLeaveTypes } from "@/server/dal/leave/types";
 import { listRoles } from "@/server/dal/roles";
 import { appDb } from "@/server/db";
 import { getTenantContext } from "@/server/tenant-context";
@@ -33,8 +34,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Onboarding (D42): the company step is required; branches, departments, holidays and admins
- * can be skipped and finished later from the home-page checklist. Leave presets join in
- * Phase 10 and employee import in Phase 8.
+ * can be skipped and finished later from the home-page checklist. The Saudi leave presets
+ * (Phase 10, D54) are created with each company; their step lists them for review.
  */
 export default async function SetupPage({ params, searchParams }: PageProps<"/[tenantSlug]/setup">) {
   const { tenantSlug } = await params;
@@ -128,6 +129,9 @@ export default async function SetupPage({ params, searchParams }: PageProps<"/[t
           {step === "departments" && company ? (
             <DepartmentsStep ctx={ctx} t={t} slug={slug} companyId={company.id} ar={ar} />
           ) : null}
+          {step === "leave" && company ? (
+            <LeaveStep ctx={ctx} t={t} slug={slug} companyId={company.id} ar={ar} />
+          ) : null}
           {step === "holidays" && company ? (
             <HolidaysStep ctx={ctx} t={t} slug={slug} companyId={company.id} ar={ar} />
           ) : null}
@@ -193,6 +197,40 @@ async function DepartmentsStep({ ctx, t, slug, companyId, ar }: StepProps & { co
         companyId={companyId}
         parents={departments.map((d) => ({ value: d.id, label: label(d) }))}
       />
+    </>
+  );
+}
+
+async function LeaveStep({ ctx, t, slug, companyId, ar }: StepProps & { companyId: string }) {
+  const readable = LEAVE_CONFIG_READERS.some((c) => usable(ctx, c));
+  const types = readable ? await listLeaveTypes(appDb(), ctx, { companyId }) : [];
+  return (
+    <>
+      {types.length > 0 ? (
+        <ul className="flex flex-wrap gap-2" aria-label={t("leaveTypes")}>
+          {types.map((lt) => (
+            <li key={lt.id}>
+              <Badge variant={lt.active ? "success" : "neutral"}>
+                {ar ? lt.nameAr : lt.nameEn}
+                {lt.active ? null : ` · ${t("leaveInactive")}`}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground">{t("leaveNone")}</p>
+      )}
+      <p className="text-muted-foreground">{t("leaveHint")}</p>
+      {usable(ctx, "leave.type.manage") ? (
+        <p>
+          <Link
+            className="text-primary underline-offset-4 hover:underline"
+            href={`/${slug}/leave/types?companyId=${companyId}`}
+          >
+            {t("reviewLeave")}
+          </Link>
+        </p>
+      ) : null}
     </>
   );
 }

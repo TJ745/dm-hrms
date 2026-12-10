@@ -104,6 +104,11 @@ test("signs up, verifies the emailed code and lands in the new workspace", async
   await page.getByRole("link", { name: en.setup.continue }).click();
   await expect(page).toHaveURL(/step=departments$/);
   await page.getByRole("link", { name: en.setup.skip }).click();
+  // The leave presets came with the company (D54): the step is done already.
+  await expect(page).toHaveURL(/step=leave$/);
+  await expect(page.getByRole("list", { name: en.setup.leaveTypes })).toContainText("Annual leave");
+  await expectNoAxeViolations(page);
+  await page.getByRole("link", { name: en.setup.continue }).click();
   await expect(page).toHaveURL(/step=holidays$/);
   await expectNoAxeViolations(page);
 
@@ -349,12 +354,11 @@ test("sets up a shift, schedules the employee and records their attendance, in E
   await expectNoAxeViolations(page);
   await page.goto(`/${owner.slug}/shifts/rotations`);
   await expectNoAxeViolations(page);
-  await context.close();
 
-  // The same pages, right to left.
-  const arContext = await newContext(browser, baseURL!, "ar");
-  const arPage = await arContext.newPage();
-  await signIn(arPage, ar, `/${owner.slug}/shifts`);
+  // The same pages, right to left, in the same session (the owner's sign-ins are rate limited).
+  await setLocaleCookie(context, baseURL!, "ar");
+  const arPage = page;
+  await arPage.goto(`/${owner.slug}/shifts`);
   await expect(arPage.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.shifts.title);
   await expect(arPage.getByRole("table", { name: ar.shifts.grid.caption })).toContainText("DAY");
@@ -366,7 +370,176 @@ test("sets up a shift, schedules the employee and records their attendance, in E
   await arPage.getByRole("row", { name: /سارة/ }).getByRole("link").first().click();
   await expect(arPage.getByText("The kiosk was offline")).toBeVisible();
   await expectNoAxeViolations(arPage);
-  await arContext.close();
+  await context.close();
+});
+
+/** The next Monday on the company's calendar (a working day in a Sunday–Thursday week), as YYYY-MM-DD. */
+function nextMondayInRiyadh(): string {
+  const d = new Date(Date.now() + 3 * 3_600_000);
+  d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7 || 7));
+  return d.toISOString().slice(0, 10);
+}
+
+test("adjusts a balance; the employee asks for leave, the owner approves it, in English and Arabic", async ({
+  browser,
+  baseURL,
+}) => {
+  // Two languages, two people, an emailed invitation and a dozen pages, each checked with axe.
+  test.setTimeout(480_000);
+  const context = await newContext(browser, baseURL!, "en");
+  const page = await context.newPage();
+  const l = en.leave;
+  const monday = nextMondayInRiyadh();
+
+  // Two days added by hand to Sara's annual leave.
+  await signIn(page, en, `/${owner.slug}/employees`);
+  await page.getByRole("link", { name: /Sara/ }).first().click();
+  await page.waitForURL(/\/employees\/[0-9a-f-]{36}$/);
+  const sara = page.url();
+  const tabs = page.getByRole("navigation", { name: en.employees.tabsLabel });
+  await tabs.getByRole("link", { name: en.employees.tabs.leave }).click();
+  await expect(tabs.getByRole("link", { name: en.employees.tabs.leave })).toHaveAttribute("aria-current", "page");
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: l.adjust.trigger }).click();
+  const adjust = page.getByRole("dialog");
+  await choose(adjust, page, l.adjust.type, "Annual leave");
+  await adjust.getByLabel(l.adjust.amount).fill("2");
+  await adjust.getByLabel(l.adjust.note).fill("Brought over from the old system");
+  await expectNoAxeViolations(page);
+  await adjust.getByRole("button", { name: l.adjust.submit }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("link", { name: `${l.balances.history} Annual leave` }).click();
+  await expect(page.getByText("Brought over from the old system")).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  // The owner is the only one who could approve, and nobody approves their own request.
+  await page.getByRole("button", { name: l.request.trigger }).click();
+  const onBehalf = page.getByRole("dialog");
+  await choose(onBehalf, page, l.request.type, "Annual leave");
+  await onBehalf.getByRole("textbox", { name: l.request.startDate, exact: true }).fill(monday);
+  await onBehalf.getByRole("textbox", { name: l.request.endDate, exact: true }).fill(monday);
+  await expect(onBehalf.getByText(/Available on the first day/)).toBeVisible();
+  await expectNoAxeViolations(page);
+  await onBehalf.getByRole("button", { name: l.request.send }).click();
+  await expect(onBehalf.getByRole("alert")).toHaveText(en.errors.workflow.noApprover);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  // Sara gets self-service access instead and asks for the day herself.
+  const saraEmail = uniqueEmail("sara");
+  await page.goto(sara);
+  const sentAt = new Date();
+  await page.getByRole("button", { name: en.employees.invite.trigger, exact: true }).click();
+  const invite = page.getByRole("dialog");
+  await invite.getByLabel(en.employees.invite.email).fill(saraEmail);
+  await invite.getByRole("button", { name: en.employees.invite.send }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  const [link] = await waitForMail(saraEmail, /https?:\/\/\S+\/invite\/[A-Za-z0-9_-]+/, sentAt);
+  const invitePath = new URL(link).pathname;
+
+  const saraContext = await newContext(browser, baseURL!, "en");
+  const saraPage = await saraContext.newPage();
+  await saraPage.goto(invitePath);
+  await saraPage.getByRole("link", { name: en.invite.createAccount }).click();
+  const signupAt = new Date();
+  await saraPage.getByLabel(en.auth.signup.name).fill("Sara Al-Qahtani");
+  await saraPage.getByLabel(en.auth.signup.email).fill(saraEmail);
+  await saraPage.getByLabel(en.auth.signup.password).fill(PASSWORD);
+  await saraPage.getByRole("button", { name: en.auth.signup.submitInvited }).click();
+  await expect(saraPage).toHaveURL(/\/verify-email$/);
+  const [, code] = await waitForMail(saraEmail, CODE, signupAt);
+  await saraPage.getByLabel(en.auth.verify.code).fill(code!);
+  await saraPage.getByRole("button", { name: en.auth.verify.submit }).click();
+  await expect(saraPage).toHaveURL(new RegExp(`${invitePath}$`));
+  await saraPage.getByRole("button", { name: en.invite.accept }).click();
+  await expect(saraPage).toHaveURL(new RegExp(`/${owner.slug}$`));
+
+  await saraPage.goto(`/${owner.slug}/me/leave`);
+  await expect(saraPage.getByRole("heading", { level: 2, name: l.balances.title })).toBeVisible();
+  await expectNoAxeViolations(saraPage);
+  await saraPage.getByRole("button", { name: l.request.trigger }).click();
+  const ask = saraPage.getByRole("dialog");
+  await choose(ask, saraPage, l.request.type, "Annual leave");
+  await ask.getByRole("textbox", { name: l.request.startDate, exact: true }).fill(monday);
+  await ask.getByRole("textbox", { name: l.request.endDate, exact: true }).fill(monday);
+  await expect(ask.getByText(/Available on the first day/)).toBeVisible();
+  await ask.getByLabel(l.request.reason).fill("Family visit");
+  await ask.getByRole("button", { name: l.request.send }).click();
+  await expect(saraPage.getByRole("dialog")).toBeHidden();
+  const myRequests = saraPage.getByRole("region", { name: l.requests.title });
+  await expect(myRequests.getByRole("row", { name: /Annual leave/ })).toContainText(l.statuses.pending);
+  await expectNoAxeViolations(saraPage);
+
+  // The request reaches the owner (the fallback approver), who approves it.
+  await page.goto(`/${owner.slug}/approvals`);
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: en.workflow.subjects.leave_request, exact: true })
+    .first()
+    .click();
+  await expect(page.getByText("Family visit")).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: en.approvals.decide.approve }).click();
+  // One day: the HR step is skipped, so the manager's approval completes the request.
+  await expect(page.getByRole("button", { name: en.approvals.decide.approve })).toBeHidden();
+  await expect(page.getByRole("main").getByText(en.workflow.statuses.approved, { exact: true })).toBeVisible();
+
+  // The leave section: the request, the calendar and the setup pages.
+  await page.goto(`/${owner.slug}/leave`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(l.title);
+  await expect(page.getByRole("row", { name: /Sara/ })).toContainText(l.statuses.approved);
+  await expectNoAxeViolations(page);
+  await page.getByRole("row", { name: /Sara/ }).getByRole("link", { name: /View/ }).click();
+  await expect(page.getByRole("heading", { level: 2, name: l.detail.title })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.goto(`/${owner.slug}/leave/calendar?month=${monday.slice(0, 7)}`);
+  await expect(page.getByRole("table")).toContainText("Sara");
+  await expectNoAxeViolations(page);
+  const leaveTabs = page.getByRole("navigation", { name: l.tabsLabel });
+  for (const tab of ["types", "policies", "opening"] as const) {
+    await leaveTabs.getByRole("link", { name: l.tabs[tab] }).click();
+    await expect(leaveTabs.getByRole("link", { name: l.tabs[tab] })).toHaveAttribute("aria-current", "page");
+    await expectNoAxeViolations(page);
+  }
+  await leaveTabs.getByRole("link", { name: l.tabs.policies }).click();
+  await page.getByRole("link", { name: `${l.policies.open} Standard annual leave` }).click();
+  await expect(page.getByRole("heading", { level: 3, name: l.policies.versions })).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  // Approved leave that hasn't started: Sara asks to cancel it (D53).
+  await saraPage.reload();
+  await myRequests
+    .getByRole("row", { name: /Annual leave/ })
+    .getByRole("link", { name: /View/ })
+    .click();
+  await expect(saraPage.getByRole("heading", { level: 2, name: l.detail.title })).toBeVisible();
+  await saraPage.getByRole("button", { name: l.cancel.trigger }).click();
+  const cancel = saraPage.getByRole("dialog");
+  await cancel.getByLabel(l.cancel.reason).fill("Plans changed");
+  await expectNoAxeViolations(saraPage);
+  await cancel.getByRole("button", { name: l.cancel.submit }).click();
+  await expect(saraPage.getByRole("dialog")).toBeHidden();
+  await expect(saraPage.getByRole("heading", { level: 2, name: l.detail.cancellations })).toBeVisible();
+  await expect(saraPage.getByText("Plans changed")).toBeVisible();
+  await expectNoAxeViolations(saraPage);
+  await saraContext.close();
+
+  // The same pages, right to left, in the owner's session: signing in again would push the owner's
+  // address past the sign-in limit (10 in 15 minutes) for the later tests.
+  await setLocaleCookie(context, baseURL!, "ar");
+  const arPage = page;
+  await arPage.goto(`/${owner.slug}/leave`);
+  await expect(arPage.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.leave.title);
+  await expect(arPage.getByRole("row", { name: /سارة/ })).toContainText(ar.leave.statuses.approved);
+  await expectNoAxeViolations(arPage);
+  await arPage.goto(`/${owner.slug}/leave/calendar?month=${monday.slice(0, 7)}`);
+  await expect(arPage.getByRole("table")).toContainText("سارة");
+  await expectNoAxeViolations(arPage);
+  await arPage.goto(`/${owner.slug}/leave/types`);
+  await expect(arPage.getByRole("table")).toContainText("إجازة سنوية");
+  await expectNoAxeViolations(arPage);
+  await context.close();
 });
 
 test("invites a member, who creates an account in Arabic and joins", async ({ browser, baseURL }) => {

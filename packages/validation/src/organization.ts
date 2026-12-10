@@ -299,5 +299,5 @@ export type HolidayPresetInput = z.infer<typeof holidayPresetInput>;
 
 // --- Onboarding (D42) ------------------------------------------------------------------------
 
-export const SETUP_STEPS = ["company", "branches", "departments", "holidays", "admins"] as const;
+export const SETUP_STEPS = ["company", "branches", "departments", "leave", "holidays", "admins"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
