@@ -204,7 +204,7 @@ Rules that apply to every module:
 - Attendance reports (module Q).
 
 **Business rules**
-- The server timestamp is authoritative. Duplicate punches inside a configurable window (preset 1 min) are ignored.
+- The server timestamp is authoritative. Duplicate punches inside a configurable window (preset 2 min, D56) are ignored.
 - The attendance days of a locked payroll period can't be changed. Corrections that affect them produce payroll adjustments in the next open period.
 - Out-of-fence and mock-location punches are flagged and handled per company setting (CALCULATIONS §4.2).
 - Attendance on approved leave days or holidays is recorded and then evaluated as rest-day or holiday overtime.

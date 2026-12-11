@@ -20,9 +20,9 @@ export const loadEmployee = cache(async (tenantSlug: string, employeeId: string)
 /** The record's tabs: the limited profile (a manager's report) has the summary only, plus attendance for their team. */
 export function employeeTabs(employee: {
   level: string;
-  can: { documents: boolean; attendance: boolean; schedule: boolean; leave: boolean };
+  can: { documents: boolean; attendance: boolean; schedule: boolean; leave: boolean; pay: boolean; loans: boolean };
 }) {
-  type Key = "profile" | "employment" | "family" | "documents" | "attendance" | "schedule" | "leave";
+  type Key = "profile" | "employment" | "family" | "documents" | "attendance" | "schedule" | "leave" | "pay" | "loans";
   const tabs: { key: Key; path: string }[] = [{ key: "profile", path: "" }];
   if (employee.level === "full") tabs.push({ key: "employment", path: "/employment" });
   if (employee.level !== "limited") tabs.push({ key: "family", path: "/family" });
@@ -30,5 +30,7 @@ export function employeeTabs(employee: {
   if (employee.can.attendance) tabs.push({ key: "attendance", path: "/attendance" });
   if (employee.can.schedule) tabs.push({ key: "schedule", path: "/schedule" });
   if (employee.can.leave) tabs.push({ key: "leave", path: "/leave" });
+  if (employee.can.pay) tabs.push({ key: "pay", path: "/pay" });
+  if (employee.can.loans) tabs.push({ key: "loans", path: "/loans" });
   return tabs;
 }

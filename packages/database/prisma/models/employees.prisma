@@ -151,6 +151,8 @@ model Employee {
   photoFileId       String?        @map("photo_file_id") @db.Uuid
   /// Social-insurance registration date: the contribution cohort (CALCULATIONS §8).
   siRegisteredOn    DateTime?      @map("si_registered_on") @db.Date
+  /// Not a member of the social-insurance scheme (CALCULATIONS §8 eligibility).
+  siExempt          Boolean        @default(false) @map("si_exempt")
   status            EmployeeStatus @default(pre_boarding)
   version           Int            @default(1)
   /// Soft delete, only while pre-boarding (a hire entered by mistake).
@@ -190,6 +192,12 @@ model Employee {
   leaveLedgerEntries     LeaveLedgerEntry[]
   leaveRequests          LeaveRequest[]          @relation("LeaveRequestEmployee")
   leaveDelegations       LeaveRequest[]          @relation("LeaveRequestDelegate")
+  loans                  Loan[]
+  employeeSalaries       EmployeeSalary[]
+  payrollRunEmployees    PayrollRunEmployee[]
+  payslips               Payslip[]
+  payrollAdjustments     PayrollAdjustment[]
+  payrollInputs          PayrollInput[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, employeeNumber])

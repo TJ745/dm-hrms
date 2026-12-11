@@ -69,6 +69,8 @@ export const payrollSettings = z
     ),
     /** Time off in lieu of overtime pay, with the employee's agreement (2025 amendments, VERIFY). */
     timeOffInLieuAllowed: flag,
+    /** When employees see their payslips: when the run is locked, or when it is marked paid (MODULES J). */
+    payslipPublish: z.enum(["ON_LOCK", "ON_PAID"], { error: V.invalid }).default("ON_LOCK"),
   })
   .refine((s) => s.loanRecoveryCapPercent <= s.deductionCapPercent, {
     error: VO.range,
@@ -135,6 +137,7 @@ export const SETTINGS_DEFAULTS: { [A in SettingsArea]: SettingsOf<A> } = {
     overtimeBase: "BASIC",
     overtimeRestDayMultiplier: null,
     timeOffInLieuAllowed: true,
+    payslipPublish: "ON_LOCK",
   },
   attendance: {
     allowedMethods: ["mobile_gps", "qr_kiosk"],

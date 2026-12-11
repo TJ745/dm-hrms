@@ -91,6 +91,13 @@ model Tenant {
   leaveRequests          LeaveRequest[]
   leaveRequestDays       LeaveRequestDay[]
   leaveCancellations     LeaveCancellation[]
+  loanTypes              LoanType[]
+  loans                  Loan[]
+  salaryComponents       SalaryComponent[]
+  salaryStructures       SalaryStructure[]
+  payrollPeriods         PayrollPeriod[]
+  payrollRuns            PayrollRun[]
+  siSchemes              SiScheme[]
 
   @@map("tenant")
 }

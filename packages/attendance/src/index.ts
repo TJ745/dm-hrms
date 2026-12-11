@@ -25,3 +25,4 @@ export {
   verifyQrToken,
 } from "./qr";
 export * from "./leave";
+export * from "./payroll";

@@ -107,8 +107,8 @@ describe("schema guard (TESTING §5)", () => {
   it("every tenant table has RLS enabled and forced, a policy and UNIQUE (tenant_id, id)", async () => {
     const tables = await tenantTables();
     // A tripwire: a new tenant table must be added here on purpose (Phases 5–6: 25; Phase 7: 14;
-    // Phase 8: 15; Phase 9: 11; Phase 10: 9).
-    expect(tables.length).toBe(74);
+    // Phase 8: 15; Phase 9: 11; Phase 10: 9; Phase 11: 21).
+    expect(tables.length).toBe(95);
     const { rows } = await owner.query<{
       relname: string;
       relrowsecurity: boolean;

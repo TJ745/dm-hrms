@@ -65,6 +65,12 @@ function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number,
     "leave.balance.adjust",
   ] as const;
   if (leaveCodes.some((c) => usable(ctx, c))) items.push({ href: `${base}/leave`, label: t("leave"), icon: "leave" });
+  // Payroll, loans and advances (Phase 11).
+  const payrollCodes = ["payroll.view", "payroll.setup.manage"] as const;
+  if (payrollCodes.some((c) => usable(ctx, c)))
+    items.push({ href: `${base}/payroll`, label: t("payroll"), icon: "payroll" });
+  if ((["loan.view", "loan.manage", "loan.type.manage"] as const).some((c) => usable(ctx, c)))
+    items.push({ href: `${base}/loans`, label: t("loans"), icon: "loans" });
   // Organization (Phase 7, read-only views D48): the pages for view or manage; the chart for everyone with it.
   const orgAdmin = (
     ["company.view", "branch.view", "kiosk.manage", "org.structure.view", "org.calendar.view"] as const

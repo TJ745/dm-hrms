@@ -607,9 +607,29 @@ Technical choices made while building Phase 10 (leave, Module I, with time off i
 | 13 | **Who sees whose leave:** `leave.view` at the employee's position (scoped HR), the reporting line (`team.leave.view`, read only) and the employee (`self.leave.*`). The calendar also allows `leave.calendar.view`. Types and policies are read with `leave.view`, `leave.type.manage` or `leave.policy.manage` for the company. Outside them the employee or record answers `NOT_FOUND`. Pages, navigation and actions also need the `leave` module in the plan | PERMISSIONS §4.3, §6; MODULES A AC3 |
 | 14 | **A latent Phase 9 grant is fixed:** the attendance engine deletes calculated days that no longer apply (after a schedule or leave change), but `dmhr_app` and `dmhr_platform` had no DELETE on `attendance_day`. The Phase 10 migration grants it; cutting leave short exposed it | Recalculation must be able to remove a day |
 
+## 25. Phase 11 implementation decisions (approved 2026-12-11)
+
+Technical choices made while building Phase 11 (payroll and loans, Modules J and K, with payslip PDFs). None changes the approved stack. Product decisions are D57–D60 in the PRD.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **The run engine lives in `@dmhr/attendance/payroll`**, beside the leave engine; the pure calculation stays in `@dmhr/business-logic`. No new package | Payroll reads attendance, overtime and leave through the same queries; one engine for the worker and the web app |
+| 2 | **Calculation runs in the worker** from a `payroll.calculate` outbox event, in batches of 100 employees per transaction, with progress on the run's page. Each calculation inserts its rows under a new `calc_version`, so the previous one stays for comparison | Large runs don't block a request; nothing is overwritten |
+| 3 | **Immutability is enforced in the database.** Triggers refuse changes to locked runs (only paid and reversed may follow), to the results of approved, locked or reversed runs, to payslips (only their PDF, publication and first view may be set, once each), to deducted installments (unless their run was reversed) and to the inputs of a closed month. Deletes aren't granted | MODULES J AC2: even SQL through the application's roles can't change a locked result |
+| 4 | **Staleness by digest.** A run stores a digest of everything its calculation read. Salary, input and adjustment changes mark calculated runs stale at once; anything else (attendance closing, overtime, leave, settings) is caught by comparing the digest on submit, approval and lock | One rule covers every input, including ones changed by other modules |
+| 5 | **Approval (D57):** the payroll officer submits; the workflow goes to the Finance Approver role, else HR Admin, else the account owners, never the submitter. Approval locks nothing: a `payroll.run.lock` holder locks. "Changes requested" sends the run back to calculated | D57 |
+| 6 | **Locking** deducts the run's installments, applies its adjustments, settles repaid loans, freezes the month's attendance (regular runs), creates the payslips and publishes them on lock or on paid (the company's `payslipPublish` setting). A `payroll.payslips` outbox event renders the bilingual PDFs in the worker and stores them privately | MODULES J; the PDF is the only slow step |
+| 7 | **Reversal (AC3)** is a run of its own, calculated, approved and locked like any other. Its lock reverses the original. Installments of a schedule version replaced since are moved into the active version, so none are lost. A new regular run replaces the reversed one. Reversal runs have no payslips | MODULES J AC3 |
+| 8 | **Components aren't versioned.** A run snapshots the settings and social-insurance rules it used, and locked lines keep their labels and amounts | Locked results never depend on later edits |
+| 9 | **Salaries (D58)** are dated records with a reason, set directly by `employee.salary.manage` holders and audited. A structure's percentage lines are computed by the server; dates must increase and the previous salary ends where the next one starts | D58 |
+| 10 | **Adjustments** correct a locked month in an open one through the Finance route, and are applied by the run that locks the target month | MODULES J "adjustments" |
+| 11 | **Loans (D59):** the manager, then the Finance Approver (HR as fallback). The cap is checked on request: the loan type blocks an installment above it, or requires the employee's signed consent as a private file. Schedules are versioned; changes (defer, settle early) go through the same route | D59; MODULES K AC2 |
+| 12 | **Payroll reads are company scoped.** `payroll.view` and the other payroll permissions apply to whole companies. Employees see their own published payslips (without employer costs) and their loans. The payment export needs `payroll.export.payment` and `employee.bank.view`, escapes spreadsheet formulas and is audited | Payroll data is sensitive (PERMISSIONS §4.3) |
+| 13 | **Reports (D60)** are per run for now: the register, component and SI totals, the previous month's comparison and the payment file. Cross-period reports come in Phase 16 | D60 |
+
 ---
 
-## 25. Architecture decision records
+## 26. Architecture decision records
 
 | ADR | Title |
 |---|---|

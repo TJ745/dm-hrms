@@ -384,8 +384,9 @@ test("adjusts a balance; the employee asks for leave, the owner approves it, in 
   browser,
   baseURL,
 }) => {
-  // Two languages, two people, an emailed invitation and a dozen pages, each checked with axe.
-  test.setTimeout(480_000);
+  // Two languages, two people, an emailed invitation and a dozen pages, each checked with axe;
+  // then a payroll run the worker calculates (Phase 11).
+  test.setTimeout(720_000);
   const context = await newContext(browser, baseURL!, "en");
   const page = await context.newPage();
   const l = en.leave;
@@ -524,6 +525,45 @@ test("adjusts a balance; the employee asks for leave, the owner approves it, in 
   await expectNoAxeViolations(saraPage);
   await saraContext.close();
 
+  // Payroll (Phase 11): Sara's salary on the standard structure, then this month's run, which the
+  // worker calculates. Submitting needs an approver other than the owner, who is alone here.
+  const pr = en.payroll;
+  await page.goto(`${sara}/pay`);
+  await expect(page.getByRole("heading", { level: 2, name: pr.salary.title })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: pr.salary.set }).click();
+  const salary = page.getByRole("dialog", { name: pr.salary.setTitle });
+  await choose(salary, page, pr.salary.structure, "Standard structure");
+  await salary.getByRole("textbox", { name: pr.salary.amount, exact: true }).fill("10000");
+  await salary.getByLabel(pr.salary.reason).fill("Contract");
+  await salary.getByRole("button", { name: pr.salary.save }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("cell", { name: "Housing allowance" })).toBeVisible();
+
+  await page.goto(`/${owner.slug}/payroll`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(pr.title);
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: pr.runs.create }).click();
+  await page.getByRole("dialog", { name: pr.runs.createTitle }).getByRole("button", { name: pr.runs.create }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page
+    .getByRole("row", { name: new RegExp(pr.runs.types.regular) })
+    .getByRole("link")
+    .click();
+  await page.waitForURL(/\/payroll\/runs\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 3, name: pr.run.checklist.title })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: pr.runActions.calculate.button }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: pr.runActions.calculate.button }).click();
+  // The worker calculates; the page refreshes itself until the register shows up.
+  await expect(page.getByRole("button", { name: pr.runActions.submit.button })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole("row", { name: /Sara/ })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: pr.runActions.submit.button }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: pr.runActions.submit.button }).click();
+  await expect(page.getByText(en.errors.workflow.noApprover).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+
   // The same pages, right to left, in the owner's session: signing in again would push the owner's
   // address past the sign-in limit (10 in 15 minutes) for the later tests.
   await setLocaleCookie(context, baseURL!, "ar");
@@ -538,6 +578,13 @@ test("adjusts a balance; the employee asks for leave, the owner approves it, in 
   await expectNoAxeViolations(arPage);
   await arPage.goto(`/${owner.slug}/leave/types`);
   await expect(arPage.getByRole("table")).toContainText("إجازة سنوية");
+  await expectNoAxeViolations(arPage);
+  await arPage.goto(`/${owner.slug}/payroll`);
+  await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.payroll.title);
+  await expect(arPage.getByRole("table")).toContainText(ar.payroll.statuses.calculated);
+  await expectNoAxeViolations(arPage);
+  await arPage.goto(`/${owner.slug}/payroll/components`);
+  await expect(arPage.getByRole("table")).toContainText("الراتب الأساسي");
   await expectNoAxeViolations(arPage);
   await context.close();
 });

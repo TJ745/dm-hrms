@@ -24,6 +24,10 @@ export const QUEUES = {
   attendanceClose: "attendance.close",
   /** Nightly: leave accrual, year end, carried-day expiry and balance reconciliation (Phase 10). */
   leaveDaily: "leave.daily",
+  /** Outbox `payroll.calculate`: calculate a payroll run (Phase 11). */
+  payrollCalculate: "payroll.calculate",
+  /** Outbox `payroll.payslips`: render a locked run's payslip PDFs (Phase 11). */
+  payslips: "payroll.payslips",
   /** Jobs that failed every retry, kept for inspection. */
   deadLetter: "system.dead-letter",
 } as const;
@@ -35,6 +39,8 @@ export const OUTBOX_ROUTES: Record<string, string> = {
   "session.revoked": QUEUES.realtime,
   "billing.zatca_submit": QUEUES.zatca,
   "billing.document_cleared": QUEUES.billingDocument,
+  "payroll.calculate": QUEUES.payrollCalculate,
+  "payroll.payslips": QUEUES.payslips,
 };
 
 /** Tenant schedules are evaluated in each tenant's time zone; system jobs use Riyadh time (D3). */

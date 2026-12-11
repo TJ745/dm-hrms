@@ -5,6 +5,16 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-11 — Phase 11: payroll, loans and advances (approved):
+  - **Setup.** Every company gets preset pay components (basic, housing, transport, other allowances, bonus, commission and deductions), the standard structure (housing 25% and transport 10% of basic) and the Saudi social-insurance scheme with its rates, floor and ceiling. Components say which wage bases they count toward. HR can add components and structures, and dated SI limits and rates.
+  - **Salaries (D58).** Dated salaries with a reason on the employee's new Pay tab, from a structure or line by line, set by those who manage salaries and audited. SI registration date and exemption per employee.
+  - **Inputs.** One-time amounts per employee and month, entered or imported from Excel (checked first, then saved all at once).
+  - **Runs (D57).** A pre-run checklist. Calculation in the background with progress. The register with flags (negative net, deductions above the cap, no salary, no bank account), each employee's lines with how they were calculated, totals by component and for social insurance, and the previous month for comparison (D60). Flagged results are corrected or accepted with a reason. The payroll officer submits; the Finance Approver approves; a `payroll.run.lock` holder locks. Locked results can't change, even in the database. Runs are marked paid, reversed by a reversal run, and replaced. Off-cycle runs pay only their own inputs. Runs go stale when their inputs change.
+  - **Payslips.** Created on lock and published on lock or on paid (company setting). Bilingual PDFs stored privately. Employees see theirs under My payslips and are notified.
+  - **Payment file.** Net pay with bank details as CSV, for those allowed to see bank accounts; audited.
+  - **Adjustments.** Corrections to a locked month, approved by finance and paid in an open month.
+  - **Loans and advances (D59).** Loan types with limits (amount, salary multiple, installments, service, open loans) and a cap policy. Employees request; the manager and then finance approve. Above the recovery cap the request is blocked or needs signed consent. Paying out creates the schedule; installments are deducted by payroll. Deferring or settling early goes through approval. My loans for self-service.
+  - **Tests.** Golden cases PAY-01 to PAY-03, OT-01, SI-01 to SI-04, LN-01 and LN-02. A payroll integration suite: PAY-01 end to end, immutability (AC2), reversal (AC3), staleness, the loan schedule and deferral, the cap. Phase 11 rows in the isolation and RLS suites. e2e for the salary, a run calculated by the worker and the payroll pages in Arabic, with axe.
 - 2026-12-10 — Phase 10: leave management (approved):
   - **Leave types (D54).** Every company gets the Saudi presets: annual, sick (pay tiers), marriage, bereavement, paternity (3 days), maternity, Hajj, exam, unpaid, compensatory, Iddah (inactive) and emergency (inactive). Per type:
     - days or hours, working or calendar days;
@@ -85,6 +95,9 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 - 2026-12-08 — Phase 1 documentation drafts: `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md`.
 
 ### Decided
+- 2026-12-11 — Phase 11 approved: Modules J and K with payslip PDFs and the payment file; the PAY-*, OT-*, SI-* and LN-* golden cases, the immutability (AC2) and reversal (AC3) tests and the payroll, isolation and RLS suites pass. The end-to-end payroll steps were added but couldn't run on the day (database timeouts). The 13 implementation decisions in ARCHITECTURE §25 approved.
+- 2026-12-10 — Phase 11 decisions: D57 (the payroll officer submits, the Finance Approver approves, a `payroll.run.lock` holder locks), D58 (salary changes set directly with a reason and audited; open runs go stale), D59 (loans approved by the manager, then finance; installments above the cap blocked or allowed with consent, per loan type) and D60 (per-run reports now; cross-period reports in Phase 16). The 13 implementation decisions in ARCHITECTURE §25 were proposed with the build.
+- 2026-12-10 — D56: the duplicate-punch window preset is 2 minutes, as already built; MODULES G corrected from 1 minute.
 - 2026-12-10 — Phase 10 approved: Module I with opening balances and time off in lieu (D52); the LV-* golden cases, the leave acceptance criteria, the balance concurrency test, the leave, isolation and RLS suites and the end-to-end flows pass. The 14 implementation decisions in ARCHITECTURE §24 approved.
 - 2026-12-10 — Phase 10 decisions: D52 (overtime as pay or time off, chosen by the employee or by HR when HR submits), D53 (withdraw pending requests; cancel approved leave through the manager; HR changes leave that has started), D54 (every Saudi preset per company, Iddah inactive, paternity 3 days) and D55 (requests checked against the balance projected to the start date). The 14 implementation decisions in ARCHITECTURE §24 were proposed with the build.
 - 2026-12-09 — Phase 9 approved: Modules G and H, the kiosk QR and geofences; the ATT-* golden cases, the shift acceptance criteria, the attendance, isolation and RLS suites and the end-to-end flows pass. The 13 implementation decisions in ARCHITECTURE §23 approved.

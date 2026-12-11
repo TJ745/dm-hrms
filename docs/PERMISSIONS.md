@@ -284,6 +284,17 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 - **Delegates.** The request form offers only colleagues from the same department (or branch, when there is no department), by name and number.
 - **Plan.** Every page and action also needs the `leave` module. Without it, overtime can only be paid (D52).
 
+
+**As built in Phase 11 (approved 2026-12-11).** No permissions were added. This is how the existing ones apply (ARCHITECTURE §25 #12):
+
+- **Company scope.** `payroll.view`, `payroll.setup.manage`, `payroll.input.manage`, `payroll.run.process`, `payroll.run.lock`, `payroll.adjustment.manage` and `payroll.export.payment` apply to whole companies. A run, its register and its payslips answer `NOT_FOUND` outside them.
+- **Salaries (D58).** `employee.salary.view` reads salaries and `employee.salary.manage` sets them, at the employee's position. The employee's Pay tab also shows payslips to `payroll.view` holders.
+- **Runs (D57).** `payroll.run.process` creates, calculates and submits; the workflow's approver (Finance Approver, else HR Admin, else the account owners) approves; `payroll.run.lock` locks, marks paid and reverses. Nobody approves a run they submitted.
+- **Payment file.** Needs `payroll.export.payment` and `employee.bank.view`. Every download is audited.
+- **Payslips.** `self.payslip.view`: the member's own published payslips, without the employer's costs.
+- **Loans (D59).** `self.loan.request` and `self.loan.view` for oneself; `loan.view` and `loan.manage` at the employee's position (`loan.manage` pays out and requests schedule changes); `loan.type.manage` for the company's loan types.
+- Pages, navigation and actions also need the `payroll` or `loans` module in the plan.
+
 ---
 
 ## 7. Integrity rules

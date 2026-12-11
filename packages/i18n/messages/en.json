@@ -10,7 +10,9 @@
     "pagination": "Pages",
     "previous": "Previous",
     "next": "Next",
-    "page": "Page {page}"
+    "page": "Page {page}",
+    "yes": "Yes",
+    "no": "No"
   },
   "auth": {
     "login": {
@@ -161,7 +163,9 @@
     "documents": "Documents",
     "attendance": "Attendance",
     "shifts": "Shifts and schedules",
-    "leave": "Leave"
+    "leave": "Leave",
+    "payroll": "Payroll",
+    "loans": "Loans and advances"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -536,7 +540,11 @@
       "attendance_correction": "Attendance correction",
       "overtime": "Overtime",
       "leave_request": "Leave",
-      "leave_cancellation": "Leave cancellation"
+      "leave_cancellation": "Leave cancellation",
+      "payroll_run": "Payroll run",
+      "payroll_adjustment": "Payroll adjustment",
+      "loan_request": "Loan or advance request",
+      "loan_schedule_change": "Loan schedule change"
     },
     "statuses": {
       "pending": "Pending",
@@ -585,7 +593,8 @@
       },
       "attendance": {
         "scheduleChanged": "Your work schedule changes from {from}. Check your new schedule."
-      }
+      },
+      "payslip_published": "Your payslip for {period} is ready."
     }
   },
   "audit": {
@@ -754,7 +763,10 @@
       "leaveSteps": "Give the days a year from the start (0 years of service), with each number of years once.",
       "leaveTiers": "At most 6 pay tiers.",
       "leaveAmount": "Enter an amount other than zero, with up to 4 decimals.",
-      "leaveTarget": "Choose who the policy applies to."
+      "leaveTarget": "Choose who the policy applies to.",
+      "period": "Choose a month.",
+      "payLines": "Add at least one line, and use each component once.",
+      "percentOf": "A percentage line needs a percentage and the component it is taken from."
     },
     "unauthenticated": "Your session ended. Sign in again.",
     "notFound": "We couldn't find that. It may have been removed, or you may not have access.",
@@ -1011,6 +1023,53 @@
       "versionInPast": "A new version starts today or later.",
       "versionStarted": "This version is in effect and can't be withdrawn.",
       "yearClosed": "That leave year is closed. Adjust the current year instead."
+    },
+    "payroll": {
+      "notEmployed": "This employee is not employed in this period.",
+      "runStale": "Inputs changed after the calculation. Calculate the run again.",
+      "pastDate": "Choose today or a later date.",
+      "notReversible": "Only a locked or paid run can be reversed.",
+      "companyInactive": "This company is not active.",
+      "variableComponent": "Choose a variable component.",
+      "structureComponent": "Each line needs an active component of this company.",
+      "periodClosed": "This month already has a locked payroll run.",
+      "notPending": "This request is no longer pending.",
+      "notLocked": "This run is not locked.",
+      "notInCompany": "This employee does not work for this company.",
+      "notCalculated": "Calculate the run first.",
+      "versionExists": "A version already starts on this date.",
+      "structure": "Choose an active salary structure.",
+      "salaryDate": "The new salary must start after the current one.",
+      "runExists": "A run of this type already exists for this month.",
+      "runClosed": "This run can no longer change.",
+      "reversalExists": "This run already has a reversal.",
+      "rateEnded": "This rate has already ended.",
+      "pdfPending": "The PDF is still being prepared. Try again in a minute.",
+      "notInReview": "This run is not waiting for approval.",
+      "notCalculable": "This run cannot be calculated now.",
+      "notApproved": "This run is not approved yet.",
+      "noInputs": "This off-cycle run has no inputs.",
+      "noApprover": "No one can approve payroll. Give someone the Finance Approver or HR Admin role.",
+      "flagsOpen": "{count} employees still need review. Correct them or record a reason.",
+      "emptyRun": "This run has no employees.",
+      "component": "Choose an active component of this company.",
+      "calculationFailed": "The calculation failed. Try again."
+    },
+    "loans": {
+      "nothingDue": "Nothing is left to repay.",
+      "notActive": "This loan is not active.",
+      "aboveMax": "The most you can ask for is {max}.",
+      "type": "Choose a loan type you can request.",
+      "tooManyInstallments": "Use at most {max} installments.",
+      "service": "You need {months} months of service for this loan type.",
+      "pastPeriod": "Choose this month or a later one.",
+      "overCap": "The installment is above the recovery cap of {cap}.",
+      "notApproved": "This loan is not approved yet.",
+      "noSalary": "Record a salary for this employee first.",
+      "farPeriod": "Choose a month within the next 12 months.",
+      "consentRequired": "The installment is above the recovery cap of {cap}. Attach the employee's signed consent.",
+      "concurrent": "You can have at most {max} open loans of this type.",
+      "changePending": "A schedule change is already waiting for approval."
     }
   },
   "email": {
@@ -1820,7 +1879,8 @@
         "duplicatePunchWindowMinutes": "Ignore repeated punches within (minutes)",
         "leaveYear": "Leave year",
         "allowNegativeBalance": "Allow negative leave balances",
-        "negativeBalanceLimitDays": "Negative balance limit (days)"
+        "negativeBalanceLimitDays": "Negative balance limit (days)",
+        "payslipPublish": "Employees see payslips"
       },
       "hints": {
         "overtimeGrossFactor": "Article 107: 1 × the hourly rate of the fixed wage…",
@@ -1875,6 +1935,10 @@
         "leaveYear": {
           "SERVICE_YEAR": "Each employee's service year",
           "CALENDAR_YEAR": "The calendar year"
+        },
+        "payslipPublish": {
+          "ON_LOCK": "When the run is locked",
+          "ON_PAID": "When the run is marked paid"
         }
       }
     },
@@ -2220,7 +2284,9 @@
       "documents": "Documents",
       "attendance": "Attendance",
       "schedule": "Schedule",
-      "leave": "Leave"
+      "leave": "Leave",
+      "payslips": "Payslips",
+      "loans": "Loans"
     },
     "number": "Employee number",
     "readOnly": "To change your details, contact HR.",
@@ -2325,7 +2391,9 @@
       "documents": "Documents",
       "attendance": "Attendance",
       "schedule": "Schedule",
-      "leave": "Leave"
+      "leave": "Leave",
+      "pay": "Pay",
+      "loans": "Loans"
     },
     "statuses": {
       "pre_boarding": "Starting soon",
@@ -3865,6 +3933,618 @@
       "row": "Row",
       "column": "Column",
       "problem": "Problem"
+    }
+  },
+  "payroll": {
+    "title": "Payroll",
+    "description": "Calculate, approve and lock monthly pay.",
+    "tabsLabel": "Company",
+    "tabs": {
+      "runs": "Runs",
+      "inputs": "Inputs",
+      "adjustments": "Adjustments",
+      "components": "Components",
+      "structures": "Salary structures",
+      "socialInsurance": "Social insurance"
+    },
+    "statuses": {
+      "draft": "Draft",
+      "calculating": "Calculating",
+      "calculated": "Calculated",
+      "in_review": "Waiting for approval",
+      "approved": "Approved",
+      "locked": "Locked",
+      "paid": "Paid",
+      "stale": "Needs recalculation",
+      "reversed": "Reversed"
+    },
+    "runTypes": {
+      "regular": "Regular",
+      "off_cycle": "Off-cycle",
+      "reversal": "Reversal"
+    },
+    "kinds": {
+      "earning": "Earning",
+      "deduction": "Deduction"
+    },
+    "fields": {
+      "period": "Month",
+      "show": "Show",
+      "amount": "Amount",
+      "company": "Company",
+      "component": "Component",
+      "componentKind": "Type",
+      "employees": "Employees",
+      "reason": "Reason",
+      "runType": "Run type",
+      "totalNet": "Total net pay"
+    },
+    "runs": {
+      "companies": "Company",
+      "create": "New run",
+      "createTitle": "New payroll run",
+      "createHint": "The run covers every employee of the company in this month. An off-cycle run pays only its own inputs.",
+      "creating": "Creating…",
+      "created": "Run created",
+      "employees": "Employees",
+      "empty": "No runs for this month",
+      "emptyBody": "Create a run to calculate this month's pay.",
+      "net": "Net pay",
+      "noCompany": "No company to run payroll for",
+      "note": "Note",
+      "period": "Month",
+      "status": "Status",
+      "type": "Type",
+      "types": {
+        "regular": "Regular",
+        "off_cycle": "Off-cycle",
+        "reversal": "Reversal"
+      },
+      "title": "Payroll runs"
+    },
+    "run": {
+      "heading": "Payroll for {period} · {company}",
+      "back": "Back to {period}",
+      "approval": "Approval",
+      "byComponent": "By component",
+      "calculating": "Calculating…",
+      "progress": "{done} of {total} employees",
+      "change": "Change",
+      "new": "New",
+      "employee": "Employee",
+      "failed": "The last calculation failed. Calculate again.",
+      "flagged": "{count} employees need review",
+      "flaggedBody": "Correct their inputs and calculate again, or record a reason for each one.",
+      "flags": "Flags",
+      "flag": {
+        "negativeNet": "Negative net pay",
+        "capExceeded": "Deductions above the cap",
+        "noSalary": "No salary",
+        "noBank": "No bank account"
+      },
+      "offCycleInputs": "Inputs for this run",
+      "overridden": "Reviewed",
+      "overrideReason": "Reviewed: {reason}",
+      "paymentExport": "Download payment file",
+      "previousValue": "{period}: {value}",
+      "register": "Register",
+      "replaces": "Replaces a reversed run",
+      "reversedBy": "Reversed by",
+      "reverses": "Reverses",
+      "siTotals": "Social insurance",
+      "snapshot": {
+        "absences": "Unpaid days",
+        "fraction": "Share of month",
+        "overtime": "Overtime hours",
+        "workingDays": "Working days"
+      },
+      "stale": "Inputs changed after the calculation",
+      "staleBody": "Calculate the run again before it is submitted or locked.",
+      "total": {
+        "gross": "Gross pay",
+        "deductions": "Deductions",
+        "net": "Net pay",
+        "employerCost": "Employer cost"
+      },
+      "totals": "Totals",
+      "lineTypes": {
+        "earning": "Earnings",
+        "deduction": "Deductions",
+        "employer_cost": "Employer costs"
+      },
+      "checklist": {
+        "title": "Before you calculate",
+        "employees": "{count} employees in this run",
+        "missingSalary": "{count} employees have no salary",
+        "noBank": "{count} employees have no bank account",
+        "openDays": "{count} attendance days are not yet final",
+        "pendingCorrections": "{count} attendance corrections are pending",
+        "pendingOvertime": "{count} overtime requests are pending",
+        "pendingLeave": "{count} leave requests are pending",
+        "pendingAdjustments": "{count} adjustments are pending"
+      },
+      "title": "Payroll run",
+      "employeeTitle": "Employee pay in a run"
+    },
+    "runActions": {
+      "calculate": {
+        "button": "Calculate",
+        "title": "Calculate this run?",
+        "body": "Pay is worked out for every employee. Earlier results of this run are replaced.",
+        "pending": "Starting…",
+        "done": "Calculation started"
+      },
+      "submit": {
+        "button": "Submit for approval",
+        "title": "Submit this run for approval?",
+        "body": "The finance approver reviews the results. You can withdraw the run until it is decided.",
+        "pending": "Submitting…",
+        "done": "Run submitted"
+      },
+      "withdraw": {
+        "button": "Withdraw",
+        "title": "Withdraw this run?",
+        "body": "The approval request is cancelled and the run can be changed again.",
+        "pending": "Withdrawing…",
+        "done": "Run withdrawn"
+      },
+      "lock": {
+        "button": "Lock",
+        "title": "Lock this run?",
+        "body": "Locked results never change. Attendance for the month is frozen, loan installments are deducted and payslips are created.",
+        "pending": "Locking…",
+        "done": "Run locked"
+      },
+      "paid": {
+        "button": "Mark as paid",
+        "title": "Mark this run as paid?",
+        "body": "Record that the net pay has been transferred to employees.",
+        "pending": "Saving…",
+        "done": "Run marked as paid"
+      },
+      "reverse": {
+        "button": "Reverse",
+        "title": "Reverse this run?",
+        "body": "A reversal run cancels these results. You can then create a new regular run for the month.",
+        "reason": "Reason",
+        "pending": "Reversing…",
+        "done": "Reversal created"
+      }
+    },
+    "override": {
+      "button": "Record review",
+      "title": "Accept this result",
+      "body": "Explain why this result is correct as it is. The reason is kept in the audit log.",
+      "reason": "Reason",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Review recorded"
+    },
+    "inputs": {
+      "companies": "Company",
+      "add": "Add input",
+      "addTitle": "Add a payroll input",
+      "added": "Input added",
+      "saving": "Saving…",
+      "actions": "Actions",
+      "amount": "Amount",
+      "component": "Component",
+      "employee": "Employee",
+      "note": "Note",
+      "source": "Source",
+      "sources": {
+        "manual": "Entered",
+        "import": "Imported"
+      },
+      "kinds": {
+        "earning": "Earning",
+        "deduction": "Deduction"
+      },
+      "delete": "Delete input for {name}",
+      "deleteTitle": "Delete this input?",
+      "deleteBody": "The input for {name} is removed from this month.",
+      "deleteConfirm": "Delete",
+      "deleting": "Deleting…",
+      "deleted": "Input deleted",
+      "empty": "No inputs for this month",
+      "emptyBody": "Add one-time amounts such as bonuses or penalties, or import them from Excel.",
+      "noCompany": "No company to add inputs for",
+      "offCycleNote": "These inputs are paid only by the off-cycle run.",
+      "title": "Payroll inputs"
+    },
+    "import": {
+      "title": "Import inputs",
+      "hint": "Use the template: one row per employee and component. Amounts are in riyals.",
+      "template": "Download template",
+      "file": "Excel file",
+      "validate": "Check file",
+      "ready": "{count} rows are ready to import",
+      "errors": "{count} problems found",
+      "issue": "Row {row}, column {column}:",
+      "commit": "Import",
+      "committed": "{count} inputs imported"
+    },
+    "adjustments": {
+      "hint": "An adjustment corrects pay for a locked month in an open one. It needs finance approval.",
+      "companies": "Company",
+      "amount": "Amount",
+      "component": "Component",
+      "employee": "Employee",
+      "reason": "Reason",
+      "status": "Status",
+      "empty": "No adjustments for this month",
+      "noCompany": "No company to adjust payroll for",
+      "request": "Request adjustment",
+      "requestTitle": "Request a payroll adjustment",
+      "requestHint": "The amount is paid or deducted in the month you choose.",
+      "requested": "Adjustment requested",
+      "saving": "Sending…",
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw this adjustment?",
+      "withdrawBody": "The approval request is cancelled.",
+      "withdrawing": "Withdrawing…",
+      "withdrawn": "Adjustment withdrawn",
+      "kinds": {
+        "earning": "Earning",
+        "deduction": "Deduction"
+      },
+      "statuses": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "cancelled": "Withdrawn",
+        "applied": "Applied"
+      },
+      "title": "Payroll adjustments"
+    },
+    "components": {
+      "companies": "Company",
+      "actions": "Actions",
+      "active": "Active",
+      "inactive": "Off",
+      "activeLabel": "Active",
+      "add": "Add component",
+      "addTitle": "Add a pay component",
+      "bases": "Counts toward",
+      "basesHint": "Choose which wage bases include this component.",
+      "flags": {
+        "inBasic": "Basic wage",
+        "inFixedGross": "Fixed wage",
+        "inContributory": "Social insurance wage",
+        "inEos": "End-of-service wage",
+        "inEncashment": "Leave encashment wage",
+        "inLoanCap": "Loan recovery cap"
+      },
+      "create": "Add",
+      "created": "Component added",
+      "edit": "Edit",
+      "editTitle": "Edit {name}",
+      "editHint": "Changes apply to runs calculated from now on. Locked runs keep their results.",
+      "kind": "Type",
+      "kinds": {
+        "earning": "Earning",
+        "deduction": "Deduction"
+      },
+      "name": "Name",
+      "nature": "Nature",
+      "natures": {
+        "fixed": "Fixed every month",
+        "variable": "Varies by month"
+      },
+      "noCompany": "No company to set up payroll for",
+      "order": "Display order",
+      "prorate": "Prorated",
+      "prorateHint": "Pay only the worked share for a partial month.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Component saved",
+      "status": "Status",
+      "title": "Pay components"
+    },
+    "structures": {
+      "companies": "Company",
+      "active": "Active",
+      "inactive": "Off",
+      "activeLabel": "Active",
+      "add": "Add structure",
+      "addTitle": "Add a salary structure",
+      "addLine": "Add line",
+      "removeLine": "Remove line",
+      "calc": "Calculated as",
+      "calcs": {
+        "amount": "A fixed amount",
+        "percent": "A percentage of another component"
+      },
+      "component": "Component",
+      "create": "Add",
+      "created": "Structure added",
+      "edit": "Edit",
+      "editTitle": "Edit {name}",
+      "editHint": "Salaries already recorded keep their amounts.",
+      "empty": "No salary structures yet",
+      "lineAmount": "Amount set per employee",
+      "linePercent": "{percent}% of {of}",
+      "lines": "Lines",
+      "noCompany": "No company to set up payroll for",
+      "of": "Of",
+      "percent": "Percentage",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Structure saved",
+      "title": "Salary structures"
+    },
+    "si": {
+      "companies": "Company",
+      "actions": "Actions",
+      "verify": "Check every rate against the current GOSI rules before you rely on it.",
+      "versions": "Wage limits",
+      "rates": "Rates",
+      "addVersion": "Add wage limits",
+      "addVersionTitle": "Add social insurance wage limits",
+      "addVersionHint": "New limits apply from the date you choose. Earlier months keep the old limits.",
+      "addRate": "Add rate",
+      "addRateTitle": "Add a social insurance rate",
+      "addRateHint": "Rates may differ by nationality and by the date an employee first joined.",
+      "endRate": "End",
+      "endRateTitle": "End this rate",
+      "anyCohort": "Everyone",
+      "branch": "Branch",
+      "ceiling": "Highest contributory wage",
+      "floor": "Lowest contributory wage",
+      "cohort": "First joined",
+      "cohortFrom": "First joined from",
+      "cohortTo": "First joined until",
+      "effective": "In effect",
+      "effectiveFrom": "From",
+      "effectiveTo": "Until",
+      "employeeRate": "Employee rate (%)",
+      "employerRate": "Employer rate (%)",
+      "group": "Nationality",
+      "groups": {
+        "saudi": "Saudi",
+        "non_saudi": "Non-Saudi",
+        "any": "Everyone"
+      },
+      "noCompany": "No company to set up social insurance for",
+      "none": "No social insurance set up yet",
+      "open": "open",
+      "prorate": "Prorate partial months",
+      "prorateHint": "Contribute only for the worked share of a partial month.",
+      "yes": "Yes",
+      "no": "No",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "title": "Social insurance"
+    },
+    "siMember": {
+      "title": "Social insurance",
+      "edit": "Edit",
+      "hint": "The first registration date decides which rates apply.",
+      "registeredOn": "First registered on",
+      "hireDate": "Hire date is used",
+      "exempt": "Exempt",
+      "exemptHint": "No contributions are calculated for this employee.",
+      "group": "Nationality group",
+      "saudi": "Saudi",
+      "nonSaudi": "Non-Saudi",
+      "yes": "Yes",
+      "no": "No",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved"
+    },
+    "salary": {
+      "title": "Salary",
+      "none": "No salary recorded",
+      "range": "{from} – {to}",
+      "open": "now",
+      "reasonValue": "Reason: {reason}",
+      "payslips": "Payslips",
+      "noPayslips": "No payslips yet",
+      "set": "Change salary",
+      "setTitle": "Record a new salary",
+      "setHint": "The new salary applies from the date you choose. Open payroll runs must be calculated again.",
+      "structure": "Salary structure",
+      "noStructure": "No structure",
+      "effectiveFrom": "Starts on",
+      "lines": "Components",
+      "component": "Component",
+      "amount": "Amount",
+      "addLine": "Add component",
+      "percentOf": "{percent}% of {of}",
+      "reason": "Reason",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Salary recorded"
+    },
+    "payslip": {
+      "heading": "Payslip for {period}",
+      "period": "Month",
+      "item": "Item",
+      "kind": "Type",
+      "quantity": "Quantity",
+      "amount": "Amount",
+      "net": "Net pay",
+      "none": "No payslips yet",
+      "pdf": "Download PDF",
+      "pdfPending": "The PDF is being prepared.",
+      "reversed": "Reversed",
+      "unpublished": "Not yet visible to the employee",
+      "trace": "How this was calculated",
+      "groups": {
+        "earning": "Earnings",
+        "deduction": "Deductions",
+        "employer_cost": "Employer costs"
+      },
+      "totals": {
+        "earning": "Total earnings",
+        "deduction": "Total deductions",
+        "employer_cost": "Total employer costs"
+      },
+      "title": "Payslip"
+    }
+  },
+  "loans": {
+    "title": "Loans and advances",
+    "description": "Requests, schedules and repayments.",
+    "tabsLabel": "Company",
+    "tabs": {
+      "list": "Loans",
+      "types": "Loan types"
+    },
+    "statuses": {
+      "requested": "Waiting for approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Withdrawn",
+      "active": "Repaying",
+      "settled": "Repaid"
+    },
+    "installmentStatuses": {
+      "due": "Due",
+      "deducted": "Deducted",
+      "settled": "Settled"
+    },
+    "changeStatuses": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Withdrawn"
+    },
+    "changeKinds": {
+      "defer": "Defer installments",
+      "settle": "Settle early"
+    },
+    "fields": {
+      "type": "Loan type",
+      "principal": "Amount",
+      "installments": "Installments",
+      "firstPeriod": "First deduction",
+      "overCap": "Above the recovery cap",
+      "reason": "Reason",
+      "change": "Change"
+    },
+    "list": {
+      "all": "All",
+      "filter": "Filter by status",
+      "employee": "Employee",
+      "type": "Type",
+      "principal": "Amount",
+      "outstanding": "Left to repay",
+      "requested": "Requested",
+      "status": "Status",
+      "overCap": "Above cap",
+      "empty": "No loans",
+      "mineEmpty": "You have no loans or advances"
+    },
+    "request": {
+      "button": "Request a loan",
+      "title": "Request a loan or advance",
+      "hint": "Your manager and finance review the request.",
+      "type": "Type",
+      "principal": "Amount",
+      "installments": "Number of installments",
+      "firstPeriod": "First deduction month",
+      "reason": "Reason",
+      "limits": "Up to {installments} installments. Most you can ask for: {max}.",
+      "noMax": "no fixed limit",
+      "installment": "Each installment: {amount}",
+      "underCap": "Within the recovery cap of {cap}.",
+      "overCap": "Above the recovery cap of {cap}.",
+      "noSalary": "The recovery cap is checked once a salary is recorded.",
+      "blocked": "This loan type does not allow installments above the cap.",
+      "consent": "Signed consent",
+      "consentHint": "PDF or image of the employee's signed consent to the higher deduction.",
+      "send": "Send request",
+      "sending": "Sending…",
+      "submitted": "Request sent for approval",
+      "approved": "Request approved"
+    },
+    "detail": {
+      "amount": "Amount",
+      "approval": "Approval",
+      "period": "Month",
+      "seq": "No.",
+      "version": "Schedule",
+      "schedule": "Installments",
+      "repayments": "Repayments",
+      "changes": "Schedule changes",
+      "consent": "Signed consent",
+      "reasonValue": "Reason: {reason}",
+      "referenceValue": "Payment reference: {reference}",
+      "disburse": "Record payment",
+      "disburseTitle": "Record the loan payment",
+      "disburseHint": "Installments start in the first open payroll month.",
+      "reference": "Payment reference",
+      "referenceHint": "For example, the bank transfer number.",
+      "disbursed": "Payment recorded",
+      "saving": "Saving…",
+      "change": "Change schedule",
+      "changeTitle": "Change the schedule",
+      "changeHint": "Deferring moves the remaining installments one month later. Settling records the remaining balance as repaid.",
+      "changeKind": "Change",
+      "changeKinds": {
+        "defer": "Defer by one month",
+        "settle": "Settle the remaining balance"
+      },
+      "reason": "Reason",
+      "changeSend": "Send for approval",
+      "changeSent": "Change sent for approval",
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw this request?",
+      "withdrawBody": "The approval request is cancelled.",
+      "withdrawing": "Withdrawing…",
+      "withdrawn": "Request withdrawn",
+      "title": "Loan"
+    },
+    "types": {
+      "companies": "Company",
+      "actions": "Actions",
+      "active": "Active",
+      "inactive": "Off",
+      "activeLabel": "Active",
+      "add": "Add loan type",
+      "addTitle": "Add a loan type",
+      "create": "Add",
+      "created": "Loan type added",
+      "edit": "Edit",
+      "editTitle": "Edit {name}",
+      "empty": "No loan types yet",
+      "emptyBody": "Add a loan type so employees can request loans or advances.",
+      "noCompany": "No company to set up loans for",
+      "name": "Name",
+      "kind": "Kind",
+      "kinds": {
+        "loan": "Loan",
+        "advance": "Salary advance"
+      },
+      "capPolicy": "Above the recovery cap",
+      "capPolicyHint": "What happens when an installment is above the company's loan recovery cap.",
+      "capPolicies": {
+        "block": "Not allowed",
+        "allow_with_consent": "Allowed with signed consent"
+      },
+      "maxAmount": "Highest amount",
+      "optional": "Optional",
+      "maxSalaryMultiple": "Highest multiple of the monthly wage",
+      "multipleHint": "Optional. For example, 2 allows up to two months of fixed wage.",
+      "maxInstallments": "Most installments",
+      "maxConcurrent": "Open loans of this type per employee",
+      "minServiceMonths": "Months of service needed",
+      "rules": "Rules",
+      "rule": {
+        "installments": "Up to {count} installments",
+        "maxAmount": "Up to {amount}",
+        "multiple": "Up to {multiple} × monthly wage",
+        "concurrent": "{count} open at a time",
+        "service": "After {months} months of service"
+      },
+      "status": "Status",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Loan type saved",
+      "title": "Loan types"
     }
   }
 }

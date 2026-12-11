@@ -1,0 +1,210 @@
+// Loans and advances (Phase 11; MODULES K, CALCULATIONS §9, DATABASE §3.12).
+
+enum LoanKind {
+  loan
+  advance
+
+  @@map("loan_kind")
+}
+
+enum LoanCapPolicy {
+  /// An installment above the cap is refused (D59 preset).
+  block
+  /// Allowed with the employee's signed consent attached.
+  allow_with_consent
+
+  @@map("loan_cap_policy")
+}
+
+enum LoanStatus {
+  requested
+  approved
+  rejected
+  cancelled
+  /// Disbursed: installments are deducted in payroll.
+  active
+  settled
+
+  @@map("loan_status")
+}
+
+enum LoanInstallmentStatus {
+  due
+  deducted
+  settled
+
+  @@map("loan_installment_status")
+}
+
+enum LoanChangeKind {
+  /// Move the next unpaid installment and every later one by one period (MODULES K AC2).
+  defer
+  /// Pay off what is outstanding.
+  settle
+
+  @@map("loan_change_kind")
+}
+
+enum LoanChangeStatus {
+  pending
+  approved
+  rejected
+  cancelled
+
+  @@map("loan_change_status")
+}
+
+model LoanType {
+  tenantId          String        @map("tenant_id") @db.Uuid
+  id                String        @id @default(uuid(7)) @db.Uuid
+  companyId         String        @map("company_id") @db.Uuid
+  code              String
+  kind              LoanKind
+  nameAr            String        @map("name_ar")
+  nameEn            String        @map("name_en")
+  maxAmount         Decimal?      @map("max_amount") @db.Decimal(19, 4)
+  /// A multiple of the employee's monthly fixed gross.
+  maxSalaryMultiple Decimal?      @map("max_salary_multiple") @db.Decimal(6, 2)
+  maxInstallments   Int           @map("max_installments") @db.SmallInt
+  minServiceMonths  Int           @default(0) @map("min_service_months") @db.SmallInt
+  maxConcurrent     Int           @default(1) @map("max_concurrent") @db.SmallInt
+  capPolicy         LoanCapPolicy @default(block) @map("cap_policy")
+  active            Boolean       @default(true)
+  version           Int           @default(1)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy         String?       @map("created_by") @db.Uuid
+  updatedBy         String?       @map("updated_by") @db.Uuid
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  loans   Loan[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, code])
+  @@map("loan_type")
+}
+
+model Loan {
+  tenantId              String     @map("tenant_id") @db.Uuid
+  id                    String     @id @default(uuid(7)) @db.Uuid
+  employeeId            String     @map("employee_id") @db.Uuid
+  companyId             String     @map("company_id") @db.Uuid
+  loanTypeId            String     @map("loan_type_id") @db.Uuid
+  principal             Decimal    @db.Decimal(19, 4)
+  currency              String     @default("SAR") @db.Char(3)
+  installmentCount      Int        @map("installment_count") @db.SmallInt
+  /// The period of the first deduction, YYYY-MM.
+  firstPeriod           String     @map("first_period") @db.Char(7)
+  /// Above the installment cap (LN-02), allowed with the consent file.
+  overCap               Boolean    @default(false) @map("over_cap")
+  consentFileId         String?    @map("consent_file_id") @db.Uuid
+  reason                String?
+  status                LoanStatus @default(requested)
+  workflowInstanceId    String?    @map("workflow_instance_id") @db.Uuid
+  requestedBy           String?    @map("requested_by") @db.Uuid
+  decidedAt             DateTime?  @map("decided_at") @db.Timestamptz
+  disbursedAt           DateTime?  @map("disbursed_at") @db.Timestamptz
+  disbursedBy           String?    @map("disbursed_by") @db.Uuid
+  disbursementReference String?    @map("disbursement_reference")
+  settledAt             DateTime?  @map("settled_at") @db.Timestamptz
+  version               Int        @default(1)
+  createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant           Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  employee         Employee              @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  loanType         LoanType              @relation(fields: [tenantId, loanTypeId], references: [tenantId, id], onDelete: Restrict)
+  consentFile      FileObject?           @relation(fields: [tenantId, consentFileId], references: [tenantId, id], onDelete: Restrict)
+  scheduleVersions LoanScheduleVersion[]
+  installments     LoanInstallment[]
+  repayments       LoanRepayment[]
+  changes          LoanScheduleChange[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, employeeId])
+  @@map("loan")
+}
+
+/// The repayment schedule; a deferral or early settlement makes a new version (MODULES K).
+model LoanScheduleVersion {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Uuid
+  loanId    String   @map("loan_id") @db.Uuid
+  version   Int
+  reason    String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  createdBy String?  @map("created_by") @db.Uuid
+
+  loan         Loan              @relation(fields: [tenantId, loanId], references: [tenantId, id], onDelete: Restrict)
+  installments LoanInstallment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, loanId, version])
+  @@unique([tenantId, loanId], map: "loan_schedule_version_active", where: raw("active"))
+  @@map("loan_schedule_version")
+}
+
+model LoanInstallment {
+  tenantId              String                @map("tenant_id") @db.Uuid
+  id                    String                @id @default(uuid(7)) @db.Uuid
+  loanId                String                @map("loan_id") @db.Uuid
+  scheduleVersionId     String                @map("schedule_version_id") @db.Uuid
+  seq                   Int                   @db.SmallInt
+  /// YYYY-MM
+  period                String                @db.Char(7)
+  amount                Decimal               @db.Decimal(19, 4)
+  status                LoanInstallmentStatus @default(due)
+  /// The run-employee row of the locked run that deducted it.
+  deductedRunEmployeeId String?               @map("deducted_run_employee_id") @db.Uuid
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz
+
+  loan            Loan                @relation(fields: [tenantId, loanId], references: [tenantId, id], onDelete: Restrict)
+  scheduleVersion LoanScheduleVersion @relation(fields: [tenantId, scheduleVersionId], references: [tenantId, id], onDelete: Restrict)
+  deductedBy      PayrollRunEmployee? @relation(fields: [tenantId, deductedRunEmployeeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, scheduleVersionId, seq])
+  @@index([tenantId, period])
+  @@map("loan_installment")
+}
+
+/// An early or manual repayment outside payroll.
+model LoanRepayment {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Uuid
+  loanId    String   @map("loan_id") @db.Uuid
+  amount    Decimal  @db.Decimal(19, 4)
+  paidOn    DateTime @map("paid_on") @db.Date
+  reference String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  createdBy String?  @map("created_by") @db.Uuid
+
+  loan Loan @relation(fields: [tenantId, loanId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("loan_repayment")
+}
+
+/// A request to defer an installment or settle early, approved through the workflow.
+model LoanScheduleChange {
+  tenantId           String           @map("tenant_id") @db.Uuid
+  id                 String           @id @default(uuid(7)) @db.Uuid
+  loanId             String           @map("loan_id") @db.Uuid
+  kind               LoanChangeKind
+  reason             String
+  /// Settle: where the money came from.
+  reference          String?
+  status             LoanChangeStatus @default(pending)
+  workflowInstanceId String?          @map("workflow_instance_id") @db.Uuid
+  requestedBy        String?          @map("requested_by") @db.Uuid
+  decidedAt          DateTime?        @map("decided_at") @db.Timestamptz
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  loan Loan @relation(fields: [tenantId, loanId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, loanId], map: "loan_schedule_change_one_pending", where: raw("(status = 'pending'::loan_change_status)"))
+  @@map("loan_schedule_change")
+}

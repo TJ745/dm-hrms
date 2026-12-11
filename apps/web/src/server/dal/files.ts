@@ -14,7 +14,14 @@ import { assertStorageCapacity } from "./organization/companies";
  * daily cleanup.
  */
 export type FilePurpose =
-  "employee_photo" | "document" | "employee_import" | "attendance_correction" | "leave_attachment" | "leave_import";
+  | "employee_photo"
+  | "document"
+  | "employee_import"
+  | "attendance_correction"
+  | "leave_attachment"
+  | "leave_import"
+  | "loan_consent"
+  | "payroll_import";
 
 /** What the member is told when the bytes don't match what the file claims to be. */
 const MISMATCH: Record<FilePurpose, string> = {
@@ -24,6 +31,8 @@ const MISMATCH: Record<FilePurpose, string> = {
   attendance_correction: "errors.files.documentMismatch",
   leave_attachment: "errors.files.documentMismatch",
   leave_import: "errors.files.importMismatch",
+  loan_consent: "errors.files.documentMismatch",
+  payroll_import: "errors.files.importMismatch",
 };
 
 export async function createPendingFile(

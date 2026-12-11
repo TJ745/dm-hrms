@@ -133,7 +133,7 @@ The rules in §4.1 and §4.2 are in `packages/business-logic/src/attendance/`. T
   - A check-out belongs to yesterday when yesterday has an open check-in and is still within reach. For a day off, that means up to 06:00.
 - **Split shifts.** Punches go to the nearest segment, split at the midpoint of the gap between segments. Each segment has its own grace.
 - **Breaks.** A floating unpaid break is taken first from time already spent away between a check-out and a check-in. A fixed break is deducted only where it overlaps time worked. When the company punches breaks, the punched breaks beyond the paid allowance are deducted instead.
-- **Duplicates.** A punch of the same type within the company's duplicate window is ignored and not stored. The window's preset is 2 minutes (set in Phase 7), while MODULES G says 1.
+- **Duplicates.** A punch of the same type within the company's duplicate window is ignored and not stored. The window's preset is 2 minutes (D56).
 - **Geofence.** A device that doesn't report its accuracy, or reports a negative one, gets no allowance. Branches without an active geofence accept any location, and the location is still recorded. The employee's extra punch branches count too: the first fence the punch is inside wins.
 - **QR.** A token is valid in the window it was issued for and the next one, so with the 30-second preset a scan is good for 30–60 seconds. Each employee may use a station once per window.
 - **Payroll lock.** Days locked by payroll (Phase 11) are never recalculated. Corrections and manual punches on them are refused for now; payroll adjustments come with payroll.
@@ -314,6 +314,17 @@ Loan 5,000.00 in 3 installments → **1,666.67, 1,666.67, 1,666.66** (sum 5,000.
 
 #### `LN-02`: cap flag
 LOAN_CAP wage 8,000.00, so the 10% cap is 800.00. A requested installment of 1,000.00 → **flagged: above the cap**.
+
+### 9.1 As built in Phase 11 (approved 2026-12-11)
+The pure rules are in `packages/business-logic/src/payroll/` (calculation, social insurance, loan schedules, presets). The run engine, which loads a run's inputs and stores its results, is in `packages/attendance/src/payroll/`. `PAY-01`–`PAY-03`, `OT-01`, `SI-01`–`SI-04`, `LN-01` and `LN-02` pass as unit tests. `PAY-01` (with `OT-01`, `SI-01` and a 500.00 installment) also passes end to end through the engine, the approval and the lock. Where §7–§9 left something open, the code does this:
+- **Rounding.** Each line is rounded to 2 decimals, half up. Gross, deductions, net and the employer's cost are sums of the rounded lines.
+- **What a regular run pays.** Every employee who worked for the company on at least one day of the month. A salary that changes during the month is split into segments, and each segment is prorated with the company's method (calendar days or a 30-day month).
+- **What reduces pay.** Only attendance days that are closed and absent, and approved leave days that are unpaid or partly paid. Approved overtime counts only when it is to be paid. An off-cycle run pays only the inputs entered on it.
+- **Social insurance.** The member's first registration date chooses the rate cohort. Without one, the hire date is used. Exempt members contribute nothing. The contributory wage is the contractual amount of the `CONTRIBUTORY` components, held between the floor and the ceiling.
+- **Deduction cap.** A run employee whose deductions exceed the cap, or whose net is negative, is flagged. The run can't be submitted until each flag is corrected or a reason is recorded.
+- **Staleness.** A run remembers a digest of everything its calculation read. When a salary, an input, attendance, approved overtime or leave, an installment, an adjustment, the employment or the company's payroll settings change, the run must be calculated again before it is submitted, approved or locked.
+- **Loans.** The first installment is due in the first open payroll month on or after the requested month. Deferring moves every remaining installment one month later, in a new schedule version. Settling early records the remaining balance as repaid. The LN-02 cap is `loanRecoveryCapPercent` (preset 10%) of the `LOAN_CAP` wage on the day of the request.
+- **Reversal.** A reversal run holds the original's lines negated, so the two add up to zero. Locking it marks the original reversed. The original's installments become due again, its adjustments return to approved and the month's attendance unlocks. A new regular run for the month then replaces the original.
 
 ---
 

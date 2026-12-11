@@ -167,6 +167,18 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
   - The 9 new tables have forced row-level security (74 tenant tables in all).
   - The ledger can't be updated or deleted, and requests, balances and cancellations can't be deleted.
 
+
+**Added in Phase 11 (approved 2026-12-11):**
+- Unit: `packages/business-logic/test/payroll.test.ts`: `PAY-01`–`PAY-03`, `OT-01`, `SI-01`–`SI-04`, `LN-01`, `LN-02`; the 30-day method, a mid-month raise in segments, leavers and unpaid days outside employment, the cap and negative-net flags, off-cycle runs, the SI floor and exemption, installments adding up to the principal and deferral (MODULES K AC2).
+- `apps/web/test/integration/payroll.integration.test.ts`:
+  - **PAY-01 end to end:** salary, approved overtime, closed absences and a loan installment through the engine (as the worker's role), the finance approval and the lock; the payslip is published and the employee notified.
+  - **AC2:** locked results, payslips, installments and the month's inputs can't be changed through SQL as the web app's role; deletes aren't granted.
+  - **AC3:** a reversal run nets the original to zero, returns the installment and unlocks attendance; a new regular run replaces it.
+  - **Staleness:** an input or a new salary marks a calculated run stale; attendance closing after the calculation is caught on submit.
+  - **Loans:** `LN-01` scheduled from the first open month and deferred in a new version; `LN-02` blocked, or refused without consent.
+- `isolation.integration.test.ts`: every Phase 11 read and write called with tenant B's IDs returns `NOT_FOUND` and writes nothing (components, structures, SI rates, salaries, runs, inputs, adjustments, loan types and loans); payroll lists for a foreign company are empty.
+- `packages/database/test/rls.integration.test.ts`: the 21 new tables have forced row-level security (95 tenant tables in all).
+
 ---
 
 ## 5. Database integrity tests
@@ -231,6 +243,12 @@ Phase 10 changes and adds to `flows.spec.ts`:
 - The Arabic checks in the attendance and leave tests switch the owner's language cookie instead of signing in again: the owner's address would otherwise go past the sign-in limit (10 in 15 minutes) before the two-step test.
 
 Visual snapshots of key screens in RTL and LTR catch layout-direction regressions.
+
+
+Phase 11 adds to the leave test in `flows.spec.ts` (it reuses the owner's session, for the sign-in limit):
+- **Owner, in English:** sets the employee's salary on the standard structure, creates this month's run, has the worker calculate it and finds her in the register; submitting is refused because the owner is the only possible approver.
+- **Arabic:** the runs list and the components.
+- Axe checks on every page.
 
 ---
 

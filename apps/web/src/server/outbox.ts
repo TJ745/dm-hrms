@@ -21,6 +21,16 @@ export type OutboxEvent =
       /** Sessions were revoked for a tenant (or all tenants): disconnect the user's sockets. */
       type: "session.revoked";
       payload: { userId: string; tenantId: string | null };
+    }
+  | {
+      /** A payroll run was set to `calculating`: the worker calculates it (Phase 11). */
+      type: "payroll.calculate";
+      payload: { tenantId: string; runId: string };
+    }
+  | {
+      /** A payroll run was locked: the worker renders its payslip PDFs (Phase 11). */
+      type: "payroll.payslips";
+      payload: { tenantId: string; runId: string };
     };
 
 /**

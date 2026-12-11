@@ -174,6 +174,20 @@ Data export is not an action: it's a download route (§5.3), so the browser save
 
 The workflow applies approved requests and cancellations, so there are no approve actions here. A request's attachment opens from the approval through `attachmentLinkAction` (Phase 9). Overtime gains a `compensation` field (`pay` or `time_off`) on `requestOvertimeAction`, `submitOvertimeAction` and the self-service ones (D52).
 
+
+**As built in Phase 11 (approved 2026-12-11).** The built actions are in `apps/web/src/app/(tenant)/[tenantSlug]/payroll/actions.ts` and `…/loans/actions.ts`. They call the DAL in `apps/web/src/server/dal/payroll/` and `…/loans/`, which runs the permission, scope and plan checks (PERMISSIONS, Phase 11 note).
+
+| Where | Actions |
+|---|---|
+| Setup | `createComponentAction`, `updateComponentAction`, `createStructureAction`, `updateStructureAction`, `addSiVersionAction`, `addSiRateAction`, `endSiRateAction` (dates today or later) |
+| Employee pay | `setSalaryAction` (D58), `setSiMembershipAction` |
+| Inputs | `createInputAction`, `deleteInputAction`; Excel: `requestInputUploadAction`, `validateInputImportAction` (saves nothing), `commitInputImportAction` (all or nothing) |
+| Runs | `createRunAction`, `calculateRunAction` (queues `payroll.calculate`), `overrideRunEmployeeAction` (a reason for a flagged result), `submitRunAction`, `withdrawRunAction`, `lockRunAction`, `markRunPaidAction`, `reverseRunAction` |
+| Adjustments | `requestAdjustmentAction`, `withdrawAdjustmentAction` |
+| Loans | `createLoanTypeAction`, `updateLoanTypeAction`, `requestConsentUploadAction`, `requestLoanAction`, `withdrawLoanAction`, `disburseLoanAction`, `requestLoanChangeAction` |
+
+The workflow approves runs, adjustments, loans and schedule changes, so there are no approve actions here. Route handlers: `GET …/payroll/runs/{runId}/payment` (the payment CSV), `GET …/payroll/payslips/{payslipId}/pdf` (a short-lived link to the PDF), `GET …/payroll/inputs/template` (the Excel template), `GET …/loans/{loanId}/consent` (the consent file). Worker jobs from the outbox: `payroll.calculate` (the run engine) and `payroll.payslips` (the PDFs).
+
 ---
 
 ## 5. HTTP endpoints

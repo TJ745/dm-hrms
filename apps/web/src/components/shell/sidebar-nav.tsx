@@ -3,6 +3,7 @@
 import { cn } from "@dmhr/ui/lib/utils";
 import {
   ActivityIcon,
+  BanknoteIcon,
   BellIcon,
   CalendarClockIcon,
   CalendarRangeIcon,
@@ -13,6 +14,7 @@ import {
   CreditCardIcon,
   DownloadIcon,
   FileTextIcon,
+  HandCoinsIcon,
   HistoryIcon,
   HouseIcon,
   KeyRoundIcon,
@@ -55,6 +57,8 @@ const ICONS: Record<NavIcon, typeof HouseIcon> = {
   attendance: ClockIcon,
   shifts: CalendarClockIcon,
   leave: CalendarRangeIcon,
+  payroll: BanknoteIcon,
+  loans: HandCoinsIcon,
   me: UserRoundIcon,
 };
 

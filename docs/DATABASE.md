@@ -391,6 +391,17 @@ The "own reporting line" (manager) and "self" (employee) scopes are **implicit**
 
 Background job tables belong to **pg-boss**, in its own `pgboss` schema, owned by `dmhr_jobs`.
 
+
+**As built in Phase 11** (migration `20261210000000_payroll_loans`; 21 tenant tables, 95 in all):
+
+- **Setup:** `salary_component` (kind, nature, the six wage-base flags, prorate, payslip order; `preset_code` for presets; a CHECK keeps the flags on fixed earnings only), `salary_structure` and `salary_structure_line` (amount, or a percentage of another component), `si_scheme` with `si_scheme_version` (dated floor, ceiling, proration) and `si_rate` (branch, nationality group, cohort dates, employee and employer rates, dated). Components aren't versioned: runs snapshot the rules they used.
+- **Salaries:** `employee_salary` (dated, `effective_to` exclusive, a reason, an optional structure) and `employee_salary_line`. Only `effective_to` can be updated. Employees gain `si_exempt` (`si_registered_on` already existed).
+- **Periods and inputs:** `payroll_period` (one per company and month, created on first use under an advisory lock), `payroll_input` (an amount per employee and component; `run_id` for off-cycle inputs), `payroll_adjustment` (target period, origin run, applied run, workflow).
+- **Runs:** `payroll_run` (type, status, `calc_version`, progress, totals, the inputs digest `fingerprint`, `rules_snapshot`, workflow, lock and paid stamps; `reverses_run_id` and `replaces_run_id`). Partial unique indexes: one regular run per period that isn't reversed, and one reversal per run. `payroll_run_employee` holds each employee's results per `calc_version`, with flags, the override reason and an inputs snapshot. `payslip_line` holds the lines with their traces. `payslip` links an employee's locked result to its PDF (`file_object`, purpose `payslip`), publication and first view.
+- **Loans:** `loan_type` (limits and cap policy), `loan` (status, over-cap flag, consent file, disbursement), `loan_schedule_version` (one active per loan, partial unique index), `loan_installment` (period, amount, status, the run employee that deducted it), `loan_repayment` (early settlement) and `loan_schedule_change` (defer or settle; one pending per loan).
+- **Immutability triggers** (ARCHITECTURE §25 #3): `payroll_run_guard`, `payroll_result_guard` (run employees and payslip lines), `payslip_guard`, `loan_installment_guard` and `payroll_input_guard`. The web app's role can't delete runs, results, payslips or installments, and the worker's role can only insert results and update runs and payslips.
+- Presets (components, the standard structure, Saudi social insurance) are created with each company, and by the migration for existing companies.
+
 ---
 
 ## 4. Key relationships (detail)

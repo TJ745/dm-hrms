@@ -370,6 +370,9 @@ export type EmployeeDetail = {
     leave: boolean;
     leaveRequest: boolean;
     leaveAdjust: boolean;
+    /** Phase 11: the pay tab (salary or payslips) and the loans tab. */
+    pay: boolean;
+    loans: boolean;
   };
 };
 
@@ -542,6 +545,11 @@ export async function getEmployee(db: DbClient, ctx: TenantContext, employeeId: 
         found.status !== "exited" &&
         (level === "self" ? allows(ctx, "self.leave.request") : may(ctx, "leave.request.onbehalf", target)),
       leaveAdjust: moduleEnabled(ctx.access, "leave.view") && may(ctx, "leave.balance.adjust", target),
+      pay:
+        moduleEnabled(ctx.access, "payroll.view") &&
+        (may(ctx, "employee.salary.view", target) || may(ctx, "payroll.view", target)),
+      loans:
+        moduleEnabled(ctx.access, "loan.view") && (may(ctx, "loan.view", target) || may(ctx, "loan.manage", target)),
     },
   };
 }

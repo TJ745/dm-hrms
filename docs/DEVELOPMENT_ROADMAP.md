@@ -21,7 +21,8 @@
 | 8 | Employee and document management | ✅ Approved 2026-12-09 |
 | 9 | Attendance and shift management | ✅ Approved 2026-12-09 |
 | 10 | Leave management | ✅ Approved 2026-12-10 |
-| 11–18 | — | ⏳ Not started |
+| 11 | Payroll, loans and advances | ✅ Approved 2026-12-11 |
+| 12–18 | — | ⏳ Not started |
 
 ## Phases
 

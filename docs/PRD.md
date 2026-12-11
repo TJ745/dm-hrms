@@ -379,6 +379,11 @@ The owner approved every proposed default on 2026-12-08. For Q1–Q5 the default
 | D53 | **Cancelling leave:** a pending request is withdrawn at once. Approved leave that hasn't started is cancelled through a leave-cancellation request approved by the manager, and the days return on approval. Once leave has started, HR cuts it short or cancels it directly, with a reason. | 2026-12-09 |
 | D54 | **Preset leave types:** every Saudi preset is created for each company with the values in CALCULATIONS §10, marked "to be confirmed". Iddah leave is created inactive, with no duration, until HR sets one; paternity leave is 3 days. HR can edit any preset. | 2026-12-09 |
 | D55 | **Balance checked for a request:** the balance projected to the leave's start date, so days that will have accrued by then (within the leave year) can be booked ahead. A leave type can still forbid requests in advance. | 2026-12-09 |
+| D56 | **Duplicate-punch window preset:** 2 minutes. A punch of the same type within 2 minutes of the last one is ignored; each company can change it (0–60 minutes, 0 turns it off). | 2026-12-10 |
+| D57 | **Payroll run approval:** the payroll officer calculates and submits a run; the company's Finance Approver approves it through the workflow (account owners as fallback); then a holder of `payroll.run.lock` locks it. | 2026-12-10 |
+| D58 | **Salary records:** a holder of `employee.salary.manage` records a dated salary (structure and amounts) with a reason, directly, without approval. Every change is audited, and a change that affects an open run marks it stale. | 2026-12-10 |
+| D59 | **Loans and advances:** approved by the manager, then the Finance Approver (HR as fallback). An installment above the cap (LN-02) is refused by preset; a loan type can instead allow it with the employee's documented consent. | 2026-12-10 |
+| D60 | **Payroll reports in Phase 11:** each run's register, totals by component, social-insurance totals, comparison with the previous period and the net-pay payment export. The cross-period payroll reports with filters and Excel/PDF exports come with Module Q in Phase 16. | 2026-12-10 |
 
 ---
 

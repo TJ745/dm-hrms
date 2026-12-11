@@ -18,6 +18,40 @@ import {
   rehireInput,
 } from "@dmhr/validation";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
+import {
+  disburseLoan,
+  getLoan,
+  listLoans,
+  requestLoan,
+  requestLoanChange,
+  withdrawLoan,
+} from "@/server/dal/loans/loans";
+import { createLoanType, listLoanTypes, updateLoanType } from "@/server/dal/loans/types";
+import { requestAdjustment } from "@/server/dal/payroll/adjustments";
+import { createInput, listInputs } from "@/server/dal/payroll/inputs";
+import {
+  createRun,
+  getRun,
+  getRunEmployee,
+  listRuns,
+  lockRun,
+  overrideRunEmployee,
+  paymentExport,
+  requestCalculation,
+  reverseRun,
+  submitRun,
+  withdrawRun,
+} from "@/server/dal/payroll/runs";
+import { getEmployeePay, setSalary, setSiMembership } from "@/server/dal/payroll/salary";
+import {
+  addSiRate,
+  endSiRate,
+  getSiScheme,
+  listComponents,
+  listStructures,
+  updateComponent,
+  updateStructure,
+} from "@/server/dal/payroll/setup";
 import type { TenantContext } from "@/server/context";
 import {
   getMember,
@@ -263,6 +297,14 @@ type Foreign = {
   leavePolicyVersionId: string;
   leaveAssignmentId: string;
   leaveRequestId: string;
+  // Phase 11: payroll and loans.
+  componentId: string;
+  structureId: string;
+  siSchemeId: string;
+  siRateId: string;
+  runId: string;
+  loanTypeId: string;
+  loanId: string;
 };
 
 /** Tenant A's own company and department, for operations that mix in one foreign ID. */
@@ -655,6 +697,49 @@ beforeAll(async () => {
     attachmentFileId: null,
   });
 
+  // Tenant B's payroll (Phase 11): the preset components, structure and social insurance, a
+  // salary, a draft run, a loan type and a pending loan.
+  const componentsB = await listComponents(db(), ctxB, companyId);
+  const basicB = componentsB.find((c) => c.code === "BASIC")!;
+  const structureId = (await listStructures(db(), ctxB, companyId)).find((x) => x.code === "STANDARD")!.id;
+  const schemeB = (await getSiScheme(db(), ctxB, companyId))!;
+  const siRateId = schemeB.rates[0]!.id;
+  await setSalary(db(), ctxB, {
+    employeeId,
+    effectiveFrom: addDays(today(), -30),
+    structureId,
+    reason: "Contract",
+    lines: [{ componentId: basicB.id, amount: "10000" }],
+  } as never);
+  const { id: runId } = await createRun(db(), ctxB, {
+    companyId,
+    period: today().slice(0, 7),
+    type: "regular",
+    note: null,
+  });
+  const { id: payLoanTypeId } = await createLoanType(db(), ctxB, {
+    companyId,
+    code: "PERSONAL",
+    kind: "loan",
+    nameAr: "قرض",
+    nameEn: "Personal",
+    maxAmount: null,
+    maxSalaryMultiple: null,
+    maxInstallments: 12,
+    minServiceMonths: 0,
+    maxConcurrent: 1,
+    capPolicy: "block",
+  } as never);
+  const { loanId } = await requestLoan(db(), ctxB, {
+    employeeId,
+    loanTypeId: payLoanTypeId,
+    principal: "1000",
+    installmentCount: 2,
+    firstPeriod: today().slice(0, 7),
+    reason: null,
+    consentFileId: null,
+  } as never);
+
   ownShiftA = (
     await createShift(db(), ctxA, {
       companyId: ownCompanyA,
@@ -668,6 +753,13 @@ beforeAll(async () => {
   ).id;
 
   foreign = {
+    componentId: basicB.id,
+    structureId,
+    siSchemeId: schemeB.id,
+    siRateId,
+    runId,
+    loanTypeId: payLoanTypeId,
+    loanId,
     leaveTypeId,
     leavePolicyId,
     leavePolicyVersionId,
@@ -1641,6 +1733,153 @@ const OPERATIONS: [string, (ctx: TenantContext, f: Foreign) => Promise<unknown>]
     "instanceAttachmentLink",
     (ctx, f) => instanceAttachmentLink(db(), ctx, { instanceId: f.instanceId, disposition: "inline" }),
   ],
+  // Phase 11: payroll and loans.
+  ["listComponents: foreign company", (ctx, f) => listComponents(db(), ctx, f.companyId)],
+  ["listStructures: foreign company", (ctx, f) => listStructures(db(), ctx, f.companyId)],
+  ["getSiScheme: foreign company", (ctx, f) => getSiScheme(db(), ctx, f.companyId)],
+  [
+    "updateComponent",
+    (ctx, f) =>
+      updateComponent(db(), ctx, {
+        componentId: f.componentId,
+        expectedVersion: 1,
+        nameAr: "س",
+        nameEn: "Hijacked",
+        nature: "fixed",
+        inBasic: true,
+        inFixedGross: true,
+        inContributory: true,
+        inEos: true,
+        inEncashment: true,
+        inLoanCap: true,
+        prorate: true,
+        payslipOrder: 1,
+        active: false,
+      } as never),
+  ],
+  [
+    "updateStructure",
+    (ctx, f) =>
+      updateStructure(db(), ctx, {
+        structureId: f.structureId,
+        expectedVersion: 1,
+        nameAr: "س",
+        nameEn: "Hijacked",
+        active: false,
+        lines: [{ componentId: f.componentId, calc: "amount", percent: null, ofComponentId: null }],
+      } as never),
+  ],
+  [
+    "addSiRate: foreign scheme",
+    (ctx, f) =>
+      addSiRate(db(), ctx, {
+        schemeId: f.siSchemeId,
+        branchCode: "x",
+        nationalityGroup: "any",
+        cohortFrom: null,
+        cohortTo: null,
+        employeeRate: "1",
+        employerRate: "1",
+        effectiveFrom: today(),
+      } as never),
+  ],
+  ["endSiRate", (ctx, f) => endSiRate(db(), ctx, { rateId: f.siRateId, effectiveTo: today() })],
+  ["getEmployeePay", (ctx, f) => getEmployeePay(db(), ctx, f.employeeId)],
+  [
+    "setSalary: foreign employee",
+    (ctx, f) =>
+      setSalary(db(), ctx, {
+        employeeId: f.employeeId,
+        effectiveFrom: addDays(today(), 1),
+        structureId: null,
+        reason: "x",
+        lines: [{ componentId: f.componentId, amount: "1" }],
+      } as never),
+  ],
+  [
+    "setSiMembership: foreign employee",
+    (ctx, f) => setSiMembership(db(), ctx, { employeeId: f.employeeId, siRegisteredOn: null, siExempt: true }),
+  ],
+  [
+    "createRun: foreign company",
+    (ctx, f) =>
+      createRun(db(), ctx, { companyId: f.companyId, period: today().slice(0, 7), type: "off_cycle", note: null }),
+  ],
+  ["getRun", (ctx, f) => getRun(db(), ctx, f.runId)],
+  ["getRunEmployee", (ctx, f) => getRunEmployee(db(), ctx, f.runId, f.employeeId)],
+  ["requestCalculation", (ctx, f) => requestCalculation(db(), ctx, f.runId)],
+  ["submitRun", (ctx, f) => submitRun(db(), ctx, f.runId)],
+  ["withdrawRun", (ctx, f) => withdrawRun(db(), ctx, f.runId)],
+  ["lockRun", (ctx, f) => lockRun(db(), ctx, f.runId)],
+  ["reverseRun", (ctx, f) => reverseRun(db(), ctx, { runId: f.runId, reason: "x" })],
+  [
+    "overrideRunEmployee",
+    (ctx, f) => overrideRunEmployee(db(), ctx, { runId: f.runId, employeeId: f.employeeId, reason: "x" }),
+  ],
+  ["paymentExport", (ctx, f) => paymentExport(db(), ctx, f.runId)],
+  [
+    "createInput: foreign company",
+    (ctx, f) =>
+      createInput(db(), ctx, {
+        companyId: f.companyId,
+        period: today().slice(0, 7),
+        employeeId: f.employeeId,
+        componentId: f.componentId,
+        amount: "1",
+        note: null,
+        runId: null,
+      } as never),
+  ],
+  [
+    "requestAdjustment: foreign employee",
+    (ctx, f) =>
+      requestAdjustment(db(), ctx, {
+        employeeId: f.employeeId,
+        componentId: f.componentId,
+        period: today().slice(0, 7),
+        amount: "1",
+        reason: "x",
+        originRunId: null,
+      } as never),
+  ],
+  [
+    "updateLoanType",
+    (ctx, f) =>
+      updateLoanType(db(), ctx, {
+        loanTypeId: f.loanTypeId,
+        expectedVersion: 1,
+        active: false,
+        nameAr: "س",
+        nameEn: "Hijacked",
+        maxAmount: null,
+        maxSalaryMultiple: null,
+        maxInstallments: 1,
+        minServiceMonths: 0,
+        maxConcurrent: 1,
+        capPolicy: "block",
+      } as never),
+  ],
+  [
+    "requestLoan: foreign employee",
+    (ctx, f) =>
+      requestLoan(db(), ctx, {
+        employeeId: f.employeeId,
+        loanTypeId: f.loanTypeId,
+        principal: "100",
+        installmentCount: 1,
+        firstPeriod: today().slice(0, 7),
+        reason: null,
+        consentFileId: null,
+      } as never),
+  ],
+  ["getLoan", (ctx, f) => getLoan(db(), ctx, f.loanId)],
+  ["withdrawLoan", (ctx, f) => withdrawLoan(db(), ctx, f.loanId)],
+  ["disburseLoan", (ctx, f) => disburseLoan(db(), ctx, { loanId: f.loanId, reference: null })],
+  [
+    "requestLoanChange",
+    (ctx, f) =>
+      requestLoanChange(db(), ctx, { loanId: f.loanId, kind: "settle", reason: "x", reference: null } as never),
+  ],
 ];
 
 describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
@@ -1713,6 +1952,18 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
       expect(leave.status).toBe("pending");
       expect(await tx.leaveCancellation.count({ where: { requestId: foreign.leaveRequestId } })).toBe(0);
       expect(await tx.leaveLedgerEntry.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
+      const component = await tx.salaryComponent.findUniqueOrThrow({ where: { id: foreign.componentId } });
+      expect(component).toMatchObject({ nameEn: "Basic salary", active: true, version: 1 });
+      const run = await tx.payrollRun.findUniqueOrThrow({ where: { id: foreign.runId } });
+      expect(run.status).toBe("draft");
+      expect(await tx.payrollRun.count({ where: { reversesRunId: foreign.runId } })).toBe(0);
+      expect(await tx.employeeSalary.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
+      expect(await tx.payrollInput.count({ where: { employeeId: foreign.employeeId } })).toBe(0);
+      const loanType = await tx.loanType.findUniqueOrThrow({ where: { id: foreign.loanTypeId } });
+      expect(loanType).toMatchObject({ nameEn: "Personal", active: true });
+      const loan = await tx.loan.findUniqueOrThrow({ where: { id: foreign.loanId } });
+      expect(loan.status).toBe("requested");
+      expect(await tx.loan.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
     });
   });
 
@@ -1746,6 +1997,15 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
     const month = addDays(today(), 20).slice(0, 7);
     const cal = await leaveCalendar(db(), ctxA, { month });
     expect(cal.entries.map((e) => e.requestId)).not.toContain(foreign.leaveRequestId);
+    // Payroll lists filter by company: a foreign company's ID lists nothing.
+    expect((await listRuns(db(), ctxA, { companyId: foreign.companyId, page: 1 })).rows).toEqual([]);
+    expect((await listRuns(db(), ctxA, { companyId: ownCompanyA, page: 1 })).rows.map((r) => r.id)).not.toContain(
+      foreign.runId,
+    );
+    expect(await listInputs(db(), ctxA, { companyId: foreign.companyId, period: today().slice(0, 7) })).toEqual([]);
+    expect(await listLoanTypes(db(), ctxA, foreign.companyId)).toEqual([]);
+    const loans = await listLoans(db(), ctxA, { page: 1, status: null });
+    expect(loans.rows.map((r) => r.id)).not.toContain(foreign.loanId);
     const log = await listAuditLog(db(), ctxA, { page: 1 });
     expect(log.items.every((e) => e.entityId !== foreign.instanceId)).toBe(true);
   });
