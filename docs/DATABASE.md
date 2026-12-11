@@ -354,6 +354,14 @@ The "own reporting line" (manager) and "self" (employee) scopes are **implicit**
 | `final_settlement` (v) | employee_id, period_id, rule_set_version_id, service_years, service_y/m/d, excluded_days, eos_wage, exit snapshot jsonb, status (`draft`, `calculated`, `approved`, `locked`, `paid`, `reversed`), reverses_settlement_id, total, statement_file_id, workflow_instance_id, locked_at | One non-reversed settlement per employment period (partial unique) |
 | `settlement_line` | settlement_id, kind (`unpaid_salary`, `eos`, `leave_encashment`, `notice_compensation`, `loan_recovery`, `manual_earning`, `manual_deduction`), amount, inputs jsonb, override_reason, overridden_by | Immutable once locked (trigger) |
 
+**As built in Phase 12** (migration `20261211000000_settlements`; 4 tenant tables, 99 in all):
+
+- `eos_rule_set` (company, names, `source_preset_code`, active; one active per company, partial unique) and `eos_rule_set_version` (effective_from, tiers and exit factors as jsonb, the unpaid-leave threshold, notice days for the employee and the employer; only inserted).
+- `final_settlement`: status `calculated`, `in_review`, `approved`, `locked`, `paid`, `reversed` (no `draft`: a settlement is created calculated). Instead of `reverses_settlement_id`, a reversed settlement keeps `reversed_at/by` and `reversal_reason`, and a new one is created. It adds `art87`/`art87_reason`, `salary_from`/`salary_to` (the months it pays, D61), the submission, approval, lock and payment stamps, `paid_on` and `payment_reference`. One non-reversed settlement per employment period (partial unique).
+- `settlement_line` adds `position`, `description` (manual lines), `calculated_amount` and `overridden_at`. CHECKs: an overridden amount has a reason; manual lines have a description, earnings positive and deductions negative.
+- Triggers `final_settlement_guard` and `settlement_line_guard` (ARCHITECTURE §26 #8). `file_purpose` gains `settlement_statement`. The worker's role reads rule sets, lines and periods, and may only set the statement file.
+- The migration creates the Saudi preset rule set for existing companies; new companies get it on creation.
+
 ### 3.14 Workflow (class T)
 | Table | Key columns | Constraints and notes |
 |---|---|---|

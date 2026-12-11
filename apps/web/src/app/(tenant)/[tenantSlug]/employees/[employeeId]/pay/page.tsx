@@ -3,12 +3,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { EmptyState } from "@/components/page-header";
-import { allows } from "@/server/context";
+import { allows, usable } from "@/server/context";
 import { todayOf } from "@/server/dal/employees/access";
 import { listEmployeePayslips } from "@/server/dal/payroll/payslips";
 import { getEmployeePay } from "@/server/dal/payroll/salary";
 import { listComponents, listStructures } from "@/server/dal/payroll/setup";
+import { provisionPreview } from "@/server/dal/settlements/settlements";
 import { appDb } from "@/server/db";
+import { DomainError } from "@/server/result";
 import { getFormatter } from "@/server/format";
 import { pageRead } from "@/server/tenant-context";
 import { PayslipTable } from "../../../payroll/payslip-table";
@@ -43,6 +45,14 @@ export default async function EmployeePayPage({ params }: PageProps<"/[tenantSlu
       ])
     : [[], []];
   const payslips = pay.canViewPayslips ? await pageRead(listEmployeePayslips(db, ctx, employee.id)) : [];
+  // "If this employee left today" (MODULES L), for settlement viewers whose scope covers them.
+  const provision = usable(ctx, "settlement.view")
+    ? await provisionPreview(db, ctx, employee.id).catch((error: unknown) => {
+        if (error instanceof DomainError) return null;
+        throw error;
+      })
+    : null;
+  const tp = await getTranslations("settlements.provision");
   const name = (c: { nameAr: string; nameEn: string; code: string }) => `${ar ? c.nameAr : c.nameEn} (${c.code})`;
   const current = pay.salaries.find((s) => s.effectiveTo === null || s.effectiveTo > today) ?? null;
   return (
@@ -131,6 +141,38 @@ export default async function EmployeePayPage({ params }: PageProps<"/[tenantSlu
             </section>
           ) : null}
         </>
+      ) : null}
+      {provision ? (
+        <section aria-labelledby="provision" className="flex flex-col gap-3">
+          <h2 id="provision" className="text-h3 font-semibold">
+            {tp("title")}
+          </h2>
+          <p className="text-muted-foreground">
+            {tp("hint", { date: f.date(new Date(`${provision.asOf}T12:00:00Z`)) })}
+          </p>
+          <dl className="grid gap-3 sm:grid-cols-4">
+            {(
+              [
+                [
+                  "service",
+                  tp("serviceValue", {
+                    years: f.number(provision.service.years),
+                    months: f.number(provision.service.months),
+                    days: f.number(provision.service.days),
+                  }),
+                ],
+                ["wage", f.money(provision.wage)],
+                ["award", f.money(provision.award)],
+                ["resignation", f.money(provision.resignation)],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k} className="rounded-lg border bg-card p-3">
+                <dt className="text-caption text-muted-foreground">{tp(k)}</dt>
+                <dd className="font-semibold tabular">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       ) : null}
       {pay.canViewPayslips ? (
         <section aria-labelledby="payslips" className="flex flex-col gap-3">

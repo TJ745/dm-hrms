@@ -102,7 +102,10 @@ function employedRange(
   return from && to ? { from, to } : null;
 }
 
-/** Employees a regular run pays: anyone who worked for the company on a day of the period. */
+/**
+ * Employees a regular run pays: anyone who worked for the company on a day of the period, except
+ * those whose final settlement pays this month's salary instead (D61).
+ */
 export async function regularRunEmployees(tx: Tx, run: RunHeader): Promise<string[]> {
   const rows = await tx.employmentRecord.findMany({
     where: { tenantId: run.tenantId, companyId: run.companyId, effectiveFrom: { lte: day(run.period.end) } },
@@ -111,8 +114,22 @@ export async function regularRunEmployees(tx: Tx, run: RunHeader): Promise<strin
   });
   const ids = rows.map((r) => r.employeeId);
   if (ids.length === 0) return [];
-  const facts = await loadEmployment(tx, run.tenantId, ids, run.period);
+  const [facts, settled] = await Promise.all([
+    loadEmployment(tx, run.tenantId, ids, run.period),
+    tx.finalSettlement.findMany({
+      where: {
+        tenantId: run.tenantId,
+        employeeId: { in: ids },
+        status: { not: "reversed" },
+        salaryFrom: { lte: day(run.period.start) },
+        salaryTo: { gte: day(run.period.start) },
+      },
+      select: { employeeId: true },
+    }),
+  ]);
+  const paidBySettlement = new Set(settled.map((s) => s.employeeId));
   return ids
+    .filter((id) => !paidBySettlement.has(id))
     .filter((id) => {
       const f = facts.get(id);
       return f ? employedRange(run.period, f.employment, f.positions, run.companyId) !== null : false;
@@ -265,8 +282,17 @@ export type EmployeeResult = {
   snapshot: Record<string, unknown>;
 };
 
-/** Calculates a batch of employees (pure calculation over loaded inputs; nothing is written). */
-export async function calculateEmployees(tx: Tx, ctx: RunContext, employeeIds: string[]): Promise<EmployeeResult[]> {
+/**
+ * Calculates a batch of employees (pure calculation over loaded inputs; nothing is written). A
+ * final settlement calculates the leaver's last months without loan installments: it recovers
+ * the whole loan balance on its own line (CALCULATIONS §11.2).
+ */
+export async function calculateEmployees(
+  tx: Tx,
+  ctx: RunContext,
+  employeeIds: string[],
+  opts: { installments?: boolean } = {},
+): Promise<EmployeeResult[]> {
   if (employeeIds.length === 0) return [];
   const { run, settings } = ctx;
   const { tenantId } = run;
@@ -350,7 +376,7 @@ export async function calculateEmployees(tx: Tx, ctx: RunContext, employeeIds: s
             select: { id: true, employeeId: true, componentId: true, amount: true, reason: true },
           })
         : [],
-      offCycle
+      offCycle || opts.installments === false
         ? []
         : tx.loanInstallment.findMany({
             where: {

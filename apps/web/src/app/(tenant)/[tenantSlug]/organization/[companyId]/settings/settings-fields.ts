@@ -27,6 +27,7 @@ export const SETTINGS_FIELDS: Record<SettingsArea, Spec[]> = {
     { key: "overtimeRestDayMultiplier", kind: "number", step: "0.05", optional: true },
     { key: "timeOffInLieuAllowed", kind: "flag" },
     { key: "payslipPublish", kind: "enum", options: ["ON_LOCK", "ON_PAID"] },
+    { key: "exitedAccessDays", kind: "number" },
   ],
   attendance: [
     { key: "allowedMethods", kind: "multi", options: ["web", "mobile_gps", "qr_kiosk"] },

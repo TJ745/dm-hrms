@@ -1,5 +1,7 @@
 import "server-only";
+import { payrollSettingsOn } from "@dmhr/attendance";
 import { pastAbsoluteLimit, revokedForTenant } from "@dmhr/auth";
+import { addDays, localDate } from "@dmhr/business-logic";
 import { type Entitlements, loadEntitlements } from "@dmhr/billing";
 import { type DbClient, type TenantStatus, type Tx, setTenant, withTenant, withUser } from "@dmhr/database";
 import {
@@ -120,6 +122,8 @@ export async function resolveTenantContext(db: DbClient, input: ResolveInput): P
       });
     } else {
       access = await loadAccess(tx, membership.id, membership.employeeId, enabledModules);
+      if (membership.employeeId && !access.isOwner)
+        access = limitExited(access, await exitedAccess(tx, tenant.id, membership.employeeId, now()));
     }
     const restricted = tenant.status === "suspended" || tenant.status === "cancelled";
     if (restricted && !access.isOwner) {
@@ -181,6 +185,54 @@ export async function resolveTenantContext(db: DbClient, input: ResolveInput): P
     };
     return { kind: "ok", ctx } as const;
   });
+}
+
+/** What an employee who has left keeps (MODULES L): payslips and settlement documents. */
+const EXITED_ALLOWED: ReadonlySet<PermissionCode> = new Set(["self.payslip.view"]);
+
+/**
+ * An exited employee's self-service (MODULES L): payslips and settlement documents for the
+ * company's `exitedAccessDays` after the exit date (preset 90), then nothing. Null: not exited.
+ */
+export async function exitedAccess(
+  tx: Tx,
+  tenantId: string,
+  employeeId: string,
+  now: Date,
+): Promise<"documents" | "none" | null> {
+  const employee = await tx.employee.findFirst({
+    where: { tenantId, id: employeeId },
+    select: { status: true, deletedAt: true },
+  });
+  if (!employee || employee.deletedAt || employee.status !== "exited") return null;
+  const [period, record] = await Promise.all([
+    tx.employmentPeriod.findFirst({
+      where: { tenantId, employeeId },
+      orderBy: { hireDate: "desc" },
+      select: { exitDate: true },
+    }),
+    tx.employmentRecord.findFirst({
+      where: { tenantId, employeeId },
+      orderBy: { effectiveFrom: "desc" },
+      select: { companyId: true },
+    }),
+  ]);
+  if (!period?.exitDate || !record) return "none";
+  const exitDate = period.exitDate.toISOString().slice(0, 10);
+  const settings = await payrollSettingsOn(tx, tenantId, record.companyId, exitDate);
+  const today = localDate(now, "Asia/Riyadh");
+  return today <= addDays(exitDate, settings.exitedAccessDays) ? "documents" : "none";
+}
+
+export function limitExited(access: Access, limit: "documents" | "none" | null): Access {
+  if (limit === null) return access;
+  return {
+    ...access,
+    grants: access.grants.map((g) => ({
+      scope: g.scope,
+      permissions: new Set(limit === "documents" ? [...g.permissions].filter((c) => EXITED_ALLOWED.has(c)) : []),
+    })),
+  };
 }
 
 /** core plus the plan's features (with overrides). No subscription row: core only. */

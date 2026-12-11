@@ -249,6 +249,25 @@ import {
   publishDefinition,
   submit,
 } from "./fixtures";
+import { activateRuleSet, addRuleVersion, copyRuleSet, listRuleSets } from "@/server/dal/settlements/rules";
+import {
+  addManualLine,
+  createSettlement,
+  getSettlement,
+  liabilityReport,
+  listLeavers,
+  listSettlements,
+  lockSettlement,
+  markSettlementPaid,
+  overrideLine,
+  provisionPreview,
+  recalculateSettlement,
+  removeManualLine,
+  reverseSettlement,
+  statementLink,
+  submitSettlement,
+  withdrawSettlement,
+} from "@/server/dal/settlements/settlements";
 
 type Foreign = {
   membershipId: string;
@@ -305,6 +324,10 @@ type Foreign = {
   runId: string;
   loanTypeId: string;
   loanId: string;
+  // Phase 12: final settlement.
+  ruleSetId: string;
+  settlementId: string;
+  settlementLineId: string;
 };
 
 /** Tenant A's own company and department, for operations that mix in one foreign ID. */
@@ -740,6 +763,44 @@ beforeAll(async () => {
     consentFileId: null,
   } as never);
 
+  // Tenant B's final settlement (Phase 12), written directly with one line: the preset rules.
+  const settled = await withTenant(db(), { tenantId: B.tenantId, userId: B.owner.id }, async (tx) => {
+    const period = await tx.employmentPeriod.findFirstOrThrow({ where: { tenantId: B.tenantId, employeeId } });
+    const set = await tx.eosRuleSet.findFirstOrThrow({
+      where: { tenantId: B.tenantId, companyId },
+      include: { versions: true },
+    });
+    const settlement = await tx.finalSettlement.create({
+      data: {
+        tenantId: B.tenantId,
+        companyId,
+        employeeId,
+        periodId: period.id,
+        ruleSetVersionId: set.versions[0]!.id,
+        serviceYears: "1",
+        serviceY: 1,
+        serviceM: 0,
+        serviceD: 0,
+        eosWage: "12500",
+        exitSnapshot: {},
+        total: "6250",
+        calculatedAt: new Date(),
+      },
+    });
+    const line = await tx.settlementLine.create({
+      data: {
+        tenantId: B.tenantId,
+        settlementId: settlement.id,
+        kind: "eos",
+        position: 1,
+        calculatedAmount: "6250",
+        amount: "6250",
+        inputs: {},
+      },
+    });
+    return { ruleSetId: set.id, settlementId: settlement.id, settlementLineId: line.id };
+  });
+
   ownShiftA = (
     await createShift(db(), ctxA, {
       companyId: ownCompanyA,
@@ -760,6 +821,7 @@ beforeAll(async () => {
     runId,
     loanTypeId: payLoanTypeId,
     loanId,
+    ...settled,
     leaveTypeId,
     leavePolicyId,
     leavePolicyVersionId,
@@ -1880,6 +1942,47 @@ const OPERATIONS: [string, (ctx: TenantContext, f: Foreign) => Promise<unknown>]
     (ctx, f) =>
       requestLoanChange(db(), ctx, { loanId: f.loanId, kind: "settle", reason: "x", reference: null } as never),
   ],
+  // Phase 12: final settlement.
+  [
+    "createSettlement: foreign employee",
+    (ctx, f) => createSettlement(db(), ctx, { employeeId: f.employeeId, art87: false, art87Reason: null }),
+  ],
+  ["getSettlement", (ctx, f) => getSettlement(db(), ctx, f.settlementId)],
+  [
+    "recalculateSettlement",
+    (ctx, f) => recalculateSettlement(db(), ctx, { settlementId: f.settlementId, art87: false, art87Reason: null }),
+  ],
+  [
+    "overrideLine",
+    (ctx, f) =>
+      overrideLine(db(), ctx, { settlementId: f.settlementId, lineId: f.settlementLineId, amount: 1, reason: "x" }),
+  ],
+  [
+    "addManualLine",
+    (ctx, f) =>
+      addManualLine(db(), ctx, { settlementId: f.settlementId, kind: "manual_earning", description: "x", amount: 1 }),
+  ],
+  [
+    "removeManualLine",
+    (ctx, f) => removeManualLine(db(), ctx, { settlementId: f.settlementId, lineId: f.settlementLineId }),
+  ],
+  ["submitSettlement", (ctx, f) => submitSettlement(db(), ctx, f.settlementId)],
+  ["withdrawSettlement", (ctx, f) => withdrawSettlement(db(), ctx, f.settlementId)],
+  ["lockSettlement", (ctx, f) => lockSettlement(db(), ctx, f.settlementId)],
+  [
+    "markSettlementPaid",
+    (ctx, f) => markSettlementPaid(db(), ctx, { settlementId: f.settlementId, paidOn: today(), reference: null }),
+  ],
+  ["reverseSettlement", (ctx, f) => reverseSettlement(db(), ctx, { settlementId: f.settlementId, reason: "x" })],
+  ["statementLink", (ctx, f) => statementLink(db(), ctx, f.settlementId)],
+  ["provisionPreview: foreign employee", (ctx, f) => provisionPreview(db(), ctx, f.employeeId)],
+  ["listRuleSets: foreign company", (ctx, f) => listRuleSets(db(), ctx, f.companyId)],
+  ["copyRuleSet", (ctx, f) => copyRuleSet(db(), ctx, { ruleSetId: f.ruleSetId, nameAr: "نسخة", nameEn: "Copy" })],
+  ["activateRuleSet", (ctx, f) => activateRuleSet(db(), ctx, { ruleSetId: f.ruleSetId })],
+  [
+    "addRuleVersion",
+    (ctx, f) => addRuleVersion(db(), ctx, { ruleSetId: f.ruleSetId, effectiveFrom: today() } as never),
+  ],
 ];
 
 describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
@@ -1964,6 +2067,12 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
       const loan = await tx.loan.findUniqueOrThrow({ where: { id: foreign.loanId } });
       expect(loan.status).toBe("requested");
       expect(await tx.loan.count({ where: { employeeId: foreign.employeeId } })).toBe(1);
+      const settlement = await tx.finalSettlement.findUniqueOrThrow({ where: { id: foreign.settlementId } });
+      expect(settlement).toMatchObject({ status: "calculated", version: 1, workflowInstanceId: null });
+      expect(settlement.total.toFixed(2)).toBe("6250.00");
+      const lines = await tx.settlementLine.findMany({ where: { settlementId: foreign.settlementId } });
+      expect(lines.map((l) => [l.kind, l.amount.toFixed(2), l.overrideReason])).toEqual([["eos", "6250.00", null]]);
+      expect(await tx.eosRuleSet.count({ where: { companyId: foreign.companyId } })).toBe(1);
     });
   });
 
@@ -2006,6 +2115,10 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
     expect(await listLoanTypes(db(), ctxA, foreign.companyId)).toEqual([]);
     const loans = await listLoans(db(), ctxA, { page: 1, status: null });
     expect(loans.rows.map((r) => r.id)).not.toContain(foreign.loanId);
+    const settlements = await listSettlements(db(), ctxA, { page: 1 });
+    expect(settlements.rows.map((r) => r.id)).not.toContain(foreign.settlementId);
+    expect((await listLeavers(db(), ctxA)).map((r) => r.employeeId)).not.toContain(foreign.employeeId);
+    expect((await liabilityReport(db(), ctxA)).rows.map((r) => r.companyId)).not.toContain(foreign.companyId);
     const log = await listAuditLog(db(), ctxA, { page: 1 });
     expect(log.items.every((e) => e.entityId !== foreign.instanceId)).toBe(true);
   });

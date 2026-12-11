@@ -28,6 +28,8 @@ export const QUEUES = {
   payrollCalculate: "payroll.calculate",
   /** Outbox `payroll.payslips`: render a locked run's payslip PDFs (Phase 11). */
   payslips: "payroll.payslips",
+  /** Outbox `settlement.statement`: render a locked final settlement's statement PDF (Phase 12). */
+  settlementStatement: "settlement.statement",
   /** Jobs that failed every retry, kept for inspection. */
   deadLetter: "system.dead-letter",
 } as const;
@@ -41,6 +43,7 @@ export const OUTBOX_ROUTES: Record<string, string> = {
   "billing.document_cleared": QUEUES.billingDocument,
   "payroll.calculate": QUEUES.payrollCalculate,
   "payroll.payslips": QUEUES.payslips,
+  "settlement.statement": QUEUES.settlementStatement,
 };
 
 /** Tenant schedules are evaluated in each tenant's time zone; system jobs use Riyadh time (D3). */

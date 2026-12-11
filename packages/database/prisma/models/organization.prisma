@@ -19,6 +19,8 @@ enum FilePurpose {
   loan_consent
   /// A variable-inputs import file (Phase 11).
   payroll_import
+  /// A final settlement statement PDF rendered when the settlement is locked (Phase 12).
+  settlement_statement
 
   @@map("file_purpose")
 }
@@ -50,15 +52,16 @@ model FileObject {
   purgedAt     DateTime?   @map("purged_at") @db.Timestamptz
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant             Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  companyLogoOf      Company[]
-  employeePhotoOf    Employee[]             @relation("EmployeePhoto")
-  documentVersions   DocumentVersion[]      @relation("DocumentVersionFile")
-  importBatches      ImportBatch[]          @relation("ImportFile")
-  attendanceRequests AttendanceCorrection[] @relation("AttendanceCorrectionFile")
-  leaveRequests      LeaveRequest[]         @relation("LeaveRequestFile")
-  loans              Loan[]
-  payslips           Payslip[]
+  tenant               Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  companyLogoOf        Company[]
+  employeePhotoOf      Employee[]             @relation("EmployeePhoto")
+  documentVersions     DocumentVersion[]      @relation("DocumentVersionFile")
+  importBatches        ImportBatch[]          @relation("ImportFile")
+  attendanceRequests   AttendanceCorrection[] @relation("AttendanceCorrectionFile")
+  leaveRequests        LeaveRequest[]         @relation("LeaveRequestFile")
+  loans                Loan[]
+  payslips             Payslip[]
+  settlementStatements FinalSettlement[]
 
   @@unique([tenantId, id])
   @@index([state, createdAt])
@@ -121,6 +124,8 @@ model Company {
   salaryStructures       SalaryStructure[]
   payrollPeriods         PayrollPeriod[]
   payrollRuns            PayrollRun[]
+  eosRuleSets            EosRuleSet[]
+  finalSettlements       FinalSettlement[]
   siScheme               SiScheme?
 
   @@unique([tenantId, id])

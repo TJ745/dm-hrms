@@ -627,9 +627,28 @@ Technical choices made while building Phase 11 (payroll and loans, Modules J and
 | 12 | **Payroll reads are company scoped.** `payroll.view` and the other payroll permissions apply to whole companies. Employees see their own published payslips (without employer costs) and their loans. The payment export needs `payroll.export.payment` and `employee.bank.view`, escapes spreadsheet formulas and is audited | Payroll data is sensitive (PERMISSIONS §4.3) |
 | 13 | **Reports (D60)** are per run for now: the register, component and SI totals, the previous month's comparison and the payment file. Cross-period reports come in Phase 16 | D60 |
 
+## 26. Phase 12 implementation decisions (approved 2026-12-11)
+
+Technical choices made while building Phase 12 (final settlement, Module L, with the statement PDF). None changes the approved stack. Product decisions are D61–D64 in the PRD.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **The award and notice rules are pure functions** in `@dmhr/business-logic/settlement` (service, exclusions, EOS, notice, encashment). The statement is assembled in `@dmhr/attendance/settlement`, which reuses the payroll engine for the unpaid salary | One calculation, tested by the golden cases; the salary line is a real payroll calculation |
+| 2 | **Rule sets are data.** Each company gets the Saudi preset (read only; copy it to change it). Versions are dated today or later, so settlements already calculated keep their rules. One active set per company (partial unique index) | D12; MODULES L AC2 |
+| 3 | **Unpaid salary (D61):** the months after the employee's last month in a closed regular run (approved, locked or paid), up to the last working day; with none, the last working day's month. Each month is calculated by the payroll engine without loan installments (the balance is its own line). Regular runs leave out employees whose non-reversed settlement pays that month; a settlement marks the company's open runs for those months stale | D61; nothing paid twice or missed |
+| 4 | **Leave encashment:** the annual leave balance at the last working day (posted, plus accrual not yet posted, plus carry-in), × the encashment base ÷ 30. A negative balance gives a deduction | CALCULATIONS §6.4 (LV-05) |
+| 5 | **Notice (D63):** unserved days (from notice given to the last working day, against 30 days for the employee and 60 for the employer, from the rule set) × the full monthly wage ÷ 30, to the employee on termination and by the employee on resignation | D63 |
+| 6 | **Lines.** Calculated lines are written again on each recalculation; an override (with a reason, audited) is carried over by kind, and entering the calculated amount removes it. Manual earnings and deductions are kept. A CHECK keeps an overridden amount with its reason, and manual lines with a description and the right sign | MODULES L "every line can be overridden with a reason" |
+| 7 | **Approval (D62):** the payroll officer submits; the Finance Approver (else HR Admin, else the account owners) approves, never the submitter. Changes requested or rejection returns it to calculated. A `settlement.calculate` holder locks; locking queues the bilingual statement PDF (worker, `settlement.statement`) | D62 |
+| 8 | **Immutability in the database.** Triggers refuse changes to the lines of an approved, locked, paid or reversed settlement and to a locked settlement (only paid or reversed may follow, and the statement file is set once). Deletes are refused | MODULES L AC2: even SQL can't change a locked statement |
+| 9 | **Paid** records the payment date and reference, settles the loan installments it recovered (a repayment `settlement:<id>`), applies the payroll adjustments it paid and locks the attendance days of the months it paid | The effects happen when the money moves, not on approval |
+| 10 | **Reversal** is for a locked settlement that isn't paid: it is marked reversed with a reason, its months go back to the regular runs, and the employee can be settled again. A paid settlement is corrected through an off-cycle payroll run | No negative statements; the paid record stays as it was |
+| 11 | **Exited employees** keep `self.payslip.view` only (their payslips and settlement statement) for the company's `exitedAccessDays` after the exit date (preset 90, payroll settings), then nothing. This is applied when the request context is built | MODULES L "self-service access for former employees" |
+| 12 | **Provision and liability:** the award if the employee left today (termination and resignation) on the employee's Pay tab, and the accrued liability by company and department, by the active rules | MODULES L reports |
+
 ---
 
-## 26. Architecture decision records
+## 27. Architecture decision records
 
 | ADR | Title |
 |---|---|

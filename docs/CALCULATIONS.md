@@ -418,6 +418,16 @@ Scenario `EOS-01`. The employee is Saudi with legacy social-insurance rates and 
 | Loan balance | | −3,000.00 |
 | **Net final settlement** | | **76,989.58** |
 
+### 11.3 As built in Phase 12 (approved 2026-12-11)
+- **Service.** Whole months from the hire date to the day after the last working day, less excluded days, then the remaining days; `serviceYears = Y + M/12 + D/365`. Unpaid leave beyond the rule set's threshold (20 days) in a service year is excluded.
+- **Wage (W).** The monthly fixed earnings marked as EOS wage base on the last working day (basic, housing and transport in the preset: 12,500.00 in FS-01).
+- **Factors.** As §11.1; `other` exits have factor 1, and the Art. 87 flag (with a reason) gives a resignation factor 1 (D64).
+- **Unpaid salary (D61).** The months after the last closed regular run, up to the last working day, calculated by the payroll engine without loan installments; the net is the line.
+- **Notice (D63).** `unserved = notice days − (last working day − notice given)`, at least 0; `amount = unserved × monthly fixed gross ÷ 30`, positive on termination by the employer and negative on resignation. Served notice gives 0.00.
+- **Leave encashment.** Annual leave balance at the last working day × encashment base ÷ 30 (LV-05).
+- **Loans.** The due installments of active loans, as one deduction.
+- `FS-01` passes end to end (76,989.58), with `EOS-01`–`EOS-08`.
+
 ---
 
 ## 12. Golden test-case index

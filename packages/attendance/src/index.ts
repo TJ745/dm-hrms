@@ -26,3 +26,4 @@ export {
 } from "./qr";
 export * from "./leave";
 export * from "./payroll";
+export * from "./settlement";

@@ -165,7 +165,8 @@
     "shifts": "Shifts and schedules",
     "leave": "Leave",
     "payroll": "Payroll",
-    "loans": "Loans and advances"
+    "loans": "Loans and advances",
+    "settlements": "Settlements"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -544,7 +545,8 @@
       "payroll_run": "Payroll run",
       "payroll_adjustment": "Payroll adjustment",
       "loan_request": "Loan or advance request",
-      "loan_schedule_change": "Loan schedule change"
+      "loan_schedule_change": "Loan schedule change",
+      "final_settlement": "Final settlement"
     },
     "statuses": {
       "pending": "Pending",
@@ -766,7 +768,8 @@
       "leaveTarget": "Choose who the policy applies to.",
       "period": "Choose a month.",
       "payLines": "Add at least one line, and use each component once.",
-      "percentOf": "A percentage line needs a percentage and the component it is taken from."
+      "percentOf": "A percentage line needs a percentage and the component it is taken from.",
+      "eosFactors": "Write steps as years:factor separated by commas, starting at 0 years, for example 0:0, 2:1/3, 5:2/3, 10:1. Factors are between 0 and 1."
     },
     "unauthenticated": "Your session ended. Sign in again.",
     "notFound": "We couldn't find that. It may have been removed, or you may not have access.",
@@ -1070,6 +1073,21 @@
       "consentRequired": "The installment is above the recovery cap of {cap}. Attach the employee's signed consent.",
       "concurrent": "You can have at most {max} open loans of this type.",
       "changePending": "A schedule change is already waiting for approval."
+    },
+    "settlements": {
+      "notExiting": "This employee has no approved exit to settle.",
+      "noCompany": "This employee had no company on their last working day.",
+      "noRules": "The company has no active end-of-service rules for the last working day.",
+      "noSalary": "This employee had no salary on their last working day. Record the salary first.",
+      "exists": "This employee already has a final settlement for this employment.",
+      "notEditable": "Only a settlement that isn't submitted can be changed.",
+      "notInReview": "This settlement isn't waiting for approval.",
+      "notApproved": "Only an approved settlement can be locked.",
+      "notLocked": "Only a locked settlement can be marked paid.",
+      "notReversible": "Only a locked settlement that isn't paid yet can be reversed. Correct a paid one with an off-cycle payroll run.",
+      "notManual": "Only lines added by hand can be removed.",
+      "statementPending": "The statement is being prepared. Try again in a minute.",
+      "presetReadOnly": "The Saudi preset can't be changed. Copy it to make your own rules."
     }
   },
   "email": {
@@ -1880,14 +1898,16 @@
         "leaveYear": "Leave year",
         "allowNegativeBalance": "Allow negative leave balances",
         "negativeBalanceLimitDays": "Negative balance limit (days)",
-        "payslipPublish": "Employees see payslips"
+        "payslipPublish": "Employees see payslips",
+        "exitedAccessDays": "Self-service after leaving (days)"
       },
       "hints": {
         "overtimeGrossFactor": "Article 107: 1 × the hourly rate of the fixed wage…",
         "overtimeBasicFactor": "…plus 0.5 × the hourly rate of the basic wage.",
         "overtimeRestDayMultiplier": "Optional, for the multiplier rule. Empty: the normal multiplier.",
         "duplicatePunchWindowMinutes": "A second punch this soon after the last one is ignored.",
-        "negativeBalanceLimitDays": "Used only when negative balances are allowed."
+        "negativeBalanceLimitDays": "Used only when negative balances are allowed.",
+        "exitedAccessDays": "Employees who have left see only their payslips and final settlement for this many days after their exit date."
       },
       "options": {
         "reportingLineDepth": {
@@ -2362,7 +2382,8 @@
         "cancelling": "Withdrawing…",
         "cancelled": "Request withdrawn."
       }
-    }
+    },
+    "exitedOnly": "Your employment has ended. You can still see your payslips and final settlement for a limited time."
   },
   "employees": {
     "title": "Employees",
@@ -4041,6 +4062,7 @@
       "stale": "Inputs changed after the calculation",
       "staleBody": "Calculate the run again before it is submitted or locked.",
       "total": {
+        "employees": "Employees",
         "gross": "Gross pay",
         "deductions": "Deductions",
         "net": "Net pay",
@@ -4545,6 +4567,220 @@
       "saving": "Saving…",
       "saved": "Loan type saved",
       "title": "Loan types"
+    }
+  },
+  "settlements": {
+    "title": "End of service",
+    "description": "Final settlements for employees who leave, the end-of-service liability and the rules behind them.",
+    "tabsLabel": "End-of-service pages",
+    "tabs": {
+      "list": "Settlements",
+      "liability": "Liability",
+      "rules": "Rules"
+    },
+    "leavers": {
+      "title": "Waiting for a settlement",
+      "hint": "Employees whose exit is approved and who have no final settlement yet."
+    },
+    "list": {
+      "title": "Final settlements",
+      "filter": "Filter by status",
+      "all": "All",
+      "empty": "No final settlements yet."
+    },
+    "fields": {
+      "employee": "Employee",
+      "exitType": "Exit type",
+      "lastWorkingDay": "Last working day",
+      "actions": "Actions",
+      "status": "Status",
+      "total": "Net settlement",
+      "hireDate": "Hire date",
+      "noticeGivenOn": "Notice given on",
+      "service": "Service",
+      "serviceYears": "Service in years",
+      "excludedDays": "Days excluded from service",
+      "eosWage": "End-of-service wage",
+      "ruleSet": "Rules",
+      "calculatedAt": "Calculated"
+    },
+    "statuses": {
+      "calculated": "Calculated",
+      "in_review": "Awaiting approval",
+      "approved": "Approved",
+      "locked": "Locked",
+      "paid": "Paid",
+      "reversed": "Reversed"
+    },
+    "lineKinds": {
+      "unpaid_salary": "Unpaid salary (net)",
+      "eos": "End-of-service award",
+      "leave_encashment": "Leave encashment",
+      "notice_compensation": "Notice-period compensation",
+      "loan_recovery": "Loan and advance recovery",
+      "manual_earning": "Other earning",
+      "manual_deduction": "Other deduction"
+    },
+    "calculate": {
+      "action": "Calculate settlement",
+      "title": "Calculate the final settlement for {name}",
+      "hint": "Calculates the unpaid salary, the end-of-service award, leave encashment, notice compensation and the loan balance. You can review and change it before submitting.",
+      "submit": "Calculate",
+      "calculating": "Calculating…",
+      "done": "Final settlement calculated.",
+      "ready": "The exit, salary, leave and loans are read as they are now.",
+      "art87": "Article 87 exception",
+      "art87Hint": "The resignation falls under Article 87 (for example force majeure, or within 6 months of marriage or 3 months of giving birth): the full award applies.",
+      "art87Reason": "Reason for the exception",
+      "art87ReasonHint": "Required when the exception applies.",
+      "recalculate": "Recalculate",
+      "recalculateTitle": "Recalculate the settlement",
+      "recalculateHint": "Reads the exit, salary, leave and loans again. Changed amounts and lines added by hand stay.",
+      "recalculated": "Settlement recalculated."
+    },
+    "override": {
+      "action": "Change",
+      "title": "Change {line}",
+      "hint": "The amount you enter counts instead of the calculated one. The reason is shown on the statement and kept in the audit log.",
+      "amount": "Amount (SAR)",
+      "amountHint": "A deduction is negative. Enter the calculated amount to undo the change.",
+      "reason": "Reason",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Line changed."
+    },
+    "manual": {
+      "add": "Add line",
+      "title": "Add a line",
+      "kind": "Type",
+      "description": "Description",
+      "amount": "Amount (SAR)",
+      "amountHint": "Enter a positive amount; a deduction is taken off the settlement.",
+      "saving": "Saving…",
+      "added": "Line added.",
+      "remove": "Remove",
+      "removeTitle": "Remove this line?",
+      "removeBody": "{line} is removed from the settlement.",
+      "removed": "Line removed."
+    },
+    "detail": {
+      "title": "Final settlement",
+      "heading": "Final settlement: {name}",
+      "approval": "Approval",
+      "statement": "Download statement (PDF)",
+      "statementPending": "The statement is being prepared.",
+      "art87": "Article 87 exception",
+      "serviceValue": "{years} years, {months} months, {days} days",
+      "art87Value": "Article 87 exception: {reason}",
+      "exitReasonValue": "Exit reason: {reason}",
+      "lines": "Lines",
+      "line": "Line",
+      "calculated": "Calculated",
+      "amount": "Amount",
+      "total": "Net final settlement",
+      "overridden": "Changed: {reason}",
+      "signHint": "Positive amounts are owed to the employee; negative amounts are deducted.",
+      "paidValue": "Paid on {date}. Reference: {reference}.",
+      "reversedValue": "Reversed on {date}: {reason}",
+      "submit": "Submit for approval",
+      "submitTitle": "Submit this settlement for approval?",
+      "submitBody": "The Finance Approver reviews it. It can't be changed while it waits.",
+      "submitted": "Settlement submitted.",
+      "working": "Working…",
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw this settlement from approval?",
+      "withdrawBody": "It goes back to calculated, so you can change it and submit it again.",
+      "withdrawn": "Settlement withdrawn.",
+      "lock": "Lock",
+      "lockTitle": "Lock this settlement?",
+      "lockBody": "From now on it can't change, even if the rules or the employee's data change. The bilingual statement is prepared.",
+      "locked": "Settlement locked.",
+      "pay": "Mark paid",
+      "payTitle": "Mark this settlement paid",
+      "payHint": "The loans it recovers are settled and the months of salary it paid are closed.",
+      "paidOn": "Paid on",
+      "reference": "Payment reference",
+      "paid": "Settlement marked paid.",
+      "reverse": "Reverse",
+      "reverseTitle": "Reverse this settlement",
+      "reverseHint": "The settlement stays on record as reversed, and the employee can be settled again.",
+      "reason": "Reason",
+      "reversed": "Settlement reversed."
+    },
+    "details": {
+      "noUnpaidSalary": "Every month was paid by payroll.",
+      "salaryMonth": "{period}: gross {gross}, deductions {deductions}, net {net}",
+      "eos": "Wage {wage} for {years} years: full award {full} × factor {factor}",
+      "encashment": "{days} unused days × {base} ÷ 30",
+      "noticeEmployee": "The employee served {unserved} fewer notice days than the {required} required: {unserved} × {wage} ÷ 30, owed by the employee",
+      "noticeEmployer": "The employer gave {unserved} fewer notice days than the {required} required: {unserved} × {wage} ÷ 30, owed to the employee",
+      "noNotice": "No notice compensation for this exit type.",
+      "noLoans": "No outstanding loans or advances."
+    },
+    "liability": {
+      "title": "End-of-service liability",
+      "heading": "Accrued liability on {date}",
+      "hint": "The full end-of-service award of every current employee, as if their contract ended today, under each company's active rules.",
+      "empty": "No employees to show.",
+      "company": "Company",
+      "department": "Department",
+      "employees": "Employees",
+      "withoutSalary": "Without a salary",
+      "amount": "Liability",
+      "total": "Total"
+    },
+    "rules": {
+      "title": "End-of-service rules",
+      "noCompany": "No company to show.",
+      "companies": "Company",
+      "verify": "The Saudi preset follows the Labor Law as documented; confirm the values with your legal advisor. Copy a set to change it; the active set is used for new settlements.",
+      "active": "Active",
+      "preset": "Preset",
+      "copy": "Copy",
+      "copyTitle": "Copy {name}",
+      "copyHint": "The copy starts inactive, with the same rules. Add versions to change it, then activate it.",
+      "saving": "Saving…",
+      "copied": "Rules copied.",
+      "activate": "Activate",
+      "activateTitle": "Activate {name}?",
+      "activateBody": "New settlements of this company use these rules. Settlements already locked keep theirs.",
+      "activated": "Rules activated.",
+      "addVersion": "New version",
+      "addVersionTitle": "New version of {name}",
+      "addVersionHint": "The rules apply to settlements whose last working day is on or after the date.",
+      "save": "Save",
+      "versionAdded": "Version added.",
+      "effectiveFrom": "Effective from",
+      "firstYears": "First tier: years",
+      "firstMonths": "First tier: months of wage per year",
+      "laterMonths": "After that: months of wage per year",
+      "threshold": "Unpaid leave allowed per service year (days)",
+      "noticeEmployee": "Notice the employee gives (days)",
+      "noticeEmployer": "Notice the employer gives (days)",
+      "factors": "Award factor by exit type",
+      "factorsHint": "Steps as years:factor, for example 0:0, 2:1/3, 5:2/3, 10:1 (from 2 years a third, from 5 two thirds, from 10 the full award).",
+      "from": "From {date}",
+      "tierFirst": "First {years} years: {months} months of wage per year",
+      "tierLater": "After that: {months} months of wage per year",
+      "thresholdValue": "Unpaid leave beyond {days} days in a service year is excluded from service",
+      "noticeValue": "Notice: employee {employee} days, employer {employer} days",
+      "exitType": "Exit type",
+      "factorSteps": "Factor (years:factor)"
+    },
+    "mine": {
+      "title": "Final settlement",
+      "lastDay": "Last working day {date}",
+      "download": "Download statement (PDF)",
+      "pending": "Your statement is being prepared."
+    },
+    "provision": {
+      "title": "End-of-service estimate",
+      "hint": "If the contract ended on {date}, under the company's active rules.",
+      "service": "Service",
+      "serviceValue": "{years} years, {months} months, {days} days",
+      "wage": "End-of-service wage",
+      "award": "Award if the employer ends the contract",
+      "resignation": "Award on resignation"
     }
   }
 }

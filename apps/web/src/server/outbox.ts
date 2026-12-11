@@ -31,6 +31,11 @@ export type OutboxEvent =
       /** A payroll run was locked: the worker renders its payslip PDFs (Phase 11). */
       type: "payroll.payslips";
       payload: { tenantId: string; runId: string };
+    }
+  | {
+      /** A final settlement was locked: the worker renders its statement PDF (Phase 12). */
+      type: "settlement.statement";
+      payload: { tenantId: string; settlementId: string };
     };
 
 /**

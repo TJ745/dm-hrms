@@ -348,8 +348,9 @@ test("sets up a shift, schedules the employee and records their attendance, in E
     await expectNoAxeViolations(page);
   }
 
-  // The schedule grid shows the shift for the week.
-  await page.goto(`/${owner.slug}/shifts`);
+  // The schedule grid shows the shift. Next week, so that the test doesn't depend on today
+  // being a working day: the employee was hired today, and Friday and Saturday are rest days.
+  await page.goto(`/${owner.slug}/shifts?from=${nextMondayInRiyadh()}`);
   await expect(page.getByRole("table", { name: s.grid.caption })).toContainText("DAY");
   await expectNoAxeViolations(page);
   await page.goto(`/${owner.slug}/shifts/rotations`);
@@ -358,7 +359,7 @@ test("sets up a shift, schedules the employee and records their attendance, in E
   // The same pages, right to left, in the same session (the owner's sign-ins are rate limited).
   await setLocaleCookie(context, baseURL!, "ar");
   const arPage = page;
-  await arPage.goto(`/${owner.slug}/shifts`);
+  await arPage.goto(`/${owner.slug}/shifts?from=${nextMondayInRiyadh()}`);
   await expect(arPage.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.shifts.title);
   await expect(arPage.getByRole("table", { name: ar.shifts.grid.caption })).toContainText("DAY");
@@ -564,6 +565,18 @@ test("adjusts a balance; the employee asks for leave, the owner approves it, in 
   await expect(page.getByText(en.errors.workflow.noApprover).first()).toBeVisible();
   await page.keyboard.press("Escape");
 
+  // End of service (Phase 12): the settlement pages, the company's preset rules and the liability,
+  // which includes Sara, who is still employed.
+  await page.goto(`/${owner.slug}/settlements`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.settlements.title);
+  await expectNoAxeViolations(page);
+  await page.goto(`/${owner.slug}/settlements/rules`);
+  await expect(page.getByText("Saudi Labor Law").first()).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.goto(`/${owner.slug}/settlements/liability`);
+  await expect(page.getByRole("table")).toContainText("E2E Trading Co");
+  await expectNoAxeViolations(page);
+
   // The same pages, right to left, in the owner's session: signing in again would push the owner's
   // address past the sign-in limit (10 in 15 minutes) for the later tests.
   await setLocaleCookie(context, baseURL!, "ar");
@@ -585,6 +598,10 @@ test("adjusts a balance; the employee asks for leave, the owner approves it, in 
   await expectNoAxeViolations(arPage);
   await arPage.goto(`/${owner.slug}/payroll/components`);
   await expect(arPage.getByRole("table")).toContainText("الراتب الأساسي");
+  await expectNoAxeViolations(arPage);
+  await arPage.goto(`/${owner.slug}/settlements/rules`);
+  await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.settlements.title);
+  await expect(arPage.getByText("نظام العمل السعودي").first()).toBeVisible();
   await expectNoAxeViolations(arPage);
   await context.close();
 });

@@ -5,6 +5,15 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-11 — Phase 12: final settlement (approved):
+  - **Rules.** Every company gets the Saudi Labor Law end-of-service rule set (half a month a year for 5 years, then a month; resignation factors; Art. 80; 20 days of unpaid leave a year before service is reduced; notice 30/60 days). Copy it to change it, with dated versions, and choose the active set.
+  - **Settlements.** Employees who are leaving are listed. A settlement calculates the unpaid salary through payroll (D61), the end-of-service award, leave encashment, notice compensation (D63) and loan balances, with how each was calculated. Lines can be overridden with a reason; manual earnings and deductions can be added. The Art. 87 exception is a flag with a reason (D64).
+  - **Approval and statement (D62).** Submitted to the Finance Approver; then locked, which creates the bilingual statement PDF. Locked statements can't change, even when the rules change or in the database. Marked paid (settling the loans) or, if not paid, reversed and calculated again.
+  - **Payroll.** Months paid by a settlement are left out of regular runs.
+  - **Former employees** see their payslips and settlement statement for 90 days after the exit date (company setting), then lose access.
+  - **Reports.** The award if the employee left today on the Pay tab, and the accrued end-of-service liability by company and department.
+  - **Tests.** Golden cases EOS-01 to EOS-08 and FS-01. A settlement integration suite (FS-01 end to end, D61, D62, immutability, payment, reversal, former employees, the provision). Phase 12 rows in the isolation and RLS suites. e2e visits the settlement pages in English and Arabic, with axe.
+  - **Fixes to earlier phases.** The worker no longer stops when a database connection drops while it holds it (an unhandled pg error event). The payroll run page never showed a finished calculation when the page took longer to render than its 3-second refresh (each refresh replaced the previous one before it arrived); refreshes now wait for each other. The run page was also missing the "Employees" total label. The e2e shift-grid checks use next week, so they don't depend on today being a working day.
 - 2026-12-11 — Phase 11: payroll, loans and advances (approved):
   - **Setup.** Every company gets preset pay components (basic, housing, transport, other allowances, bonus, commission and deductions), the standard structure (housing 25% and transport 10% of basic) and the Saudi social-insurance scheme with its rates, floor and ceiling. Components say which wage bases they count toward. HR can add components and structures, and dated SI limits and rates.
   - **Salaries (D58).** Dated salaries with a reason on the employee's new Pay tab, from a structure or line by line, set by those who manage salaries and audited. SI registration date and exemption per employee.
@@ -95,6 +104,8 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 - 2026-12-08 — Phase 1 documentation drafts: `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md`.
 
 ### Decided
+- 2026-12-11 — Phase 12 approved: Module L with the statement PDF, the provision and the liability report; the EOS-* and FS-* golden cases, the settlement, isolation and RLS suites and the e2e flows (with the payroll and settlement steps) pass. The 12 implementation decisions in ARCHITECTURE §26 approved.
+- 2026-12-11 — Phase 12 decisions: D61 (the settlement pays the final salary; regular runs leave those months out), D62 (the Finance Approver approves, never the submitter), D63 (notice compensation for unserved days at the full monthly wage ÷ 30, either way) and D64 (`other` exits get the full award; the Art. 87 exception is a flag with a reason). The 12 implementation decisions in ARCHITECTURE §26 were proposed with the build.
 - 2026-12-11 — Phase 11 approved: Modules J and K with payslip PDFs and the payment file; the PAY-*, OT-*, SI-* and LN-* golden cases, the immutability (AC2) and reversal (AC3) tests and the payroll, isolation and RLS suites pass. The end-to-end payroll steps were added but couldn't run on the day (database timeouts). The 13 implementation decisions in ARCHITECTURE §25 approved.
 - 2026-12-10 — Phase 11 decisions: D57 (the payroll officer submits, the Finance Approver approves, a `payroll.run.lock` holder locks), D58 (salary changes set directly with a reason and audited; open runs go stale), D59 (loans approved by the manager, then finance; installments above the cap blocked or allowed with consent, per loan type) and D60 (per-run reports now; cross-period reports in Phase 16). The 13 implementation decisions in ARCHITECTURE §25 were proposed with the build.
 - 2026-12-10 — D56: the duplicate-punch window preset is 2 minutes, as already built; MODULES G corrected from 1 minute.

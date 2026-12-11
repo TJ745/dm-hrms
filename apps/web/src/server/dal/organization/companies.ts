@@ -23,6 +23,7 @@ import { DomainError } from "../../result";
 import { storage } from "../../storage";
 import { seedLeavePresets } from "../leave/types";
 import { seedPayrollPresets } from "../payroll/setup";
+import { seedEosPreset } from "../settlements/rules";
 import {
   companyTarget,
   findCompany,
@@ -264,6 +265,7 @@ export async function saveCompany(
         // The Saudi leave presets (D54); they wait unused while the plan has no leave module.
         await seedLeavePresets(tx, ctx, company.id);
         await seedPayrollPresets(tx, ctx, company.id);
+        await seedEosPreset(tx, ctx, company.id);
         await audit(tx, ctx, {
           action: "company.create",
           entityType: "company",

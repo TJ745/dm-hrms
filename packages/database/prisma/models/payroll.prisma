@@ -295,9 +295,9 @@ model PayrollRun {
   appliedAdjustments PayrollAdjustment[]  @relation("AdjustmentApplied")
 
   @@unique([tenantId, id])
-  @@index([tenantId, companyId, periodId])
   @@unique([tenantId, periodId], map: "payroll_run_one_regular", where: raw("((type = 'regular'::payroll_run_type) AND (status <> 'reversed'::payroll_run_status))"))
   @@unique([tenantId, reversesRunId], map: "payroll_run_one_reversal", where: raw("(reverses_run_id IS NOT NULL)"))
+  @@index([tenantId, companyId, periodId])
   @@map("payroll_run")
 }
 

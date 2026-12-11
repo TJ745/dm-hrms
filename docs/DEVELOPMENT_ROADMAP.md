@@ -22,7 +22,8 @@
 | 9 | Attendance and shift management | ✅ Approved 2026-12-09 |
 | 10 | Leave management | ✅ Approved 2026-12-10 |
 | 11 | Payroll, loans and advances | ✅ Approved 2026-12-11 |
-| 12–18 | — | ⏳ Not started |
+| 12 | Final settlement | ✅ Approved 2026-12-11 |
+| 13–18 | — | ⏳ Not started |
 
 ## Phases
 

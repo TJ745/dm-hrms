@@ -384,6 +384,10 @@ The owner approved every proposed default on 2026-12-08. For Q1–Q5 the default
 | D58 | **Salary records:** a holder of `employee.salary.manage` records a dated salary (structure and amounts) with a reason, directly, without approval. Every change is audited, and a change that affects an open run marks it stale. | 2026-12-10 |
 | D59 | **Loans and advances:** approved by the manager, then the Finance Approver (HR as fallback). An installment above the cap (LN-02) is refused by preset; a loan type can instead allow it with the employee's documented consent. | 2026-12-10 |
 | D60 | **Payroll reports in Phase 11:** each run's register, totals by component, social-insurance totals, comparison with the previous period and the net-pay payment export. The cross-period payroll reports with filters and Excel/PDF exports come with Module Q in Phase 16. | 2026-12-10 |
+| D61 | **The leaver's final salary is paid in the final settlement:** its unpaid-salary line covers every month after the employee's last closed payroll run, calculated by the payroll engine up to the last working day (FS-01). From then on, regular runs leave the employee out for those months. | 2026-12-11 |
+| D62 | **Final settlement approval:** the payroll officer calculates and submits it; the company's Finance Approver approves it through the workflow (HR Admin as fallback). The submitter never approves their own settlement. | 2026-12-11 |
+| D63 | **Notice-period compensation preset:** unserved notice days = notice period (employee 30, employer 60) − the days from the notice date to the last working day. Amount = unserved days × full monthly wage ÷ 30. It is owed to the employee when the employer ended the contract and by the employee when they resigned, and it can be overridden with a reason. | 2026-12-11 |
+| D64 | **EOS exit factors:** in the Saudi preset the "other" exit type takes factor 1 (editable in the rule set). An Art. 87 exception is a checkbox with a required reason on the settlement; it gives a resignation factor 1 (EOS-05). | 2026-12-11 |
 
 ---
 

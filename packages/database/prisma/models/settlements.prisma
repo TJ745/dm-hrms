@@ -1,0 +1,156 @@
+// End-of-service and final settlement (Phase 12; MODULES L, CALCULATIONS §2 and §11, DATABASE §3.13).
+
+enum SettlementStatus {
+  calculated
+  in_review
+  approved
+  locked
+  paid
+  reversed
+
+  @@map("settlement_status")
+}
+
+enum SettlementLineKind {
+  unpaid_salary
+  eos
+  leave_encashment
+  notice_compensation
+  loan_recovery
+  manual_earning
+  manual_deduction
+
+  @@map("settlement_line_kind")
+}
+
+/// A company's end-of-service rules (D12): the Saudi preset or a copy edited by the tenant. The
+/// active set applies; its versions are effective-dated.
+model EosRuleSet {
+  tenantId         String   @map("tenant_id") @db.Uuid
+  id               String   @id @default(uuid(7)) @db.Uuid
+  companyId        String   @map("company_id") @db.Uuid
+  nameAr           String   @map("name_ar")
+  nameEn           String   @map("name_en")
+  /// The preset it was created from (`SA_LABOR_LAW`); null for a copy.
+  sourcePresetCode String?  @map("source_preset_code")
+  active           Boolean  @default(false)
+  version          Int      @default(1)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant   Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company  Company             @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  versions EosRuleSetVersion[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId], map: "eos_rule_set_one_active", where: raw("active"))
+  @@map("eos_rule_set")
+}
+
+/// The rules from a date: tiers, exit factors, the unpaid-leave exclusion and notice periods.
+/// Never changed: a new version is added instead.
+model EosRuleSetVersion {
+  tenantId                         String   @map("tenant_id") @db.Uuid
+  id                               String   @id @default(uuid(7)) @db.Uuid
+  ruleSetId                        String   @map("rule_set_id") @db.Uuid
+  effectiveFrom                    DateTime @map("effective_from") @db.Date
+  tiers                            Json
+  exitFactors                      Json     @map("exit_factors")
+  excludedUnpaidLeaveThresholdDays Int      @map("excluded_unpaid_leave_threshold_days")
+  noticeDaysEmployee               Int      @map("notice_days_employee")
+  noticeDaysEmployer               Int      @map("notice_days_employer")
+  createdAt                        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  createdBy                        String?  @map("created_by") @db.Uuid
+
+  ruleSet     EosRuleSet        @relation(fields: [tenantId, ruleSetId], references: [tenantId, id], onDelete: Restrict)
+  settlements FinalSettlement[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, ruleSetId, effectiveFrom])
+  @@map("eos_rule_set_version")
+}
+
+/// What an exiting employee is owed, for one employment period (MODULES L). Its lines keep their
+/// inputs; once locked nothing on it changes (AC2) but its paid or reversed status.
+model FinalSettlement {
+  tenantId           String           @map("tenant_id") @db.Uuid
+  id                 String           @id @default(uuid(7)) @db.Uuid
+  companyId          String           @map("company_id") @db.Uuid
+  employeeId         String           @map("employee_id") @db.Uuid
+  periodId           String           @map("period_id") @db.Uuid
+  ruleSetVersionId   String           @map("rule_set_version_id") @db.Uuid
+  status             SettlementStatus @default(calculated)
+  /// An Art. 87 exception for a resignation (D64), with its reason.
+  art87              Boolean          @default(false)
+  art87Reason        String?          @map("art87_reason")
+  serviceYears       Decimal          @map("service_years") @db.Decimal(12, 6)
+  serviceY           Int              @map("service_y")
+  serviceM           Int              @map("service_m")
+  serviceD           Int              @map("service_d")
+  excludedDays       Int              @default(0) @map("excluded_days")
+  eosWage            Decimal          @map("eos_wage") @db.Decimal(19, 4)
+  /// First day of the first month whose salary this settlement pays (D61); null: none unpaid.
+  salaryFrom         DateTime?        @map("salary_from") @db.Date
+  salaryTo           DateTime?        @map("salary_to") @db.Date
+  /// The exit as calculated: dates, type, reason, wage bases.
+  exitSnapshot       Json             @map("exit_snapshot")
+  total              Decimal          @db.Decimal(19, 4)
+  statementFileId    String?          @map("statement_file_id") @db.Uuid
+  workflowInstanceId String?          @map("workflow_instance_id") @db.Uuid
+  calculatedAt       DateTime         @map("calculated_at") @db.Timestamptz
+  calculatedBy       String?          @map("calculated_by") @db.Uuid
+  submittedAt        DateTime?        @map("submitted_at") @db.Timestamptz
+  approvedAt         DateTime?        @map("approved_at") @db.Timestamptz
+  lockedAt           DateTime?        @map("locked_at") @db.Timestamptz
+  lockedBy           String?          @map("locked_by") @db.Uuid
+  paidAt             DateTime?        @map("paid_at") @db.Timestamptz
+  paidBy             String?          @map("paid_by") @db.Uuid
+  paidOn             DateTime?        @map("paid_on") @db.Date
+  paymentReference   String?          @map("payment_reference")
+  reversedAt         DateTime?        @map("reversed_at") @db.Timestamptz
+  reversedBy         String?          @map("reversed_by") @db.Uuid
+  reversalReason     String?          @map("reversal_reason")
+  version            Int              @default(1)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company   Company           @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  employee  Employee          @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  period    EmploymentPeriod  @relation(fields: [tenantId, periodId], references: [tenantId, id], onDelete: Restrict)
+  rules     EosRuleSetVersion @relation(fields: [tenantId, ruleSetVersionId], references: [tenantId, id], onDelete: Restrict)
+  statement FileObject?       @relation(fields: [tenantId, statementFileId], references: [tenantId, id], onDelete: Restrict)
+  lines     SettlementLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, periodId], map: "final_settlement_one_per_period", where: raw("(status <> 'reversed'::settlement_status)"))
+  @@index([tenantId, employeeId])
+  @@index([tenantId, companyId, status])
+  @@map("final_settlement")
+}
+
+/// One line of a settlement: the calculated amount, the amount that counts (an override needs a
+/// reason) and what it was calculated from.
+model SettlementLine {
+  tenantId         String             @map("tenant_id") @db.Uuid
+  id               String             @id @default(uuid(7)) @db.Uuid
+  settlementId     String             @map("settlement_id") @db.Uuid
+  kind             SettlementLineKind
+  position         Int
+  /// Manual lines: what it is for.
+  description      String?
+  calculatedAmount Decimal            @map("calculated_amount") @db.Decimal(19, 4)
+  amount           Decimal            @db.Decimal(19, 4)
+  inputs           Json
+  overrideReason   String?            @map("override_reason")
+  overriddenBy     String?            @map("overridden_by") @db.Uuid
+  overriddenAt     DateTime?          @map("overridden_at") @db.Timestamptz
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  createdBy        String?            @map("created_by") @db.Uuid
+
+  settlement FinalSettlement @relation(fields: [tenantId, settlementId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, settlementId])
+  @@map("settlement_line")
+}

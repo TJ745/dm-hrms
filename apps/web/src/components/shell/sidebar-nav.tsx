@@ -13,6 +13,7 @@ import {
   ContactRoundIcon,
   CreditCardIcon,
   DownloadIcon,
+  FileCheckIcon,
   FileTextIcon,
   HandCoinsIcon,
   HistoryIcon,
@@ -59,6 +60,7 @@ const ICONS: Record<NavIcon, typeof HouseIcon> = {
   leave: CalendarRangeIcon,
   payroll: BanknoteIcon,
   loans: HandCoinsIcon,
+  settlements: FileCheckIcon,
   me: UserRoundIcon,
 };
 

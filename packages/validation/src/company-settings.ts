@@ -71,6 +71,8 @@ export const payrollSettings = z
     timeOffInLieuAllowed: flag,
     /** When employees see their payslips: when the run is locked, or when it is marked paid (MODULES J). */
     payslipPublish: z.enum(["ON_LOCK", "ON_PAID"], { error: V.invalid }).default("ON_LOCK"),
+    /** Days an employee who has left keeps self-service to payslips and settlement documents (MODULES L). */
+    exitedAccessDays: int(0, 3650).default(90),
   })
   .refine((s) => s.loanRecoveryCapPercent <= s.deductionCapPercent, {
     error: VO.range,
@@ -138,6 +140,7 @@ export const SETTINGS_DEFAULTS: { [A in SettingsArea]: SettingsOf<A> } = {
     overtimeRestDayMultiplier: null,
     timeOffInLieuAllowed: true,
     payslipPublish: "ON_LOCK",
+    exitedAccessDays: 90,
   },
   attendance: {
     allowedMethods: ["mobile_gps", "qr_kiosk"],

@@ -1,7 +1,9 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@dmhr/ui/components/table";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Day } from "@/components/dates";
+import { usable } from "@/server/context";
 import { todayOf } from "@/server/dal/employees/access";
 import { PersonalDetails, Section, WorkSummary } from "../employees/record-sections";
 import { loadMe } from "./load";
@@ -17,7 +19,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function MyProfilePage({ params }: PageProps<"/[tenantSlug]/me">) {
   const { tenantSlug } = await params;
   const { ctx, employee } = await loadMe(tenantSlug);
-  if (!employee) return null;
+  if (!employee) {
+    // An employee who has left keeps their payslips only (MODULES L).
+    if (ctx.employeeId && usable(ctx, "self.payslip.view")) redirect(`/${ctx.tenantSlug}/me/payslips`);
+    return null;
+  }
   const today = todayOf(ctx);
   const t = await getTranslations("employees");
   const tm = await getTranslations("me");

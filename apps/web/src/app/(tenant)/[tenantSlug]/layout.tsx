@@ -71,6 +71,9 @@ function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number,
     items.push({ href: `${base}/payroll`, label: t("payroll"), icon: "payroll" });
   if ((["loan.view", "loan.manage", "loan.type.manage"] as const).some((c) => usable(ctx, c)))
     items.push({ href: `${base}/loans`, label: t("loans"), icon: "loans" });
+  // End-of-service and final settlement (Phase 12).
+  if ((["settlement.view", "eos.ruleset.manage"] as const).some((c) => usable(ctx, c)))
+    items.push({ href: `${base}/settlements`, label: t("settlements"), icon: "settlements" });
   // Organization (Phase 7, read-only views D48): the pages for view or manage; the chart for everyone with it.
   const orgAdmin = (
     ["company.view", "branch.view", "kiosk.manage", "org.structure.view", "org.calendar.view"] as const

@@ -97,6 +97,8 @@ model Tenant {
   salaryStructures       SalaryStructure[]
   payrollPeriods         PayrollPeriod[]
   payrollRuns            PayrollRun[]
+  eosRuleSets            EosRuleSet[]
+  finalSettlements       FinalSettlement[]
   siSchemes              SiScheme[]
 
   @@map("tenant")

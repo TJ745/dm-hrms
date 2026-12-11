@@ -140,14 +140,20 @@ export function CreateRunDialog({ slug, companyId, period }: { slug: string; com
   );
 }
 
-/** While the worker calculates, the page refreshes itself to show the progress. */
+/**
+ * While the worker calculates, the page refreshes itself to show the progress. One refresh at a
+ * time: the next is scheduled only once the previous one has rendered. A fixed interval shorter
+ * than the page's render time would start each refresh before the last one arrived, and the
+ * router drops a superseded refresh, so the page would never change.
+ */
 export function AutoRefresh({ active, everyMs = 3000 }: { active: boolean; everyMs?: number }) {
   const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   useEffect(() => {
-    if (!active) return;
-    const id = window.setInterval(() => router.refresh(), everyMs);
-    return () => window.clearInterval(id);
-  }, [active, everyMs, router]);
+    if (!active || refreshing) return;
+    const id = window.setTimeout(() => startRefresh(() => router.refresh()), everyMs);
+    return () => window.clearTimeout(id);
+  }, [active, refreshing, everyMs, router]);
   return null;
 }
 

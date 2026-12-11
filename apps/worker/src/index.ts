@@ -6,6 +6,7 @@ import { startAttendance } from "./attendance/jobs";
 import { startEmployees } from "./employees/jobs";
 import { startLeave } from "./leave/jobs";
 import { startPayroll } from "./payroll/jobs";
+import { startSettlements } from "./settlements/jobs";
 import { loadEnv } from "./env";
 import { log } from "./log";
 import { handleEmail, handleRealtime } from "./outbox/handlers";
@@ -36,6 +37,12 @@ async function main() {
     application_name: "dmhr-worker",
   });
   platform.on("error", (error) => log("error", "platform pool error", { error: error.message }));
+  // The pool's handler only covers idle clients. A connection reset while a client is checked out
+  // (the relay holds one across `boss.send`) would otherwise be an unhandled 'error' event and stop
+  // the worker; the pool discards the broken client when it is released.
+  platform.on("connect", (client) =>
+    client.on("error", (error) => log("error", "platform connection error", { error: error.message })),
+  );
 
   const mailer = createMailer({
     host: env.SMTP_HOST,
@@ -86,6 +93,7 @@ async function main() {
   const stopAttendance = await startAttendance(boss, env);
   const stopLeave = await startLeave(boss, env);
   const stopPayroll = await startPayroll(boss, env);
+  const stopSettlements = await startSettlements(boss, env);
 
   // The relay: a short loop rather than a cron job, since cron's smallest step is a minute.
   let stopping = false;
@@ -117,6 +125,7 @@ async function main() {
     await stopAttendance();
     await stopLeave();
     await stopPayroll();
+    await stopSettlements();
     await platform.end();
     log("info", "worker stopped");
     process.exit(0);

@@ -196,6 +196,7 @@ model Employee {
   employeeSalaries       EmployeeSalary[]
   payrollRunEmployees    PayrollRunEmployee[]
   payslips               Payslip[]
+  finalSettlements       FinalSettlement[]
   payrollAdjustments     PayrollAdjustment[]
   payrollInputs          PayrollInput[]
 
@@ -302,10 +303,11 @@ model EmploymentPeriod {
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  employee  Employee               @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
-  records   EmploymentRecord[]
-  contracts Contract[]
-  reminders ProbationReminderLog[]
+  employee    Employee               @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  records     EmploymentRecord[]
+  contracts   Contract[]
+  reminders   ProbationReminderLog[]
+  settlements FinalSettlement[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, employeeId, id])

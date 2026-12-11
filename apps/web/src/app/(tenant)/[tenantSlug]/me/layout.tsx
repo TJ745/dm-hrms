@@ -9,6 +9,16 @@ export default async function MeLayout({ children, params }: LayoutProps<"/[tena
   const { tenantSlug } = await params;
   const { ctx, employee } = await loadMe(tenantSlug);
   const t = await getTranslations("me");
+  // An employee who has left keeps their payslips and settlement documents only (MODULES L).
+  if (!employee && ctx.employeeId && usable(ctx, "self.payslip.view")) {
+    return (
+      <>
+        <h1 className="text-h1 font-semibold">{t("title")}</h1>
+        <p className="text-muted-foreground">{t("exitedOnly")}</p>
+        {children}
+      </>
+    );
+  }
   if (!employee) {
     return (
       <>

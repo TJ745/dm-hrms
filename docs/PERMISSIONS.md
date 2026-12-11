@@ -295,6 +295,13 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 - **Loans (D59).** `self.loan.request` and `self.loan.view` for oneself; `loan.view` and `loan.manage` at the employee's position (`loan.manage` pays out and requests schedule changes); `loan.type.manage` for the company's loan types.
 - Pages, navigation and actions also need the `payroll` or `loans` module in the plan.
 
+**As built in Phase 12 (approved 2026-12-11).** No permissions were added. This is how the existing ones apply (ARCHITECTURE §26):
+
+- **Settlements.** `settlement.view` reads settlements, the provision and the liability report at the employee's position; `settlement.calculate` calculates, adds manual lines, submits, locks, marks paid and reverses; `settlement.override` overrides a line with a reason. Both imply `settlement.view`. The approver (D62) comes from the workflow and never approves their own submission.
+- **Rules.** `eos.ruleset.manage` copies, versions and activates the company's rule sets; `settlement.view` holders can read them.
+- **Former employees.** An exited member keeps only `self.payslip.view` (payslips and the settlement statement once locked) for the company's `exitedAccessDays`, then nothing. Account owners aren't limited.
+- Pages, navigation and actions also need the `settlements` module in the plan.
+
 ---
 
 ## 7. Integrity rules

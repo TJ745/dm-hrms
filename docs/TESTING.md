@@ -179,6 +179,18 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
 - `isolation.integration.test.ts`: every Phase 11 read and write called with tenant B's IDs returns `NOT_FOUND` and writes nothing (components, structures, SI rates, salaries, runs, inputs, adjustments, loan types and loans); payroll lists for a foreign company are empty.
 - `packages/database/test/rls.integration.test.ts`: the 21 new tables have forced row-level security (95 tenant tables in all).
 
+**Added in Phase 12 (approved 2026-12-11):**
+- Unit: `packages/business-logic/test/settlement.test.ts`: `EOS-01`–`EOS-08`, `FS-01`, `LV-05`; service with excluded unpaid leave, the Art. 87 and `other` factors (D64), and notice owed both ways (D63).
+- `apps/web/test/integration/settlement.integration.test.ts`:
+  - **FS-01 end to end:** the June salary through the payroll engine, the award, 12.5 days encashed and the 3,000 loan balance net 76,989.58; one settlement per employment.
+  - **D61:** the regular run leaves out the settled employee; a month a closed run paid isn't paid again. `EOS-03` and `EOS-05` (Art. 87).
+  - **Overrides and manual lines:** permission, reason, audit, carried over on recalculation.
+  - **D62 and AC2:** only the Finance Approver gets the task; locking queues the statement; a new active rule set and SQL as the web app's role change nothing.
+  - **Paid:** the loan is settled with a repayment; a paid settlement can't be reversed. Former employees keep payslips for 90 days, then nothing.
+  - **Reversal** of a locked settlement, then a new one; the provision and the liability by the active rules.
+- `isolation.integration.test.ts`: every Phase 12 read and write called with tenant B's IDs returns `NOT_FOUND` and writes nothing (settlements, lines, rule sets, the provision); settlement lists, leavers and the liability report leave tenant B out.
+- `packages/database/test/rls.integration.test.ts`: the 4 new tables have forced row-level security (99 tenant tables in all).
+
 ---
 
 ## 5. Database integrity tests

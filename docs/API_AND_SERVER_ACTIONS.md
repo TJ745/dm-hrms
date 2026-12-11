@@ -177,6 +177,8 @@ The workflow applies approved requests and cancellations, so there are no approv
 
 **As built in Phase 11 (approved 2026-12-11).** The built actions are in `apps/web/src/app/(tenant)/[tenantSlug]/payroll/actions.ts` and `…/loans/actions.ts`. They call the DAL in `apps/web/src/server/dal/payroll/` and `…/loans/`, which runs the permission, scope and plan checks (PERMISSIONS, Phase 11 note).
 
+**As built in Phase 12 (approved 2026-12-11).** The actions are in `apps/web/src/app/(tenant)/[tenantSlug]/settlements/actions.ts`: calculate, recalculate, override a line, add and remove a manual line, submit, withdraw, lock, mark paid, reverse, and copy, activate and version a rule set. They call the DAL in `apps/web/src/server/dal/settlements/`. The statement PDF is downloaded through `/{tenantSlug}/settlements/{id}/statement` (a signed link, for staff or for the employee once it is locked). The worker queue `settlement.statement` renders it.
+
 | Where | Actions |
 |---|---|
 | Setup | `createComponentAction`, `updateComponentAction`, `createStructureAction`, `updateStructureAction`, `addSiVersionAction`, `addSiRateAction`, `endSiRateAction` (dates today or later) |
