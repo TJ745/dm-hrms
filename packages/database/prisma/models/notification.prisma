@@ -1,6 +1,6 @@
-// In-app notifications (DATABASE.md §3.16, MODULES P; D15). Rendered in the reader's
-// language at display time from a message key and parameters. Email, push and per-category
-// preferences arrive with their channels.
+// Notifications (DATABASE.md §3.16, MODULES P; D15). Rendered in the reader's language from a
+// message key and parameters. Phase 14 adds email and push delivery, with preferences per
+// category and channel (D71, D72).
 
 model Notification {
   tenantId              String    @map("tenant_id") @db.Uuid
@@ -17,10 +17,94 @@ model Notification {
   readAt                DateTime? @map("read_at") @db.Timestamptz
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  recipient TenantMembership @relation(fields: [tenantId, recipientMembershipId], references: [tenantId, id], onDelete: Restrict)
+  tenant     Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  deliveries NotificationDelivery[]
+  recipient  TenantMembership       @relation(fields: [tenantId, recipientMembershipId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@index([tenantId, recipientMembershipId, readAt, createdAt(sort: Desc)])
   @@map("notification")
+}
+
+enum NotificationChannel {
+  email
+  push
+
+  @@map("notification_channel")
+}
+
+/// A member's choice for one category and channel. No row: the category's default (D71).
+/// In-app notifications are always kept; security emails are mandatory.
+model NotificationPreference {
+  tenantId     String              @map("tenant_id") @db.Uuid
+  id           String              @id @default(uuid(7)) @db.Uuid
+  membershipId String              @map("membership_id") @db.Uuid
+  category     String
+  channel      NotificationChannel
+  enabled      Boolean
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  membership TenantMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, membershipId, category, channel])
+  @@map("notification_preference")
+}
+
+enum NotificationDeliveryStatus {
+  queued
+  sent
+  failed
+  skipped
+
+  @@map("notification_delivery_status")
+}
+
+/// One email or push message for a notification (MODULES P: delivery status is recorded).
+/// One row per destination, so a retry never sends twice to the same address or device.
+model NotificationDelivery {
+  tenantId        String                     @map("tenant_id") @db.Uuid
+  id              String                     @id @default(uuid(7)) @db.Uuid
+  notificationId  String                     @map("notification_id") @db.Uuid
+  channel         NotificationChannel
+  /// SHA-256 of the address or push token: the destination isn't stored twice.
+  destinationHash String                     @map("destination_hash")
+  status          NotificationDeliveryStatus @default(queued)
+  attempts        Int                        @default(0)
+  /// Expo push ticket ID, or the mail server's message ID.
+  providerRef     String?                    @map("provider_ref")
+  lastError       String?                    @map("last_error")
+  sentAt          DateTime?                  @map("sent_at") @db.Timestamptz
+  /// When the Expo push receipt was checked.
+  receiptAt       DateTime?                  @map("receipt_at") @db.Timestamptz
+  createdAt       DateTime                   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime                   @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  notification Notification @relation(fields: [tenantId, notificationId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, notificationId, channel, destinationHash])
+  @@index([channel, status, sentAt])
+  @@map("notification_delivery")
+}
+
+/// A mobile device registered for push (class U: the user's own rows). The Expo apps
+/// register devices in Phase 15 (D72); the worker sends to active ones.
+model PushDevice {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  expoPushToken String    @unique @map("expo_push_token")
+  platform      String
+  appVersion    String?   @map("app_version")
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
+  /// Set when Expo reports the device is no longer registered.
+  disabledAt    DateTime? @map("disabled_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_device")
 }

@@ -663,7 +663,24 @@ Technical choices made while building Phase 13 (employee and manager portals, Mo
 
 ---
 
-## 28. Architecture decision records
+## 28. Phase 14 implementation decisions (approved 2026-12-12)
+
+Technical choices made while building Phase 14 (advanced approvals and notifications, Modules O and P). None changes the approved stack. Product decisions are D69–D72 in the PRD.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **One engine module for the web and the worker.** Delegation, reminders and escalation live in `@dmhr/workflows/db`, which takes a transaction: the web passes its RLS transaction, the worker its platform client. Every query names the tenant | Delegation applies in the request (a delegation starting today) and in the worker (one starting later); one copy of the rules |
+| 2 | **Delegation (D69) is applied when a task is assigned.** A new task for the approver goes to the delegate (one hop, never to the requester), recorded in `delegated_from`. When a delegation starts, the approver's open tasks it covers move to the delegate with a `delegate` action. A decision by the delegate records the approver as `on_behalf_of`. Sensitive request types (payroll runs and adjustments, loans, settlements) only go to a delegate who holds the matching view permission; naming one for a delegate who doesn't is refused | MODULES O AC3; D69 |
+| 3 | **Who may delegate.** A member with `self.delegation.manage` sets their own; a holder of `workflow.admin` sets anyone's, their own included (HR admins hold it but not the self permission) | D69 |
+| 4 | **SLA timing (D70).** A task gets `due_at` from the step's SLA hours and `escalates_at` one SLA later. The worker job `workflow.sla` (every 5 minutes) applies delegations whose day has come, reminds the approver once after `due_at` (`reminded_at`), and escalates after `escalates_at`: the old task becomes `expired`, the new one goes to the approver's manager, then the step's fallback role (preset HR Admin), then the account owners, with `escalation_level` + 1 and a fresh SLA. Both people are notified; the history shows an `escalate` action. Each item is its own transaction; suspended tenants are skipped | D70 |
+| 5 | **The workflow designer** lists the flows per request type and edits one with a rules builder (attribute, operator, value; all or any) and a steps editor (resolver, mode, SLA, skip rule, fallback role). Saving publishes a new version; running requests keep theirs. A request type always keeps one active flow without a company or condition (refused otherwise, under an advisory lock). Only the 17 request types the product knows can be saved from the designer | MODULES O: "a change applies to new instances only" |
+| 6 | **Delivery (D71, D72).** The outbox event `notification.created` now goes to `notify.deliver`, which sends the realtime signal, then email and push in the member's language, as their preferences say. One `notification_delivery` row per destination (unique), so a retried job never sends twice; a failed email throws and pg-boss retries with backoff. Push goes through the Expo Push HTTP API with `fetch` (no SDK); receipts are checked every 15 minutes, and `DeviceNotRegistered` disables the device. Document-expiry and probation emails keep their own jobs but check the email preference | MODULES P AC; no new packages |
+| 7 | **Preferences** cover email and push per category; in-app notifications are always kept. Defaults follow the MODULES P matrix; security email can't be turned off. A row is stored only once a member changes a choice | D71 |
+| 8 | **The worker role** reads workflow instances, definitions, delegations and preferences; inserts tasks and actions; may set only task status and timing columns, a delegation's `applied_at`, and a device's `disabled_at`. It has UPDATE on `workflow_instance.updated_at` only so it can lock the instance row (`FOR UPDATE` needs an UPDATE grant) | Least privilege |
+
+---
+
+## 29. Architecture decision records
 
 | ADR | Title |
 |---|---|

@@ -93,6 +93,8 @@ function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number,
   if (["role.manage", "role.assign", "user.invite", "user.view"].some((c) => allows(ctx, c as "role.manage"))) {
     items.push({ href: `${base}/roles`, label: t("roles"), icon: "roles" });
   }
+  if (allows(ctx, "workflow.definition.manage"))
+    items.push({ href: `${base}/workflows`, label: t("workflows"), icon: "workflows" });
   if (allows(ctx, "audit.view")) items.push({ href: `${base}/audit`, label: t("audit"), icon: "audit" });
   if (allows(ctx, "audit.login.view")) items.push({ href: `${base}/access`, label: t("access"), icon: "access" });
   if (allows(ctx, "tenant.billing.manage"))

@@ -169,7 +169,8 @@
     "settlements": "Settlements",
     "team": "My team",
     "announcements": "Announcements",
-    "hrRequests": "HR requests"
+    "hrRequests": "HR requests",
+    "workflows": "Approval flows"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -498,7 +499,8 @@
     "tabsLabel": "Approvals",
     "tabs": {
       "inbox": "Waiting for me",
-      "requests": "My requests"
+      "requests": "My requests",
+      "delegations": "Delegations"
     },
     "allCaughtUp": "You're all caught up.",
     "noRequests": "You haven't sent any requests.",
@@ -567,6 +569,49 @@
       "approved": "{count, plural, one {# request approved.} other {# requests approved.}}",
       "failed": "{count, plural, one {# request couldn't be approved.} other {# requests couldn't be approved.}}",
       "failedTitle": "Not approved:"
+    },
+    "onBehalfOf": "On behalf of {name}",
+    "escalated": "Escalated",
+    "delegations": {
+      "title": "Delegations",
+      "description": "Hand your approvals to a colleague while you're away. Requests that arrive in the period go to them, and your open ones move when it starts.",
+      "add": "Delegate approvals",
+      "addTitle": "Delegate approvals",
+      "addHint": "Payroll, loans and settlements only go to someone who can already see them; the rest stay with you.",
+      "create": "Delegate",
+      "saving": "Saving…",
+      "created": "Delegation saved.",
+      "from": "Approver",
+      "fromHint": "Leave empty to delegate your own approvals.",
+      "myself": "Myself",
+      "to": "Delegate",
+      "startDate": "From",
+      "endDate": "To",
+      "types": "Request types",
+      "typesHint": "Choose none to delegate every type.",
+      "sensitive": "needs access",
+      "reason": "Reason (optional)",
+      "revoke": "End delegation",
+      "revokeTitle": "End this delegation?",
+      "revokeBody": "New approvals go back to the approver. Tasks the delegate already has stay with them.",
+      "revoking": "Ending…",
+      "revoked": "Delegation ended.",
+      "allTypes": "All request types",
+      "empty": "None.",
+      "period": "Period",
+      "state": "State",
+      "actions": "Actions",
+      "states": {
+        "upcoming": "Upcoming",
+        "active": "Active",
+        "ended": "Ended",
+        "revoked": "Ended early"
+      },
+      "given": "Delegated by me",
+      "received": "Delegated to me",
+      "all": "All delegations",
+      "noneYet": "No delegations yet.",
+      "noneYetBody": "Delegate your approvals before you go on leave."
     }
   },
   "workflow": {
@@ -626,7 +671,11 @@
         "requestApproved": "Your {subject} was approved.",
         "requestRejected": "Your {subject} was rejected.",
         "changesRequested": "Changes were requested on your {subject}.",
-        "requestCancelled": "A {subject} you were approving was withdrawn."
+        "requestCancelled": "A {subject} you were approving was withdrawn.",
+        "taskReminder": "Reminder: {subject} is still waiting for your approval.",
+        "taskEscalated": "{subject} was escalated to you: it waited past its due time.",
+        "taskEscalatedAway": "{subject} was passed up to the next approver: it waited past its due time.",
+        "delegationReceived": "Approvals were delegated to you from {startDate} to {endDate}."
       },
       "documents": {
         "expiring": "{title} ({categoryEn}) for {ownerEn} expires on {expiryDate}: {days, plural, one {# day} other {# days}} left.",
@@ -645,6 +694,55 @@
       "engagement": {
         "hrRequestFulfilled": "Your {typeEn} request is ready.",
         "announcement": "New announcement: {titleEn}"
+      }
+    },
+    "preferencesLink": "Preferences",
+    "preferences": {
+      "title": "Notification preferences",
+      "description": "Choose how you hear about things in this workspace. Notifications always appear here in Dm HR.",
+      "back": "Back to notifications",
+      "category": "Category",
+      "inApp": "In Dm HR",
+      "email": "Email",
+      "push": "Mobile push",
+      "always": "Always",
+      "toggle": "{channel} for {category}",
+      "saved": "Preference saved.",
+      "failed": "Couldn't save the preference. Try again.",
+      "pushNote": "Push notifications reach the Dm HR mobile app once you sign in on it. Security emails are always sent.",
+      "categories": {
+        "approvals": {
+          "name": "Approvals",
+          "hint": "Requests waiting for you, reminders and escalations."
+        },
+        "requests": {
+          "name": "My requests",
+          "hint": "Decisions on requests you sent."
+        },
+        "documents": {
+          "name": "Documents",
+          "hint": "Expiring documents and document requests."
+        },
+        "employees": {
+          "name": "Employees",
+          "hint": "Probation endings."
+        },
+        "attendance": {
+          "name": "Attendance",
+          "hint": "Schedule changes."
+        },
+        "payroll": {
+          "name": "Payroll",
+          "hint": "Payslips."
+        },
+        "announcements": {
+          "name": "Announcements",
+          "hint": "News from HR."
+        },
+        "account": {
+          "name": "Account and security",
+          "hint": "Sign-ins and security changes."
+        }
       }
     }
   },
@@ -871,7 +969,8 @@
       "taskClosed": "This was already decided. Refresh to see the result.",
       "selfApproval": "Nobody can approve their own request.",
       "sameAssignee": "Choose a different person.",
-      "notBulk": "This kind of request is approved one at a time."
+      "notBulk": "This kind of request is approved one at a time.",
+      "lastDefinition": "Every request type needs one active flow for all companies without rules. Add another before turning this one off."
     },
     "limits": {
       "adminUsers": "Your plan allows {limit, plural, one {# admin user} other {# admin users}}. Upgrade or remove an admin role first.",
@@ -1154,6 +1253,15 @@
     },
     "announcements": {
       "noAck": "This announcement doesn't ask for an acknowledgement."
+    },
+    "delegation": {
+      "tooLong": "A delegation can last a year at most.",
+      "startPast": "The start date can't be in the past.",
+      "self": "Choose someone other than the approver.",
+      "sensitive": "This person can't see some of the chosen request types (payroll, loans or settlements). Remove those types or choose someone else."
+    },
+    "notifications": {
+      "mandatory": "Security emails can't be turned off."
     }
   },
   "email": {
@@ -1227,6 +1335,10 @@
     "probation_ending": {
       "subject": "Probation for {employeeEn} ends on {probationEndDate}",
       "body": "The probation period of {employeeEn} ends on {probationEndDate}.\n\nConfirm the employee or extend the probation before then:\n{link}"
+    },
+    "notification": {
+      "subject": "{text}",
+      "body": "{text}\n\nOpen it in Dm HR:\n{link}"
     }
   },
   "billing": {
@@ -5105,6 +5217,157 @@
       "absent": "Days absent",
       "overtime": "Overtime hours",
       "hours": "hours"
+    }
+  },
+  "workflows": {
+    "title": "Approval flows",
+    "description": "Who approves each kind of request, in what order, and how long they have. Changes apply to new requests; requests already under way keep their flow.",
+    "add": "Add a flow for {subject}",
+    "preset": "Uses the preset flow, created with the first request.",
+    "name": "Name",
+    "company": "Company",
+    "applies": "Applies",
+    "priority": "Priority",
+    "stepCount": "Steps",
+    "version": "Version",
+    "status": "Status",
+    "allCompanies": "All companies",
+    "whenRules": "When its rules hold",
+    "always": "Always",
+    "active": "Active",
+    "inactive": "Off",
+    "newTitle": "New approval flow",
+    "newDescription": "A flow for {subject}.",
+    "editTitle": "Approval flow",
+    "back": "Back to approval flows",
+    "versions": "Versions",
+    "versionN": "Version {n}",
+    "detail": {
+      "saving": "Saving…",
+      "activate": {
+        "button": "Turn on",
+        "title": "Turn this flow on?",
+        "body": "New requests can use it again.",
+        "done": "Flow turned on."
+      },
+      "deactivate": {
+        "button": "Turn off",
+        "title": "Turn this flow off?",
+        "body": "New requests won't use it. Requests under way keep it.",
+        "done": "Flow turned off."
+      }
+    },
+    "editor": {
+      "save": "Publish",
+      "saving": "Publishing…",
+      "saved": "New version published.",
+      "nameAr": "Name (Arabic)",
+      "nameEn": "Name (English)",
+      "company": "Company",
+      "companyHint": "A company's own flow is used before the flows for all companies.",
+      "allCompanies": "All companies",
+      "priority": "Priority",
+      "priorityHint": "When several flows match, the highest priority is used.",
+      "when": "When this flow applies",
+      "whenHint": "With no rules it always applies. With rules, all of them must hold.",
+      "rawCondition": "This was set up another way and is kept as it is.",
+      "ruleN": "Rule {n}",
+      "addRule": "Add a rule",
+      "removeRule": "Remove",
+      "noAttributes": "This request type has nothing to test.",
+      "attribute": "Field",
+      "operator": "Test",
+      "value": "Value",
+      "choose": "Choose…",
+      "steps": "Approval steps",
+      "stepN": "Step {n}",
+      "moveUp": "Move step {n} up",
+      "moveDown": "Move step {n} down",
+      "removeStep": "Remove step {n}",
+      "approver": "Approver",
+      "resolvers": {
+        "manager": "The employee's manager",
+        "department_head": "The department head",
+        "role": "Holders of a role",
+        "member": "A named member"
+      },
+      "levels": "Levels up",
+      "levelN": "{n, plural, one {Direct manager} other {# levels up}}",
+      "role": "Role",
+      "member": "Member",
+      "mode": "How they decide",
+      "modes": {
+        "single": "One decides",
+        "parallel_all": "All must approve",
+        "parallel_any": "First approval counts"
+      },
+      "modeHints": {
+        "single": "If several people are found, the first to act decides.",
+        "parallel_all": "Everyone found must approve.",
+        "parallel_any": "The first approval completes the step."
+      },
+      "sla": "Time to decide (hours)",
+      "slaHint": "Optional. The approver is reminded when it passes; another period later the task moves up.",
+      "fallback": "If nobody is found",
+      "fallbackHint": "Also where escalation goes when the approver has no manager.",
+      "fallbackDefault": "HR Admin, then account owners",
+      "skip": "Skip this step when",
+      "skipN": "Skip rule for step {n}",
+      "addSkip": "Add a skip rule",
+      "addStep": "Add a step",
+      "versionNote": "Publishing creates a new version. Requests already under way keep the version they started with.",
+      "attributes": {
+        "days": "Days",
+        "category": "Leave category",
+        "kind": "Kind",
+        "section": "Section",
+        "principal": "Amount",
+        "overCap": "Above the deduction cap",
+        "amount": "Amount",
+        "employees": "Employees",
+        "totalNet": "Total net pay",
+        "type": "Run type",
+        "total": "Total"
+      },
+      "ops": {
+        "gt": "is more than",
+        "gte": "is at least",
+        "lt": "is less than",
+        "lte": "is at most",
+        "eq": "is",
+        "ne": "is not"
+      },
+      "values": {
+        "annual": "Annual",
+        "sick": "Sick",
+        "maternity": "Maternity",
+        "paternity": "Paternity",
+        "marriage": "Marriage",
+        "bereavement": "Bereavement",
+        "hajj": "Hajj",
+        "exam": "Exam",
+        "iddah": "Iddah",
+        "unpaid": "Unpaid",
+        "emergency": "Emergency",
+        "compensatory": "Compensatory",
+        "workday": "Working day",
+        "rest_day": "Rest day",
+        "holiday": "Public holiday",
+        "contact": "Contact details",
+        "emergency_contacts": "Emergency contacts",
+        "dependants": "Dependants",
+        "loan": "Loan",
+        "advance": "Advance",
+        "defer": "Deferral",
+        "settle": "Early settlement",
+        "earning": "Earning",
+        "deduction": "Deduction",
+        "regular": "Regular",
+        "off_cycle": "Off-cycle",
+        "reversal": "Reversal",
+        "true": "Yes",
+        "false": "No"
+      }
     }
   }
 }

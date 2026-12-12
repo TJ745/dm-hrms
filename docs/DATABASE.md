@@ -368,6 +368,15 @@ The "own reporting line" (manager) and "self" (employee) scopes are **implicit**
 - `employee_event` gains the type `profile_change`, with a partial unique index so an employee has one pending change of each kind. `file_purpose` gains `hr_request_response`. The worker's role reads announcements and may only set `notified_at` (and `updated_at`).
 - The migration creates the Saudi preset rule set for existing companies; new companies get it on creation.
 
+**As built in Phase 14** (migration `20261213000000_workflow_notifications`; 3 tenant tables, 106 in all, and `push_device`):
+
+- `workflow_task` gains `reminded_at` and `escalates_at`, with a partial index on open tasks that have a due time.
+- `delegation` as built: `start_date` and `end_date` (dates), `subject_types` (empty means every type), `reason`, `created_by`, `applied_at` (open tasks moved), `revoked_at/by`, `version`. CHECKs: not to oneself, dates in order, revoked fields together.
+- `notification_preference` (membership, category, channel `email` or `push`, enabled; unique per membership, category and channel). In-app has no row: it is always on.
+- `notification_delivery` (notification, channel, destination hash, status `queued`, `sent`, `failed`, `skipped`, attempts, provider reference, last error, sent and receipt times; unique per notification, channel and destination).
+- `push_device` (class U, `own_rows`): user, Expo push token (unique), platform `ios` or `android`, app version, last seen, `disabled_at`. The mobile apps register devices in Phase 15.
+- The worker's role: see ARCHITECTURE §28 #8.
+
 ### 3.14 Workflow (class T)
 | Table | Key columns | Constraints and notes |
 |---|---|---|

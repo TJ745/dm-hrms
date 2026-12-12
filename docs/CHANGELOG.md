@@ -5,6 +5,14 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-12 — Phase 14: advanced approvals and notifications (approved):
+  - **Delegation (D69).** Approvers hand their approvals to another member for a date range, for every request type or chosen ones; workflow admins can do it for an absent approver. Open tasks move when it starts. Payroll, loan and settlement approvals only go to someone who can already see them. The history shows who acted for whom.
+  - **Reminders and escalation (D70).** A flow step can have an SLA: the approver is reminded when it passes, and the task moves up (their manager, then the fallback role, then the account owners) one SLA later.
+  - **Workflow designer.** Flows per request type, for all companies or one, with conditions, priority and steps; turning flows on and off. Saving publishes a new version; running requests keep theirs.
+  - **Email and push (D71, D72).** Notifications go out by email and mobile push, in the member's language, by their preferences, and never twice. The mobile apps register devices in Phase 15.
+  - **Preferences.** Members choose email and push per category; security email stays on.
+  - **Tests.** Unit tests for request types, message text, preferences and the push sender; a workflow-advanced integration suite; Phase 14 rows in the isolation and RLS suites.
+  - **Fixes to earlier phases.** A delegate's decision now records the approver it was made for (MODULES O AC3).
 - 2026-12-12 — Phase 13: employee and manager portals (approved):
   - **Employee home.** My requests, attendance today, leave balances, the latest payslip, expiring documents and announcements on the home page.
   - **Profile changes (D65).** Employees ask to change their contact details, emergency contacts or dependants; HR approves and the change is applied. One pending change of each kind.
@@ -113,6 +121,8 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 - 2026-12-08 — Phase 1 documentation drafts: `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md`.
 
 ### Decided
+- 2026-12-12 — Phase 14 approved: delegation, reminders and escalation, the workflow designer, email and push delivery and notification preferences; the workflow-advanced, workflow, isolation, engagement and RLS suites and the e2e flows (with the new pages in English and Arabic) pass. The 8 implementation decisions in ARCHITECTURE §28 approved.
+- 2026-12-12 — Phase 14 decisions: D69 (delegation to any active member, guarded for sensitive types; workflow admins for absent approvers), D70 (remind at the SLA, then move up to the manager, fallback role, then owners), D71 (email defaults follow the MODULES P matrix; security email mandatory) and D72 (Expo push sending now; devices registered by the apps in Phase 15). The 8 implementation decisions in ARCHITECTURE §28 were proposed with the build.
 - 2026-12-12 — Phase 13 approved: Modules M and N with the employee home, profile changes, HR requests, announcements, the team view and report, and bulk approve; the engagement, isolation and RLS suites and the e2e flows (with the HR request steps) pass. The 8 implementation decisions in ARCHITECTURE §27 approved.
 - 2026-12-12 — Phase 13 decisions: D65 (profile changes for contact details, emergency contacts and dependants, approved by HR), D66 (HR requests go to HR only; three presets, custom types), D67 (bulk approve only, for leave, attendance corrections and overtime) and D68 (team report on screen and as Excel). The 8 implementation decisions in ARCHITECTURE §27 were proposed with the build.
 - 2026-12-11 — Phase 12 approved: Module L with the statement PDF, the provision and the liability report; the EOS-* and FS-* golden cases, the settlement, isolation and RLS suites and the e2e flows (with the payroll and settlement steps) pass. The 12 implementation decisions in ARCHITECTURE §26 approved.

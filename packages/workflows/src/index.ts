@@ -2,3 +2,4 @@
 // persistence, notifications and the approver directory live in the DAL.
 export * from "./definition";
 export * from "./engine";
+export * from "./subjects";

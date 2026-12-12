@@ -2,7 +2,6 @@ import "@/server/dal/subjects";
 import { Badge } from "@dmhr/ui/components/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@dmhr/ui/components/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@dmhr/ui/components/table";
-import { cn } from "@dmhr/ui/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -11,6 +10,7 @@ import { EmptyState, PageHeader } from "@/components/page-header";
 import { listMyOpenTasks, listMyRequests } from "@/server/dal/workflow";
 import { appDb } from "@/server/db";
 import { getFormatter } from "@/server/format";
+import { allows } from "@/server/context";
 import { getTenantContext, pageRead } from "@/server/tenant-context";
 import { BULK_APPROVABLE_SUBJECTS } from "@dmhr/validation";
 import { decideTaskAction } from "./actions";
@@ -18,6 +18,7 @@ import { BulkApprove } from "./bulk-approve";
 import { DecisionForm } from "./decision-form";
 import { STATUS_VARIANT } from "./status";
 import { subjectLabel } from "./subject";
+import { ApprovalTabs } from "./tabs";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("approvals"))("title") };
@@ -35,21 +36,11 @@ export default async function ApprovalsPage({ params, searchParams }: PageProps<
   const now = ctx.now();
 
   const tabs = (
-    <nav aria-label={t("tabsLabel")} className="flex gap-1 border-b">
-      {(["inbox", "requests"] as const).map((k) => (
-        <Link
-          key={k}
-          href={k === "inbox" ? base : `${base}?tab=requests`}
-          aria-current={tab === k ? "page" : undefined}
-          className={cn(
-            "-mb-px border-b-2 px-3 py-2 font-medium text-muted-foreground hover:text-foreground",
-            tab === k ? "border-primary text-foreground" : "border-transparent",
-          )}
-        >
-          {t(`tabs.${k}`)}
-        </Link>
-      ))}
-    </nav>
+    <ApprovalTabs
+      slug={ctx.tenantSlug}
+      current={tab}
+      delegations={allows(ctx, "self.delegation.manage") || allows(ctx, "workflow.admin")}
+    />
   );
 
   if (tab === "requests") {
@@ -136,6 +127,14 @@ export default async function ApprovalsPage({ params, searchParams }: PageProps<
                       {t("from", { name: task.requesterName })} ·{" "}
                       {t("received", { when: f.relative(task.createdAt, now) })}
                     </CardDescription>
+                    {task.onBehalfOfName || task.escalationLevel > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {task.onBehalfOfName ? (
+                          <Badge variant="info">{t("onBehalfOf", { name: task.onBehalfOfName })}</Badge>
+                        ) : null}
+                        {task.escalationLevel > 0 ? <Badge variant="warning">{t("escalated")}</Badge> : null}
+                      </div>
+                    ) : null}
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3">
                     {task.dueAt ? (

@@ -311,6 +311,14 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 - **Bulk approve (D67)** acts only on the member's own open tasks, each checked as if decided alone.
 - Pages and navigation also need the `engagement` module for announcements.
 
+**As built in Phase 14 (approved 2026-12-12).** No permissions were added. This is how the existing ones apply (ARCHITECTURE §28):
+
+- **Delegation (D69).** `self.delegation.manage` delegates one's own approvals; `workflow.admin` sets or revokes anyone's, including one's own. A delegate never receives a payroll run, payroll adjustment, loan or settlement task unless they hold the matching view permission (`payroll.view`, `loan.view`, `settlement.view`). The delegate decides in their own name; the history records the approver they acted for.
+- **Escalation (D70)** needs no permission: the worker moves the task, and the new assignee's right to approve comes from the task.
+- **Designer.** `workflow.definition.manage` lists, edits, publishes and turns off flows.
+- **Preferences.** Every member manages their own; nobody can see or change another member's.
+- Push devices are the user's own rows (`own_rows`).
+
 ---
 
 ## 7. Integrity rules

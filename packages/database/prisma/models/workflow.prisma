@@ -1,5 +1,5 @@
-// Workflow engine core (DATABASE.md §3.14, MODULES O; D15). Delegation, escalation and the
-// designer UI arrive in Phase 14.
+// Workflow engine (DATABASE.md §3.14, MODULES O; D15). Phase 14 adds delegation (D69),
+// reminders and escalation (D70) and the designer UI.
 
 model WorkflowDefinition {
   tenantId    String   @map("tenant_id") @db.Uuid
@@ -114,6 +114,10 @@ model WorkflowTask {
   status                    WorkflowTaskStatus @default(open)
   outcome                   WorkflowOutcome?
   dueAt                     DateTime?          @map("due_at") @db.Timestamptz
+  /// When the approver was reminded that the SLA passed (D70).
+  remindedAt                DateTime?          @map("reminded_at") @db.Timestamptz
+  /// When the task moves up if still open: the due date plus another SLA period (D70).
+  escalatesAt               DateTime?          @map("escalates_at") @db.Timestamptz
   escalationLevel           Int                @default(0) @map("escalation_level")
   completedAt               DateTime?          @map("completed_at") @db.Timestamptz
   version                   Int                @default(1)
@@ -127,6 +131,7 @@ model WorkflowTask {
   @@unique([tenantId, id])
   @@index([tenantId, assigneeMembershipId, status])
   @@index([tenantId, instanceId])
+  @@index([dueAt], map: "workflow_task_open_due_idx", where: raw("status = 'open' AND due_at IS NOT NULL"))
   @@map("workflow_task")
 }
 
@@ -166,4 +171,35 @@ model WorkflowAction {
   @@unique([tenantId, id])
   @@index([tenantId, instanceId, at])
   @@map("workflow_action")
+}
+
+/// An approver hands their approvals to another member for a date range (D69). Tasks assigned
+/// in the range go to the delegate; the approver's open tasks move when it starts (applied_at).
+model Delegation {
+  tenantId         String    @map("tenant_id") @db.Uuid
+  id               String    @id @default(uuid(7)) @db.Uuid
+  fromMembershipId String    @map("from_membership_id") @db.Uuid
+  toMembershipId   String    @map("to_membership_id") @db.Uuid
+  /// Inclusive dates in Riyadh time.
+  startDate        DateTime  @map("start_date") @db.Date
+  endDate          DateTime  @map("end_date") @db.Date
+  /// Subject types covered; empty means all.
+  subjectTypes     String[]  @default([]) @map("subject_types")
+  reason           String?
+  createdBy        String    @map("created_by") @db.Uuid
+  appliedAt        DateTime? @map("applied_at") @db.Timestamptz
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz
+  revokedBy        String?   @map("revoked_by") @db.Uuid
+  version          Int       @default(1)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  from   TenantMembership @relation("DelegationFrom", fields: [tenantId, fromMembershipId], references: [tenantId, id], onDelete: Restrict)
+  to     TenantMembership @relation("DelegationTo", fields: [tenantId, toMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, fromMembershipId, endDate])
+  @@index([tenantId, toMembershipId, endDate])
+  @@map("delegation")
 }

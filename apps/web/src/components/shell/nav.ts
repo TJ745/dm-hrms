@@ -29,5 +29,6 @@ export type NavIcon =
   | "team"
   | "announcements"
   | "hrRequests"
+  | "workflows"
   | "me";
 export type NavItem = { href: string; label: string; icon: NavIcon; count?: number; exact?: boolean };

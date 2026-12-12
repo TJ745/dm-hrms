@@ -26,6 +26,8 @@ export const EMAIL_TEMPLATES = [
   "document_expiring",
   "document_expired",
   "probation_ending",
+  // Any in-app notification sent by email (Phase 14, D71)
+  "notification",
 ] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 export type EmailLocale = "ar" | "en";

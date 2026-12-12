@@ -2,6 +2,7 @@ import { Button } from "@dmhr/ui/components/button";
 import { cn } from "@dmhr/ui/lib/utils";
 import { pageInput } from "@dmhr/validation";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { DateTime } from "@/components/dates";
 import { EmptyState, PageHeader } from "@/components/page-header";
@@ -40,7 +41,17 @@ export default async function NotificationsPage({ params, searchParams }: PagePr
     <>
       <PageHeader
         title={t("title")}
-        actions={items.some((n) => !n.readAt) ? <MarkAllRead action={markAllReadAction.bind(null, slug)} /> : null}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              className="text-primary underline-offset-4 hover:underline"
+              href={`/${slug}/notifications/preferences`}
+            >
+              {t("preferencesLink")}
+            </Link>
+            {items.some((n) => !n.readAt) ? <MarkAllRead action={markAllReadAction.bind(null, slug)} /> : null}
+          </div>
+        }
       />
       {items.length === 0 ? (
         <EmptyState title={t("empty")} />

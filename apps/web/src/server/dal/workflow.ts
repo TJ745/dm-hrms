@@ -15,12 +15,14 @@ import {
   conditionSchema,
   decide as engineDecide,
   dueAt,
+  escalatesAt,
   planFrom,
   reassign as engineReassign,
   resubmit as engineResubmit,
   selectDefinition,
   stepsSchema,
 } from "@dmhr/workflows";
+import { findDelegate } from "@dmhr/workflows/db";
 import { localDate } from "@dmhr/business-logic";
 import { z } from "zod";
 import { audit } from "../audit";
@@ -194,9 +196,14 @@ export async function saveWorkflowDefinition(
 ): Promise<{ definitionId: string; version: number }> {
   requirePermission(ctx, "workflow.definition.manage");
   const input = saveDefinitionInput.parse(raw);
-  if (input.companyId) throw new DomainError("NOT_FOUND"); // companies arrive in Phase 7
 
   return inTenant(db, ctx, async (tx) => {
+    if (
+      input.companyId &&
+      (await tx.company.count({ where: { tenantId: ctx.tenantId, id: input.companyId } })) === 0
+    ) {
+      throw new DomainError("NOT_FOUND");
+    }
     for (const step of input.steps) {
       for (const roleId of [step.resolver.kind === "role" ? step.resolver.roleId : null, step.fallbackRoleId]) {
         if (roleId && (await tx.role.count({ where: { tenantId: ctx.tenantId, id: roleId, active: true } })) === 0) {
@@ -214,8 +221,9 @@ export async function saveWorkflowDefinition(
     let definitionId = input.definitionId;
     if (definitionId) {
       const updated = await tx.workflowDefinition.updateMany({
-        where: { tenantId: ctx.tenantId, id: definitionId },
+        where: { tenantId: ctx.tenantId, id: definitionId, subjectType: input.subjectType },
         data: {
+          companyId: input.companyId,
           nameAr: input.nameAr,
           nameEn: input.nameEn,
           priority: input.priority,
@@ -229,7 +237,7 @@ export async function saveWorkflowDefinition(
         data: {
           tenantId: ctx.tenantId,
           subjectType: input.subjectType,
-          companyId: null,
+          companyId: input.companyId,
           nameAr: input.nameAr,
           nameEn: input.nameEn,
           priority: input.priority,
@@ -407,7 +415,14 @@ export async function startWorkflow(tx: Tx, ctx: TenantContext, input: StartInpu
   await applyPlan(
     tx,
     ctx,
-    { instanceId, subjectType: input.subjectType, subjectId: input.subjectId, steps, requester: ctx.membershipId },
+    {
+      instanceId,
+      subjectType: input.subjectType,
+      subjectId: input.subjectId,
+      steps,
+      requester: ctx.membershipId,
+      attrs: snapshot.attrs,
+    },
     plan,
   );
   await audit(tx, ctx, {
@@ -425,9 +440,13 @@ type InstanceRef = {
   subjectId: string;
   steps: readonly Step[];
   requester: string;
+  attrs: SubjectAttributes;
 };
 
-/** Records skipped steps, then creates the next step's tasks and tells the approvers. */
+/**
+ * Records skipped steps, then creates the next step's tasks and tells the approvers. An
+ * approver with a delegation in effect gets nothing: the task goes to the delegate (D69).
+ */
 async function applyPlan(tx: Tx, ctx: TenantContext, ref: InstanceRef, plan: Plan): Promise<void> {
   for (const stepIndex of plan.skipped) {
     await tx.workflowAction.create({
@@ -437,14 +456,30 @@ async function applyPlan(tx: Tx, ctx: TenantContext, ref: InstanceRef, plan: Pla
   if (plan.kind !== "assign") return;
   const step = ref.steps[plan.stepIndex]!;
   const due = dueAt(step, ctx.now());
-  for (const assignee of plan.assignees) {
+  const today = localDate(ctx.now(), EMPLOYEE_TZ);
+  const companyId = typeof ref.attrs.companyId === "string" ? ref.attrs.companyId : null;
+  const given = new Set<string>();
+  for (const approver of plan.assignees) {
+    const delegate = await findDelegate(tx, {
+      tenantId: ctx.tenantId,
+      membershipId: approver,
+      subjectType: ref.subjectType,
+      companyId,
+      requester: ref.requester,
+      today,
+    });
+    const assignee = delegate ?? approver;
+    if (given.has(assignee)) continue;
+    given.add(assignee);
     await tx.workflowTask.create({
       data: {
         tenantId: ctx.tenantId,
         instanceId: ref.instanceId,
         stepIndex: plan.stepIndex,
         assigneeMembershipId: assignee,
+        delegatedFromMembershipId: delegate ? approver : null,
         dueAt: due,
+        escalatesAt: escalatesAt(step.slaHours, due),
       },
     });
     await notify(tx, ctx.tenantId, {
@@ -535,7 +570,7 @@ export async function decideTask(
   return inTenant(db, ctx, async (tx) => {
     const task = await tx.workflowTask.findFirst({
       where: { tenantId: ctx.tenantId, id: input.taskId, assigneeMembershipId: ctx.membershipId },
-      select: { instanceId: true, status: true, outcome: true },
+      select: { instanceId: true, status: true, outcome: true, delegatedFromMembershipId: true },
     });
     if (!task) throw new DomainError("NOT_FOUND");
     const { instance, snapshot, state } = await loadState(tx, ctx.tenantId, task.instanceId);
@@ -571,6 +606,8 @@ export async function decideTask(
         instanceId: instance.id,
         taskId: input.taskId,
         actorMembershipId: ctx.membershipId,
+        // D69: a delegate acts on the original approver's behalf, and the history says so.
+        onBehalfOfMembershipId: task.delegatedFromMembershipId,
         action: actionType,
         comment: input.comment ?? null,
       },
@@ -601,6 +638,7 @@ export async function decideTask(
         subjectId: instance.subjectId,
         steps: snapshot.steps,
         requester: instance.requesterMembershipId,
+        attrs: snapshot.attrs,
       };
       if (plan.kind === "assign") {
         await tx.workflowInstance.update({
@@ -706,6 +744,7 @@ export async function resubmitInstance(
         subjectId: instance.subjectId,
         steps: snapshot.steps,
         requester: ctx.membershipId,
+        attrs: snapshot.attrs,
       };
       await applyPlan(tx, ctx, ref, plan);
       if (plan.kind === "approved") await finish(tx, ctx, instance, "approved");
@@ -755,6 +794,7 @@ export async function reassignTask(
         assigneeMembershipId: input.toMembershipId,
         delegatedFromMembershipId: result.from,
         dueAt: dueAt(step, ctx.now()),
+        escalatesAt: escalatesAt(step.slaHours, dueAt(step, ctx.now())),
       },
       select: { id: true },
     });
@@ -799,12 +839,16 @@ export type InboxItem = {
   stepIndex: number;
   createdAt: Date;
   dueAt: Date | null;
+  /** Set when the task came by delegation (D69): the approver it was meant for. */
+  onBehalfOfName: string | null;
+  /** How many times it moved up after its SLA (D70). */
+  escalationLevel: number;
 };
 
 /** The approvals inbox: the member's open tasks (index tenant_id, assignee, status). */
 export async function listMyOpenTasks(db: DbClient, ctx: TenantContext): Promise<InboxItem[]> {
-  const rows = await inTenant(db, ctx, (tx) =>
-    tx.workflowTask.findMany({
+  const { rows, names } = await inTenant(db, ctx, async (tx) => {
+    const rows = await tx.workflowTask.findMany({
       where: { tenantId: ctx.tenantId, assigneeMembershipId: ctx.membershipId, status: "open" },
       orderBy: { createdAt: "asc" },
       take: 200,
@@ -813,12 +857,22 @@ export async function listMyOpenTasks(db: DbClient, ctx: TenantContext): Promise
         stepIndex: true,
         createdAt: true,
         dueAt: true,
+        delegatedFromMembershipId: true,
+        escalationLevel: true,
         instance: {
           select: { id: true, subjectType: true, requester: { select: { user: { select: { name: true } } } } },
         },
       },
-    }),
-  );
+    });
+    const from = [...new Set(rows.flatMap((r) => (r.delegatedFromMembershipId ? [r.delegatedFromMembershipId] : [])))];
+    const members = from.length
+      ? await tx.tenantMembership.findMany({
+          where: { tenantId: ctx.tenantId, id: { in: from } },
+          select: { id: true, user: { select: { name: true } } },
+        })
+      : [];
+    return { rows, names: new Map(members.map((m) => [m.id, m.user.name])) };
+  });
   return rows.map((r) => ({
     taskId: r.id,
     instanceId: r.instance.id,
@@ -827,6 +881,8 @@ export async function listMyOpenTasks(db: DbClient, ctx: TenantContext): Promise
     stepIndex: r.stepIndex,
     createdAt: r.createdAt,
     dueAt: r.dueAt,
+    onBehalfOfName: r.delegatedFromMembershipId ? (names.get(r.delegatedFromMembershipId) ?? null) : null,
+    escalationLevel: r.escalationLevel,
   }));
 }
 

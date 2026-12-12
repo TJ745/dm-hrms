@@ -1,11 +1,13 @@
 import type { DbClient } from "@dmhr/database";
+import { wants } from "@dmhr/notifications";
 import type { Member } from "./audience";
 
-type Db = Pick<DbClient, "notification" | "outboxEvent">;
+type Db = Pick<DbClient, "notification" | "outboxEvent" | "notificationPreference">;
 
 /**
  * An in-app notification (and its realtime nudge) plus an email, through the outbox (ADR-0007),
- * in the caller's transaction. Params carry both languages' names; each language's message uses
+ * in the caller's transaction. The email follows the member's preference for the category
+ * (D71); push goes with the notification's delivery job. Params carry both languages' names; each language's message uses
  * its own (`{employeeAr}` or `{employeeEn}`).
  */
 export async function notifyMember(
@@ -21,11 +23,12 @@ export async function notifyMember(
     email: { template: "document_expiring" | "document_expired" | "probation_ending"; link: string } | null;
   },
 ): Promise<void> {
+  const category = input.entityType === "document" ? "documents" : "employees";
   const n = await tx.notification.create({
     data: {
       tenantId,
       recipientMembershipId: member.membershipId,
-      category: input.entityType === "document" ? "documents" : "employees",
+      category,
       eventCode: input.eventCode,
       params: input.params,
       entityType: input.entityType,
@@ -41,7 +44,13 @@ export async function notifyMember(
       payload: { notificationId: n.id, userId: member.userId, membershipId: member.membershipId },
     },
   ];
-  if (input.email) {
+  const choice = input.email
+    ? await tx.notificationPreference.findFirst({
+        where: { tenantId, membershipId: member.membershipId, category, channel: "email" },
+        select: { enabled: true },
+      })
+    : null;
+  if (input.email && wants(category, "email", choice?.enabled)) {
     const params = Object.fromEntries(Object.entries(input.params).map(([k, v]) => [k, String(v)]));
     events.push({
       tenantId,

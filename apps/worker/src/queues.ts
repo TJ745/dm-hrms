@@ -32,6 +32,12 @@ export const QUEUES = {
   settlementStatement: "settlement.statement",
   /** Every minute: notify the audience of announcements whose publish time has come (Phase 13). */
   announcements: "engagement.announcements",
+  /** Outbox `notification.created`: realtime nudge, then email and push by preference (Phase 14). */
+  deliver: "notify.deliver",
+  /** Every 15 minutes: Expo push receipts (Phase 14, D72). */
+  pushReceipts: "notify.push-receipts",
+  /** Every 5 minutes: delegations starting, approval reminders and escalation (Phase 14). */
+  workflowSla: "workflow.sla",
   /** Jobs that failed every retry, kept for inspection. */
   deadLetter: "system.dead-letter",
 } as const;
@@ -39,7 +45,7 @@ export const QUEUES = {
 /** Which queue handles each outbox event type. Unknown types stay in the outbox with an error. */
 export const OUTBOX_ROUTES: Record<string, string> = {
   "email.send": QUEUES.email,
-  "notification.created": QUEUES.realtime,
+  "notification.created": QUEUES.deliver,
   "session.revoked": QUEUES.realtime,
   "billing.zatca_submit": QUEUES.zatca,
   "billing.document_cleared": QUEUES.billingDocument,

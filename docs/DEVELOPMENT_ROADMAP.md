@@ -24,7 +24,8 @@
 | 11 | Payroll, loans and advances | ✅ Approved 2026-12-11 |
 | 12 | Final settlement | ✅ Approved 2026-12-11 |
 | 13 | Employee and manager portals | ✅ Approved 2026-12-12 |
-| 14–18 | — | ⏳ Not started |
+| 14 | Approval and notification engines (advanced) | ✅ Approved 2026-12-12 |
+| 15–18 | — | ⏳ Not started |
 
 ## Phases
 

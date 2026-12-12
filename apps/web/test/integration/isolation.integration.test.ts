@@ -250,6 +250,13 @@ import {
   submit,
 } from "./fixtures";
 import { activateRuleSet, addRuleVersion, copyRuleSet, listRuleSets } from "@/server/dal/settlements/rules";
+import { allDelegations, createDelegation, delegationMembers, revokeDelegation } from "@/server/dal/delegations";
+import {
+  getDefinition,
+  listDefinitions,
+  saveDesignedDefinition,
+  setDefinitionActive,
+} from "@/server/dal/workflow-designer";
 import {
   acknowledgeAnnouncement,
   deleteAnnouncement,
@@ -353,6 +360,8 @@ type Foreign = {
   hrRequestId: string;
   announcementId: string;
   profileChangeId: string;
+  // Phase 14: a delegation.
+  delegationId: string;
 };
 
 /** Tenant A's own company and department, for operations that mix in one foreign ID. */
@@ -876,6 +885,23 @@ beforeAll(async () => {
     };
   });
 
+  // Tenant B's delegation (Phase 14).
+  const delegationB = await withTenant(db(), { tenantId: B.tenantId, userId: B.owner.id }, async (tx) => {
+    const ownerMembership = await tx.tenantMembership.findFirstOrThrow({
+      where: { tenantId: B.tenantId, userId: B.owner.id },
+    });
+    return tx.delegation.create({
+      data: {
+        tenantId: B.tenantId,
+        fromMembershipId: ownerMembership.id,
+        toMembershipId: memberB.membershipId,
+        startDate: new Date(`${addDays(today(), 1)}T00:00:00Z`),
+        endDate: new Date(`${addDays(today(), 5)}T00:00:00Z`),
+        createdBy: ownerMembership.id,
+      },
+    });
+  });
+
   ownShiftA = (
     await createShift(db(), ctxA, {
       companyId: ownCompanyA,
@@ -898,6 +924,7 @@ beforeAll(async () => {
     loanId,
     ...settled,
     ...engaged,
+    delegationId: delegationB.id,
     leaveTypeId,
     leavePolicyId,
     leavePolicyVersionId,
@@ -2106,6 +2133,42 @@ const OPERATIONS: [string, (ctx: TenantContext, f: Foreign) => Promise<unknown>]
   ["getAnnouncement", (ctx, f) => getAnnouncement(db(), ctx, f.announcementId)],
   ["deleteAnnouncement", (ctx, f) => deleteAnnouncement(db(), ctx, f.announcementId)],
   ["acknowledgeAnnouncement", (ctx, f) => acknowledgeAnnouncement(db(), ctx, f.announcementId)],
+  // Phase 14: designer and delegations.
+  ["getDefinition", (ctx, f) => getDefinition(db(), ctx, f.definitionId)],
+  ["setDefinitionActive", (ctx, f) => setDefinitionActive(db(), ctx, { definitionId: f.definitionId, active: false })],
+  [
+    "saveDesignedDefinition: foreign company",
+    (ctx, f) =>
+      saveDesignedDefinition(db(), ctx, {
+        subjectType: "leave_request",
+        companyId: f.companyId,
+        nameAr: "تعريف",
+        nameEn: "Definition",
+        steps: [{ resolver: { kind: "manager" } }],
+      }),
+  ],
+  ["revokeDelegation", (ctx, f) => revokeDelegation(db(), ctx, f.delegationId)],
+  [
+    "createDelegation: foreign delegate",
+    (ctx, f) =>
+      createDelegation(db(), ctx, {
+        toMembershipId: f.membershipId,
+        startDate: today(),
+        endDate: addDays(today(), 3),
+        subjectTypes: [],
+      }),
+  ],
+  [
+    "createDelegation: foreign approver",
+    (ctx, f) =>
+      createDelegation(db(), ctx, {
+        fromMembershipId: f.membershipId,
+        toMembershipId: ownMemberA,
+        startDate: today(),
+        endDate: addDays(today(), 3),
+        subjectTypes: [],
+      }),
+  ],
   ["withdrawProfileChange", (ctx, f) => withdrawProfileChange(db(), ctx, f.profileChangeId)],
 ];
 
@@ -2207,6 +2270,10 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
       expect(await tx.announcementAck.count({ where: { announcementId: foreign.announcementId } })).toBe(0);
       const change = await tx.employeeEvent.findUniqueOrThrow({ where: { id: foreign.profileChangeId } });
       expect(change.status).toBe("pending");
+      const delegation = await tx.delegation.findUniqueOrThrow({ where: { id: foreign.delegationId } });
+      expect(delegation).toMatchObject({ revokedAt: null, version: 1 });
+      const definition = await tx.workflowDefinition.findUniqueOrThrow({ where: { id: foreign.definitionId } });
+      expect(definition.active).toBe(true);
     });
   });
 
@@ -2257,6 +2324,9 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
     expect(await listHrRequestTypes(db(), ctxA, foreign.companyId)).toEqual([]);
     expect((await listAnnouncements(db(), ctxA)).map((a) => a.id)).not.toContain(foreign.announcementId);
     expect((await myAnnouncements(db(), ctxA)).map((a) => a.id)).not.toContain(foreign.announcementId);
+    expect((await listDefinitions(db(), ctxA)).map((d) => d.id)).not.toContain(foreign.definitionId);
+    expect((await allDelegations(db(), ctxA)).map((d) => d.id)).not.toContain(foreign.delegationId);
+    expect((await delegationMembers(db(), ctxA)).map((m) => m.id)).not.toContain(foreign.membershipId);
     const log = await listAuditLog(db(), ctxA, { page: 1 });
     expect(log.items.every((e) => e.entityId !== foreign.instanceId)).toBe(true);
   });

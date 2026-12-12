@@ -202,6 +202,16 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
 - `isolation.integration.test.ts`: every Phase 13 read and write called with tenant B's IDs returns `NOT_FOUND` and writes nothing (request types, requests, announcements, profile changes); lists leave tenant B out.
 - `packages/database/test/rls.integration.test.ts`: the 4 new tables have forced row-level security (103 tenant tables in all).
 
+**Added in Phase 14 (approved 2026-12-12):**
+- Unit: `packages/workflows/test/subjects.test.ts` (request types, delegation cover, escalation time), `packages/notifications/test/delivery.test.ts` (message text, preference defaults and the mandatory channel, the Expo sender's batches and errors), and delegation and preference inputs in `packages/validation/test/engagement.test.ts`.
+- `apps/web/test/integration/workflow-advanced.integration.test.ts`:
+  - **Delegation (MODULES O AC3, D69):** open tasks move, new ones go to the delegate, and the history shows the delegate and the approver; revoking sends new tasks back; self, past and sensitive delegations and non-admins are refused; one starting later is applied by the worker.
+  - **Escalation (D70):** one reminder after the SLA, then the task moves to the fallback role, with the notifications and the history; the old assignee can no longer act.
+  - **Designer:** flows per company and condition; unknown types and companies refused; a request type keeps one default flow.
+  - **Preferences and delivery (MODULES P AC, D71, D72):** defaults and the mandatory channel; a failed email is retried and each destination is sent once; choices turn channels off; push receipts and unregistered devices; nothing for a suspended account.
+- `isolation.integration.test.ts`: every Phase 14 read and write called with tenant B's IDs returns `NOT_FOUND` and writes nothing (definitions, delegations); lists leave tenant B out.
+- `packages/database/test/rls.integration.test.ts`: the 3 new tenant tables have forced row-level security (106 tenant tables in all).
+
 ---
 
 ## 5. Database integrity tests

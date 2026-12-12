@@ -104,6 +104,9 @@ model Tenant {
   announcements          Announcement[]
   announcementAcks       AnnouncementAck[]
   siSchemes              SiScheme[]
+  delegations            Delegation[]
+  notificationPrefs      NotificationPreference[]
+  notificationDeliveries NotificationDelivery[]
 
   @@map("tenant")
 }
@@ -134,20 +137,23 @@ model TenantMembership {
   createdBy         String?          @map("created_by") @db.Uuid
   updatedBy         String?          @map("updated_by") @db.Uuid
 
-  tenant           Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  user             User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
-  employee         Employee?            @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
-  roles            MembershipRole[]
-  accessEvents     TenantAccessEvent[]
-  invitationsSent  Invitation[]
-  notifications    Notification[]
-  requested        WorkflowInstance[]
-  assignedTasks    WorkflowTask[]
-  actions          WorkflowAction[]
-  announcementAcks AnnouncementAck[]
-  checkouts        CheckoutSession[]
-  supportDecisions SupportAccessGrant[] @relation("SupportGrantDecider")
-  supportGrant     SupportAccessGrant[] @relation("SupportGrantMembership")
+  tenant            Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user              User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  employee          Employee?                @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  roles             MembershipRole[]
+  accessEvents      TenantAccessEvent[]
+  invitationsSent   Invitation[]
+  notifications     Notification[]
+  requested         WorkflowInstance[]
+  assignedTasks     WorkflowTask[]
+  actions           WorkflowAction[]
+  announcementAcks  AnnouncementAck[]
+  delegationsGiven  Delegation[]             @relation("DelegationFrom")
+  delegationsTaken  Delegation[]             @relation("DelegationTo")
+  notificationPrefs NotificationPreference[]
+  checkouts         CheckoutSession[]
+  supportDecisions  SupportAccessGrant[]     @relation("SupportGrantDecider")
+  supportGrant      SupportAccessGrant[]     @relation("SupportGrantMembership")
 
   @@unique([tenantId, id])
   @@unique([tenantId, userId])

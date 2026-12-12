@@ -6,10 +6,12 @@ import {
   approveTaskInput,
   bulkApproveInput,
   cancelInstanceInput,
+  delegationInput,
   reassignTaskInput,
   rejectTaskInput,
   requestChangesInput,
   resubmitInstanceInput,
+  revokeDelegationInput,
   uuid,
 } from "@dmhr/validation";
 import { z } from "zod";
@@ -21,7 +23,9 @@ import {
   resubmitInstance,
 } from "@/server/dal/workflow";
 import { bulkApprove } from "@/server/dal/engagement/approvals";
+import { createDelegation, revokeDelegation } from "@/server/dal/delegations";
 import { appDb } from "@/server/db";
+import { formObject } from "@/server/form-data";
 import { tenantAction } from "@/server/tenant-action";
 
 // Workflow actions (API_AND_SERVER_ACTIONS §4 "Workflow"). Approve and reject carry an
@@ -100,4 +104,27 @@ export async function attachmentLinkAction(slug: string, input: unknown) {
 /** Approves several leave, correction and overtime tasks, each on its own (D67). */
 export async function bulkApproveAction(slug: string, taskIds: string[]) {
   return tenantAction(slug, bulkApproveInput, { taskIds }, (ctx, d) => bulkApprove(appDb(), ctx, d.taskIds), "");
+}
+
+// Delegation (Phase 14, D69): a member delegates their own approvals (`self.delegation.manage`);
+// a workflow admin can set one for someone else.
+
+export async function createDelegationAction(slug: string, _prev: unknown, fd: FormData) {
+  return tenantAction(
+    slug,
+    delegationInput,
+    formObject(fd, ["subjectTypes"]),
+    (ctx, d) => createDelegation(appDb(), ctx, d),
+    "/approvals",
+  );
+}
+
+export async function revokeDelegationAction(slug: string, delegationId: string) {
+  return tenantAction(
+    slug,
+    revokeDelegationInput,
+    { delegationId },
+    (ctx, d) => revokeDelegation(appDb(), ctx, d.delegationId),
+    "/approvals",
+  );
 }

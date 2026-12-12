@@ -25,6 +25,15 @@ const schema = z.object({
   EMAIL_FROM: z.string().min(3),
   /** Links in emails point here. */
   APP_URL: z.url(),
+  // Push (Phase 14, D72): the Expo Push Service. The URL is only set for tests and local stand-ins.
+  EXPO_PUSH_URL: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  EXPO_ACCESS_TOKEN: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
   // Billing (Phase 6). The test provider is the only one until a gateway is chosen (D34).
   PAYMENT_PROVIDER: z.enum(["test"]).default("test"),
   PAYMENT_WEBHOOK_SECRET: z.string().min(32, "must be at least 32 characters"),

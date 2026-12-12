@@ -187,6 +187,13 @@ The workflow applies approved requests and cancellations, so there are no approv
 - `…/approvals/actions.ts`: `bulkApproveAction` (D67) returns the approved tasks and the failures with their reasons.
 - The team report's Excel file is `GET /{tenantSlug}/team/report/export?from=&to=` (D68).
 
+**As built in Phase 14 (approved 2026-12-12).**
+
+- `…/approvals/actions.ts`: `createDelegationAction`, `revokeDelegationAction` (D69). The DAL is `apps/web/src/server/dal/delegations.ts`.
+- `…/workflows/actions.ts`: `saveDefinitionAction` (publishes a new version), `setDefinitionActiveAction`. The DAL is `apps/web/src/server/dal/workflow-designer.ts`.
+- `…/notifications/actions.ts`: `setPreferenceAction` (D71). The DAL is `apps/web/src/server/dal/notification-preferences.ts`.
+- Worker queues: `notify.deliver`, `notify.push-receipts` and `workflow.sla` (§7).
+
 | Where | Actions |
 |---|---|
 | Setup | `createComponentAction`, `updateComponentAction`, `createStructureAction`, `updateStructureAction`, `addSiVersionAction`, `addSiRateAction`, `endSiRateAction` (dates today or later) |
@@ -259,8 +266,9 @@ Payloads never contain personal or financial data (ARCHITECTURE §13).
 |---|---|---|
 | `outbox.relay` | Every second (an interval in the worker, not a queue) | Moves outbox events into queues with `FOR UPDATE SKIP LOCKED`. The job ID is the outbox ID and a job carries only that ID, so a relay retry never enqueues twice. Unknown event types are parked for an hour, not dropped |
 | `notify.email` | Outbox: `email.send` | Renders the template in the recipient's language and sends over SMTP. Retries with backoff, then `system.dead-letter`. Once sent, codes and links are removed from the stored payload |
-| `notify.realtime` | Outbox: `notification.created`, `session.revoked` | Publishes IDs only on `NOTIFY dmhr_realtime` |
-| `notify.push` | Outbox | Phase 14 (mobile). There's no SMS queue while one-time codes go by email (D32) |
+| `notify.realtime` | Outbox: `session.revoked` | Publishes IDs only on `NOTIFY dmhr_realtime`. Since Phase 14, `notification.created` goes to `notify.deliver`, which sends this signal first |
+| `notify.deliver` | Outbox: `notification.created` | Built in Phase 14 (replaces the planned `notify.push`). The realtime signal, then email and push by the member's preferences (D71, D72); one delivery row per destination, so a retry never sends twice. Retries with backoff, then `system.dead-letter`. There's no SMS queue while one-time codes go by email (D32) |
+| `notify.push-receipts` | Every 15 min (platform) | Built in Phase 14. Expo push receipts; a device no longer registered is disabled |
 | `system.dead-letter` | Exhausted jobs | Kept for inspection and alerting |
 | `attendance.close` | Hourly at :05 (platform) | Built in Phase 9; replaces the planned `attendance.finalize-day`. Calculates every day whose close time has passed as closed, so absences and missing check-outs count, looking back 7 days. Skips tenants without the attendance module. Singleton queue |
 | `attendance.recalculate` | Not built as a queue | Corrections and schedule changes recalculate in the request; recalculation of a range is an action (§4) |
@@ -269,7 +277,7 @@ Payloads never contain personal or financial data (ARCHITECTURE §13).
 | `leave.daily` | Daily at 00:20 Riyadh time (platform) | Built in Phase 10. For each tenant with the leave module: posts accrual, closes finished leave years (carry-forward, expiry, encashment), expires carried days and fixes any balance that drifted from its ledger. Every posting has an idempotency key, so a rerun posts nothing twice (ARCHITECTURE §24 #2, #3, #5). Singleton queue |
 | `employees.reminders` | Daily (platform) | Built in Phase 8, 07:00 Riyadh time; replaces the planned `documents.expiry-scan` and `hr.reminders`. Document expiry reminders, exactly once per document, expiry date and offset (`document_reminder_log`), only the most urgent sent; probation reminders 14 days before the end and on the last day (`probation_reminder_log`). Contract end dates are reminded through their mirrored documents (ARCHITECTURE §22 #8) |
 | `employees.status` | Daily (platform) | Built in Phase 8, 00:10 Riyadh time. Sets each employee's status from their latest period's dates; only rows that change are written |
-| `workflow.sla-escalation` | Every 15 min | |
+| `workflow.sla-escalation` | Every 5 min (platform) | Built in Phase 14 as `workflow.sla`: applies delegations whose start date has come, reminds approvers after the SLA, and escalates a task still open one SLA later (D69, D70) |
 | `payroll.calculate` | `calculatePayrollRun` | Chunked, reports progress |
 | `pdf.render` | Payslips, statements, invoices, report PDFs | Headless Chromium |
 | `export.build` | Report exports | Excel or PDF to storage, then a notification |

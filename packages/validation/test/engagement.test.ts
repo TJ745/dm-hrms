@@ -107,3 +107,24 @@ describe("profile changes (D65), bulk approval (D67) and team reports (D68)", ()
     expect(teamReportQuery.safeParse({ from: "2026-02-01", to: "2026-01-01" }).success).toBe(false);
   });
 });
+
+describe("delegation and preferences (Phase 14)", () => {
+  it("a delegation needs an order of dates within a year", async () => {
+    const { delegationInput, notificationPreferenceInput } = await import("../src");
+    const base = {
+      toMembershipId: "0190f5e2-0000-7000-8000-000000000001",
+      startDate: "2027-01-01",
+      endDate: "2027-01-10",
+    };
+    expect(delegationInput.safeParse(base).success).toBe(true);
+    expect(delegationInput.parse({ ...base, subjectTypes: "leave_request" }).subjectTypes).toEqual(["leave_request"]);
+    expect(delegationInput.safeParse({ ...base, endDate: "2026-12-31" }).success).toBe(false);
+    expect(delegationInput.safeParse({ ...base, endDate: "2028-01-05" }).success).toBe(false);
+    expect(notificationPreferenceInput.parse({ category: "approvals", channel: "push", enabled: false }).enabled).toBe(
+      false,
+    );
+    expect(
+      notificationPreferenceInput.safeParse({ category: "approvals", channel: "sms", enabled: true }).success,
+    ).toBe(false);
+  });
+});

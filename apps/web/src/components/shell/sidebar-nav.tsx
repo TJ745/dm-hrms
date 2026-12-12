@@ -24,6 +24,7 @@ import {
   LifeBuoyIcon,
   MegaphoneIcon,
   InboxIcon,
+  WorkflowIcon,
   UsersRoundIcon,
   PackageIcon,
   ReceiptTextIcon,
@@ -67,6 +68,7 @@ const ICONS: Record<NavIcon, typeof HouseIcon> = {
   team: UsersRoundIcon,
   announcements: MegaphoneIcon,
   hrRequests: InboxIcon,
+  workflows: WorkflowIcon,
   me: UserRoundIcon,
 };
 

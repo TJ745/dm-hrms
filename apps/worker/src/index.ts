@@ -5,6 +5,8 @@ import { startBilling } from "./billing/jobs";
 import { startAttendance } from "./attendance/jobs";
 import { startEmployees } from "./employees/jobs";
 import { startEngagement } from "./engagement/jobs";
+import { startNotifications } from "./notifications/jobs";
+import { startWorkflow } from "./workflow/jobs";
 import { startLeave } from "./leave/jobs";
 import { startPayroll } from "./payroll/jobs";
 import { startSettlements } from "./settlements/jobs";
@@ -96,6 +98,8 @@ async function main() {
   const stopPayroll = await startPayroll(boss, env);
   const stopSettlements = await startSettlements(boss, env);
   const stopEngagement = await startEngagement(boss, env);
+  const stopNotifications = await startNotifications(boss, env, platform, mailer);
+  const stopWorkflow = await startWorkflow(boss, env);
 
   // The relay: a short loop rather than a cron job, since cron's smallest step is a minute.
   let stopping = false;
@@ -129,6 +133,8 @@ async function main() {
     await stopPayroll();
     await stopSettlements();
     await stopEngagement();
+    await stopNotifications();
+    await stopWorkflow();
     await platform.end();
     log("info", "worker stopped");
     process.exit(0);

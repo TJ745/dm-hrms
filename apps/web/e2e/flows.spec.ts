@@ -559,6 +559,18 @@ test("adjusts a balance; the employee asks for leave, the owner approves it, in 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.team.title);
   await expectNoAxeViolations(page);
 
+  // Advanced approvals and notifications (Phase 14): the flows with their presets, delegations
+  // and the notification preferences.
+  await page.goto(`/${owner.slug}/workflows`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.workflows.title);
+  await expectNoAxeViolations(page);
+  await page.goto(`/${owner.slug}/approvals/delegations`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.approvals.title);
+  await expectNoAxeViolations(page);
+  await page.goto(`/${owner.slug}/notifications/preferences`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.notifications.preferences.title);
+  await expectNoAxeViolations(page);
+
   // Payroll (Phase 11): Sara's salary on the standard structure, then this month's run, which the
   // worker calculates. Submitting needs an approver other than the owner, who is alone here.
   const pr = en.payroll;
@@ -642,6 +654,12 @@ test("adjusts a balance; the employee asks for leave, the owner approves it, in 
   await expectNoAxeViolations(arPage);
   await arPage.goto(`/${owner.slug}/requests/types`);
   await expect(arPage.getByRole("table")).toContainText("شهادة راتب");
+  await expectNoAxeViolations(arPage);
+  await arPage.goto(`/${owner.slug}/workflows`);
+  await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.workflows.title);
+  await expectNoAxeViolations(arPage);
+  await arPage.goto(`/${owner.slug}/notifications/preferences`);
+  await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.notifications.preferences.title);
   await expectNoAxeViolations(arPage);
   await context.close();
 });

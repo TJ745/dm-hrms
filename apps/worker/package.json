@@ -37,7 +37,8 @@
     "@aws-sdk/s3-request-presigner": "3.1186.0",
     "@dmhr/permissions": "workspace:*",
     "@dmhr/attendance": "workspace:*",
-    "@dmhr/validation": "workspace:*"
+    "@dmhr/validation": "workspace:*",
+    "@dmhr/workflows": "workspace:*"
   },
   "devDependencies": {
     "@dmhr/config": "workspace:*",

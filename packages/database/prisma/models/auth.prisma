@@ -27,6 +27,7 @@ model User {
   accounts      Account[]
   twoFactors    TwoFactor[]
   loginEvents   LoginEvent[]
+  pushDevices   PushDevice[]
   memberships   TenantMembership[]
   platformAdmin PlatformAdmin?
   supportGrants SupportAccessGrant[]
