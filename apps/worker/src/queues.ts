@@ -30,6 +30,8 @@ export const QUEUES = {
   payslips: "payroll.payslips",
   /** Outbox `settlement.statement`: render a locked final settlement's statement PDF (Phase 12). */
   settlementStatement: "settlement.statement",
+  /** Every minute: notify the audience of announcements whose publish time has come (Phase 13). */
+  announcements: "engagement.announcements",
   /** Jobs that failed every retry, kept for inspection. */
   deadLetter: "system.dead-letter",
 } as const;

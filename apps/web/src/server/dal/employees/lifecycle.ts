@@ -12,6 +12,7 @@ import { z } from "zod";
 import { audit } from "../../audit";
 import { type TenantContext, allows, inTenant, requirePermission } from "../../context";
 import { DomainError } from "../../result";
+import { profileChangeDetails } from "../engagement/profile-changes";
 import { branchTarget, departmentTarget, isUniqueViolation, reachCompanyIds, reachOf } from "../organization/scope";
 import {
   type SubjectDetail,
@@ -342,6 +343,7 @@ const eventHandler = {
         if (p.data.managerEmployeeId) named("manager", n.managers.get(p.data.managerEmployeeId));
       }
     }
+    if (event.type === "profile_change") details.push(...profileChangeDetails(event.payload));
     if (event.note) details.push({ label: "employees.events.note", value: event.note, kind: "text" });
     return details;
   },
@@ -923,7 +925,12 @@ export async function lifecycleState(db: DbClient, ctx: TenantContext, employeeI
       orderBy: { hireDate: "desc" },
     });
     const pending = await tx.employeeEvent.findFirst({
-      where: { tenantId: ctx.tenantId, employeeId: employee.id, status: { in: ["pending", "approved"] } },
+      where: {
+        tenantId: ctx.tenantId,
+        employeeId: employee.id,
+        status: { in: ["pending", "approved"] },
+        type: { not: "profile_change" },
+      },
       select: { id: true, type: true, workflowInstanceId: true },
     });
     const { target } = await employeeTarget(tx, ctx, employee.id);

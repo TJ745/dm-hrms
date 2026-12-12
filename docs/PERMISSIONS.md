@@ -302,6 +302,15 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 - **Former employees.** An exited member keeps only `self.payslip.view` (payslips and the settlement statement once locked) for the company's `exitedAccessDays`, then nothing. Account owners aren't limited.
 - Pages, navigation and actions also need the `settlements` module in the plan.
 
+**As built in Phase 13 (approved 2026-12-12).** No permissions were added. This is how the existing ones apply (ARCHITECTURE §27):
+
+- **Self-service.** `self.profile.request_change` asks for a change to one's contact details, emergency contacts or dependants (D65); HR approves it through the workflow. `self.hr_request.submit` submits and withdraws one's own HR requests and downloads their response.
+- **HR requests (D66).** `hr_request.view` reads requests at the employee's position; `hr_request.fulfil` uploads the response; `hr_request.type.manage` manages the company's types. The approver is the HR Admin role.
+- **Announcements.** Members read and acknowledge the announcements aimed at them. `announcement.manage` creates, edits and deletes them within the member's reach; tenant and role audiences need a tenant-wide grant.
+- **Team (Module N).** `team.dashboard.view` shows the team view, `team.report.view` the team report and its Excel file (D68). Both cover the member's reporting line only; attendance and leave figures also need `team.attendance.view` and `team.leave.view`.
+- **Bulk approve (D67)** acts only on the member's own open tasks, each checked as if decided alone.
+- Pages and navigation also need the `engagement` module for announcements.
+
 ---
 
 ## 7. Integrity rules

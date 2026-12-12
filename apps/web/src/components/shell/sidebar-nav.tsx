@@ -22,6 +22,9 @@ import {
   LandmarkIcon,
   NetworkIcon,
   LifeBuoyIcon,
+  MegaphoneIcon,
+  InboxIcon,
+  UsersRoundIcon,
   PackageIcon,
   ReceiptTextIcon,
   ScrollTextIcon,
@@ -61,6 +64,9 @@ const ICONS: Record<NavIcon, typeof HouseIcon> = {
   payroll: BanknoteIcon,
   loans: HandCoinsIcon,
   settlements: FileCheckIcon,
+  team: UsersRoundIcon,
+  announcements: MegaphoneIcon,
+  hrRequests: InboxIcon,
   me: UserRoundIcon,
 };
 

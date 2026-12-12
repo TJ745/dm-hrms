@@ -251,6 +251,26 @@ import {
 } from "./fixtures";
 import { activateRuleSet, addRuleVersion, copyRuleSet, listRuleSets } from "@/server/dal/settlements/rules";
 import {
+  acknowledgeAnnouncement,
+  deleteAnnouncement,
+  getAnnouncement,
+  listAnnouncements,
+  myAnnouncements,
+} from "@/server/dal/engagement/announcements";
+import {
+  createHrRequestType,
+  fulfilHrRequest,
+  getHrRequest,
+  getHrRequestType,
+  hrResponseLink,
+  listHrRequestTypes,
+  listHrRequests,
+  requestResponseUpload,
+  updateHrRequestType,
+  withdrawHrRequest,
+} from "@/server/dal/engagement/hr-requests";
+import { withdrawProfileChange } from "@/server/dal/engagement/profile-changes";
+import {
   addManualLine,
   createSettlement,
   getSettlement,
@@ -328,6 +348,11 @@ type Foreign = {
   ruleSetId: string;
   settlementId: string;
   settlementLineId: string;
+  // Phase 13: HR requests, announcements and profile change requests.
+  hrRequestTypeId: string;
+  hrRequestId: string;
+  announcementId: string;
+  profileChangeId: string;
 };
 
 /** Tenant A's own company and department, for operations that mix in one foreign ID. */
@@ -710,7 +735,8 @@ beforeAll(async () => {
     employeeId,
     leaveTypeId,
     startDate: addDays(today(), 20),
-    endDate: addDays(today(), 21),
+    // A whole week, so it has working days whatever today is (two days can fall on the weekend).
+    endDate: addDays(today(), 26),
     startHalf: false,
     endHalf: false,
     hours: null,
@@ -801,6 +827,55 @@ beforeAll(async () => {
     return { ruleSetId: set.id, settlementId: settlement.id, settlementLineId: line.id };
   });
 
+  // Tenant B's HR request (on a preset type), announcement and profile change (Phase 13).
+  const engaged = await withTenant(db(), { tenantId: B.tenantId, userId: B.owner.id }, async (tx) => {
+    const type = await tx.hrRequestType.findFirstOrThrow({
+      where: { tenantId: B.tenantId, companyId, code: "general_request" },
+    });
+    const membership = await tx.tenantMembership.findFirstOrThrow({ where: { tenantId: B.tenantId } });
+    const request = await tx.hrRequest.create({
+      data: {
+        tenantId: B.tenantId,
+        companyId,
+        employeeId,
+        typeId: type.id,
+        payload: { details: "B" },
+        status: "approved",
+        requestedBy: membership.id,
+      },
+    });
+    const announcement = await tx.announcement.create({
+      data: {
+        tenantId: B.tenantId,
+        titleAr: "ب",
+        titleEn: "B",
+        bodyAr: "ب",
+        bodyEn: "B",
+        audience: { kind: "tenant" },
+        publishAt: new Date(Date.now() - 60_000),
+        requiresAck: true,
+        createdBy: B.owner.id,
+      },
+    });
+    const change = await tx.employeeEvent.create({
+      data: {
+        tenantId: B.tenantId,
+        employeeId,
+        type: "profile_change",
+        effectiveDate: new Date(`${today()}T00:00:00Z`),
+        payload: { section: "contact", mobile: null, personalEmail: null, address: {}, maritalStatus: null },
+        status: "pending",
+        requestedBy: membership.id,
+      },
+    });
+    return {
+      hrRequestTypeId: type.id,
+      hrRequestId: request.id,
+      announcementId: announcement.id,
+      profileChangeId: change.id,
+    };
+  });
+
   ownShiftA = (
     await createShift(db(), ctxA, {
       companyId: ownCompanyA,
@@ -822,6 +897,7 @@ beforeAll(async () => {
     loanTypeId: payLoanTypeId,
     loanId,
     ...settled,
+    ...engaged,
     leaveTypeId,
     leavePolicyId,
     leavePolicyVersionId,
@@ -1983,6 +2059,54 @@ const OPERATIONS: [string, (ctx: TenantContext, f: Foreign) => Promise<unknown>]
     "addRuleVersion",
     (ctx, f) => addRuleVersion(db(), ctx, { ruleSetId: f.ruleSetId, effectiveFrom: today() } as never),
   ],
+  // Phase 13: HR requests, announcements, profile changes.
+  ["getHrRequest", (ctx, f) => getHrRequest(db(), ctx, f.hrRequestId)],
+  ["withdrawHrRequest", (ctx, f) => withdrawHrRequest(db(), ctx, f.hrRequestId)],
+  ["fulfilHrRequest", (ctx, f) => fulfilHrRequest(db(), ctx, { requestId: f.hrRequestId, fileId: null, note: "x" })],
+  [
+    "requestResponseUpload",
+    (ctx, f) =>
+      requestResponseUpload(db(), ctx, {
+        requestId: f.hrRequestId,
+        fileName: "x.pdf",
+        contentType: "application/pdf",
+        size: 10,
+      }),
+  ],
+  ["hrResponseLink", (ctx, f) => hrResponseLink(db(), ctx, { requestId: f.hrRequestId, disposition: "inline" })],
+  ["getHrRequestType", (ctx, f) => getHrRequestType(db(), ctx, f.hrRequestTypeId)],
+  [
+    "updateHrRequestType",
+    (ctx, f) =>
+      updateHrRequestType(db(), ctx, {
+        typeId: f.hrRequestTypeId,
+        nameAr: "س",
+        nameEn: "X",
+        descriptionAr: null,
+        descriptionEn: null,
+        requiresResponseFile: false,
+        formSchema: { fields: [] },
+        active: false,
+      }),
+  ],
+  [
+    "createHrRequestType: foreign company",
+    (ctx, f) =>
+      createHrRequestType(db(), ctx, {
+        companyId: f.companyId,
+        code: "x_type",
+        nameAr: "س",
+        nameEn: "X",
+        descriptionAr: null,
+        descriptionEn: null,
+        requiresResponseFile: false,
+        formSchema: { fields: [] },
+      }),
+  ],
+  ["getAnnouncement", (ctx, f) => getAnnouncement(db(), ctx, f.announcementId)],
+  ["deleteAnnouncement", (ctx, f) => deleteAnnouncement(db(), ctx, f.announcementId)],
+  ["acknowledgeAnnouncement", (ctx, f) => acknowledgeAnnouncement(db(), ctx, f.announcementId)],
+  ["withdrawProfileChange", (ctx, f) => withdrawProfileChange(db(), ctx, f.profileChangeId)],
 ];
 
 describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
@@ -2073,6 +2197,16 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
       const lines = await tx.settlementLine.findMany({ where: { settlementId: foreign.settlementId } });
       expect(lines.map((l) => [l.kind, l.amount.toFixed(2), l.overrideReason])).toEqual([["eos", "6250.00", null]]);
       expect(await tx.eosRuleSet.count({ where: { companyId: foreign.companyId } })).toBe(1);
+      const hrRequest = await tx.hrRequest.findUniqueOrThrow({ where: { id: foreign.hrRequestId } });
+      expect(hrRequest).toMatchObject({ status: "approved", version: 1, responseNote: null });
+      const hrType = await tx.hrRequestType.findUniqueOrThrow({ where: { id: foreign.hrRequestTypeId } });
+      expect(hrType).toMatchObject({ active: true, version: 1 });
+      expect(await tx.hrRequestType.count({ where: { companyId: foreign.companyId, code: "x_type" } })).toBe(0);
+      const announcement = await tx.announcement.findUniqueOrThrow({ where: { id: foreign.announcementId } });
+      expect(announcement.deletedAt).toBeNull();
+      expect(await tx.announcementAck.count({ where: { announcementId: foreign.announcementId } })).toBe(0);
+      const change = await tx.employeeEvent.findUniqueOrThrow({ where: { id: foreign.profileChangeId } });
+      expect(change.status).toBe("pending");
     });
   });
 
@@ -2119,6 +2253,10 @@ describe("cross-tenant access answers NOT_FOUND and writes nothing", () => {
     expect(settlements.rows.map((r) => r.id)).not.toContain(foreign.settlementId);
     expect((await listLeavers(db(), ctxA)).map((r) => r.employeeId)).not.toContain(foreign.employeeId);
     expect((await liabilityReport(db(), ctxA)).rows.map((r) => r.companyId)).not.toContain(foreign.companyId);
+    expect((await listHrRequests(db(), ctxA, { page: 1 })).rows.map((r) => r.id)).not.toContain(foreign.hrRequestId);
+    expect(await listHrRequestTypes(db(), ctxA, foreign.companyId)).toEqual([]);
+    expect((await listAnnouncements(db(), ctxA)).map((a) => a.id)).not.toContain(foreign.announcementId);
+    expect((await myAnnouncements(db(), ctxA)).map((a) => a.id)).not.toContain(foreign.announcementId);
     const log = await listAuditLog(db(), ctxA, { page: 1 });
     expect(log.items.every((e) => e.entityId !== foreign.instanceId)).toBe(true);
   });

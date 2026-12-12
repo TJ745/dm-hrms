@@ -12,7 +12,9 @@ import { listMyOpenTasks, listMyRequests } from "@/server/dal/workflow";
 import { appDb } from "@/server/db";
 import { getFormatter } from "@/server/format";
 import { getTenantContext, pageRead } from "@/server/tenant-context";
+import { BULK_APPROVABLE_SUBJECTS } from "@dmhr/validation";
 import { decideTaskAction } from "./actions";
+import { BulkApprove } from "./bulk-approve";
 import { DecisionForm } from "./decision-form";
 import { STATUS_VARIANT } from "./status";
 import { subjectLabel } from "./subject";
@@ -96,10 +98,20 @@ export default async function ApprovalsPage({ params, searchParams }: PageProps<
   }
 
   const tasks = await pageRead(listMyOpenTasks(appDb(), ctx));
+  const bulk = tasks.filter((x) => (BULK_APPROVABLE_SUBJECTS as readonly string[]).includes(x.subjectType));
   return (
     <>
       <PageHeader title={t("title")} description={t("description")} />
       {tabs}
+      {bulk.length > 1 ? (
+        <BulkApprove
+          slug={ctx.tenantSlug}
+          tasks={bulk.map((x) => ({
+            taskId: x.taskId,
+            label: `${subjectLabel(tw, x.subjectType)} · ${x.requesterName}`,
+          }))}
+        />
+      ) : null}
       {tasks.length === 0 ? (
         <EmptyState title={t("allCaughtUp")} />
       ) : (

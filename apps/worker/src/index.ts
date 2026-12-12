@@ -4,6 +4,7 @@ import { PgBoss } from "pg-boss";
 import { startBilling } from "./billing/jobs";
 import { startAttendance } from "./attendance/jobs";
 import { startEmployees } from "./employees/jobs";
+import { startEngagement } from "./engagement/jobs";
 import { startLeave } from "./leave/jobs";
 import { startPayroll } from "./payroll/jobs";
 import { startSettlements } from "./settlements/jobs";
@@ -94,6 +95,7 @@ async function main() {
   const stopLeave = await startLeave(boss, env);
   const stopPayroll = await startPayroll(boss, env);
   const stopSettlements = await startSettlements(boss, env);
+  const stopEngagement = await startEngagement(boss, env);
 
   // The relay: a short loop rather than a cron job, since cron's smallest step is a minute.
   let stopping = false;
@@ -126,6 +128,7 @@ async function main() {
     await stopLeave();
     await stopPayroll();
     await stopSettlements();
+    await stopEngagement();
     await platform.end();
     log("info", "worker stopped");
     process.exit(0);

@@ -5,7 +5,7 @@ import { type DbClient, Prisma, type Tx } from "@dmhr/database";
 import { audit } from "../../audit";
 import { type TenantContext, allows, inTenant, requirePermission } from "../../context";
 import { DomainError } from "../../result";
-import { day, iso, listFilter, may, positionsSql, todayOf } from "../employees/access";
+import { day, iso, listFilter, may, positionsSql, reportingLine, todayOf } from "../employees/access";
 import { departmentSubtree } from "../organization/scope";
 import { managedEmployee, readableEmployee, recalculate, selfEmployeeId } from "./access";
 
@@ -68,9 +68,15 @@ async function peopleOn(
   tx: Tx,
   ctx: TenantContext,
   date: string,
-  opts: { companyId?: string; branchId?: string; departmentId?: string },
+  opts: { companyId?: string; branchId?: string; departmentId?: string; teamOnly?: boolean },
 ): Promise<Person[]> {
-  const filter = await listFilter(tx, ctx, ["attendance.view"], "team.attendance.view");
+  // The team dashboard (MODULES N) reads the reporting line only, whatever else the member sees.
+  const team = opts.teamOnly ? [...(await reportingLine(tx, ctx))] : null;
+  const filter = team
+    ? team.length > 0
+      ? { sql: Prisma.sql`e.id = ANY(${team}::uuid[])` }
+      : null
+    : await listFilter(tx, ctx, ["attendance.view"], "team.attendance.view");
   if (!filter) return [];
   const depts = opts.departmentId ? await departmentSubtree(tx, ctx.tenantId, [opts.departmentId]) : null;
   return tx.$queryRaw<Person[]>`
@@ -99,6 +105,7 @@ export async function attendanceBoard(
     departmentId?: string;
     status?: BoardStatus;
     page: number;
+    teamOnly?: boolean;
   },
 ): Promise<Board> {
   if (!allows(ctx, "attendance.view") && !allows(ctx, "team.attendance.view"))

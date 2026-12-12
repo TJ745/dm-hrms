@@ -21,7 +21,8 @@ export type FilePurpose =
   | "leave_attachment"
   | "leave_import"
   | "loan_consent"
-  | "payroll_import";
+  | "payroll_import"
+  | "hr_request_response";
 
 /** What the member is told when the bytes don't match what the file claims to be. */
 const MISMATCH: Record<FilePurpose, string> = {
@@ -33,6 +34,7 @@ const MISMATCH: Record<FilePurpose, string> = {
   leave_import: "errors.files.importMismatch",
   loan_consent: "errors.files.documentMismatch",
   payroll_import: "errors.files.importMismatch",
+  hr_request_response: "errors.files.documentMismatch",
 };
 
 export async function createPendingFile(

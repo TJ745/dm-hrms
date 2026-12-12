@@ -39,6 +39,11 @@ function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number,
   // The employee's own record (D46): only for a member linked to an employee.
   if (ctx.employeeId && allows(ctx, "self.profile.view"))
     items.push({ href: `${base}/me`, label: t("me"), icon: "me" });
+  if (allows(ctx, "team.dashboard.view")) items.push({ href: `${base}/team`, label: t("team"), icon: "team" });
+  if (ctx.access.enabledModules.has("engagement") && !ctx.restricted)
+    items.push({ href: `${base}/announcements`, label: t("announcements"), icon: "announcements" });
+  if ((["hr_request.view", "hr_request.type.manage"] as const).some((c) => usable(ctx, c)))
+    items.push({ href: `${base}/requests`, label: t("hrRequests"), icon: "hrRequests" });
   // Employees and documents (Phase 8): HR sees the directory, managers their team.
   if (allows(ctx, "employee.view") || allows(ctx, "team.employee.view")) {
     items.push({ href: `${base}/employees`, label: t("employees"), icon: "employees" });

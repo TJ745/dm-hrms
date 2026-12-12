@@ -179,6 +179,14 @@ The workflow applies approved requests and cancellations, so there are no approv
 
 **As built in Phase 12 (approved 2026-12-11).** The actions are in `apps/web/src/app/(tenant)/[tenantSlug]/settlements/actions.ts`: calculate, recalculate, override a line, add and remove a manual line, submit, withdraw, lock, mark paid, reverse, and copy, activate and version a rule set. They call the DAL in `apps/web/src/server/dal/settlements/`. The statement PDF is downloaded through `/{tenantSlug}/settlements/{id}/statement` (a signed link, for staff or for the employee once it is locked). The worker queue `settlement.statement` renders it.
 
+**As built in Phase 13 (approved 2026-12-12).** The DAL is in `apps/web/src/server/dal/engagement/`.
+
+- `…/me/actions.ts`: `requestContactChangeAction`, `requestProfileChangeAction` (emergency contacts or dependants), `withdrawProfileChangeAction` (D65).
+- `…/requests/actions.ts`: `submitHrRequestAction`, `withdrawHrRequestAction`, `requestResponseUploadAction` and `fulfilHrRequestAction` (the response file, upload pattern), `createHrRequestTypeAction`, `updateHrRequestTypeAction` (D66). The response is downloaded through `/{tenantSlug}/requests/{id}/response` (a signed link, audited).
+- `…/announcements/actions.ts`: `acknowledgeAnnouncementAction`, `createAnnouncementAction`, `updateAnnouncementAction`, `deleteAnnouncementAction`. The worker queue `engagement.announcements` notifies the audience.
+- `…/approvals/actions.ts`: `bulkApproveAction` (D67) returns the approved tasks and the failures with their reasons.
+- The team report's Excel file is `GET /{tenantSlug}/team/report/export?from=&to=` (D68).
+
 | Where | Actions |
 |---|---|
 | Setup | `createComponentAction`, `updateComponentAction`, `createStructureAction`, `updateStructureAction`, `addSiVersionAction`, `addSiRateAction`, `endSiRateAction` (dates today or later) |

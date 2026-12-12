@@ -1,0 +1,127 @@
+// Engagement: HR requests and announcements (Phase 13; MODULES M, DATABASE §3.15, D66).
+
+enum HrRequestStatus {
+  /// Waiting for HR's approval (workflow).
+  pending
+  /// Approved; waiting for HR to upload the response.
+  approved
+  fulfilled
+  rejected
+  cancelled
+
+  @@map("hr_request_status")
+}
+
+/// What employees can ask HR for, per company (MODULES M): the presets (salary certificate,
+/// experience letter, general request) and types HR adds. `form_schema` lists the fields the
+/// employee fills in (validated by @dmhr/validation hrRequestFormSchema).
+model HrRequestType {
+  tenantId             String   @map("tenant_id") @db.Uuid
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  companyId            String   @map("company_id") @db.Uuid
+  code                 String
+  nameAr               String   @map("name_ar")
+  nameEn               String   @map("name_en")
+  descriptionAr        String?  @map("description_ar")
+  descriptionEn        String?  @map("description_en")
+  formSchema           Json     @map("form_schema")
+  /// Fulfilment needs a response document (certificates, letters); otherwise approval completes it.
+  requiresResponseFile Boolean  @default(true) @map("requires_response_file")
+  presetCode           String?  @map("preset_code")
+  active               Boolean  @default(true)
+  version              Int      @default(1)
+  createdBy            String?  @map("created_by") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant   Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company  Company     @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  requests HrRequest[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, companyId, code])
+  @@map("hr_request_type")
+}
+
+/// An employee's request to HR (MODULES M, D66): approved by HR through the workflow, then
+/// fulfilled with a response document.
+model HrRequest {
+  tenantId           String          @map("tenant_id") @db.Uuid
+  id                 String          @id @default(uuid(7)) @db.Uuid
+  companyId          String          @map("company_id") @db.Uuid
+  employeeId         String          @map("employee_id") @db.Uuid
+  typeId             String          @map("type_id") @db.Uuid
+  /// The answers to the type's form, as submitted.
+  payload            Json
+  status             HrRequestStatus @default(pending)
+  workflowInstanceId String?         @map("workflow_instance_id") @db.Uuid
+  requestedBy        String          @map("requested_by") @db.Uuid
+  responseFileId     String?         @map("response_file_id") @db.Uuid
+  responseNote       String?         @map("response_note")
+  fulfilledBy        String?         @map("fulfilled_by") @db.Uuid
+  fulfilledAt        DateTime?       @map("fulfilled_at") @db.Timestamptz
+  version            Int             @default(1)
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company  Company       @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  employee Employee      @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  type     HrRequestType @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Restrict)
+  response FileObject?   @relation(fields: [tenantId, responseFileId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, employeeId, createdAt])
+  @@index([tenantId, status, createdAt])
+  @@map("hr_request")
+}
+
+/// An announcement from HR (MODULES M): targeted at the tenant, companies, branches,
+/// departments (with their sub-departments) or roles, shown between its publish and expiry
+/// times. The audience is notified in-app once it is published (MODULES P).
+model Announcement {
+  tenantId    String    @map("tenant_id") @db.Uuid
+  id          String    @id @default(uuid(7)) @db.Uuid
+  titleAr     String    @map("title_ar")
+  titleEn     String    @map("title_en")
+  bodyAr      String    @map("body_ar")
+  bodyEn      String    @map("body_en")
+  /// { kind: "tenant" } or { kind: "company" | "branch" | "department" | "role", ids: [...] }.
+  audience    Json
+  publishAt   DateTime  @map("publish_at") @db.Timestamptz
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz
+  requiresAck Boolean   @default(false) @map("requires_ack")
+  /// Set by the worker once the audience has been notified.
+  notifiedAt  DateTime? @map("notified_at") @db.Timestamptz
+  version     Int       @default(1)
+  createdBy   String    @map("created_by") @db.Uuid
+  updatedBy   String?   @map("updated_by") @db.Uuid
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  acks   AnnouncementAck[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, publishAt])
+  @@index([publishAt], map: "announcement_unnotified_idx", where: raw("((notified_at IS NULL) AND (deleted_at IS NULL))"))
+  @@map("announcement")
+}
+
+/// A member's acknowledgement of an announcement that asks for one.
+model AnnouncementAck {
+  tenantId       String   @map("tenant_id") @db.Uuid
+  id             String   @id @default(uuid(7)) @db.Uuid
+  announcementId String   @map("announcement_id") @db.Uuid
+  membershipId   String   @map("membership_id") @db.Uuid
+  ackedAt        DateTime @default(now()) @map("acked_at") @db.Timestamptz
+
+  tenant       Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  announcement Announcement     @relation(fields: [tenantId, announcementId], references: [tenantId, id], onDelete: Restrict)
+  membership   TenantMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, announcementId, membershipId])
+  @@map("announcement_ack")
+}

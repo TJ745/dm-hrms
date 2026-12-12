@@ -23,6 +23,8 @@ export type Member = {
   email: string;
   locale: "ar" | "en";
   access: Access;
+  /** Active roles held (announcement audiences, Phase 13). */
+  roleIds: string[];
 };
 
 export type Audience = {
@@ -98,6 +100,7 @@ export async function loadAudience(db: DbClient, tenant: { id: string; slug: str
       employeeId: m.employeeId,
       email: m.user.email,
       locale: isLocale(m.user.locale) ? m.user.locale : fallback,
+      roleIds: [...new Set(m.roles.map((r) => r.roleId))],
       access: resolveAccess({
         isOwner: m.roles.some((r) => r.role.isOwnerRole),
         employeeId: m.employeeId,

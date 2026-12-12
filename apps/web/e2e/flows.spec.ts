@@ -524,7 +524,40 @@ test("adjusts a balance; the employee asks for leave, the owner approves it, in 
   await expect(saraPage.getByRole("heading", { level: 2, name: l.detail.cancellations })).toBeVisible();
   await expect(saraPage.getByText("Plans changed")).toBeVisible();
   await expectNoAxeViolations(saraPage);
+
+  // Portals (Phase 13): Sara's home, a request to HR (D66) and the announcements.
+  const hr = en.hrRequests;
+  await saraPage.goto(`/${owner.slug}`);
+  await expect(saraPage.getByRole("heading", { level: 2, name: en.home.my.requestsTitle })).toBeVisible();
+  await expectNoAxeViolations(saraPage);
+  await saraPage.goto(`/${owner.slug}/me/requests`);
+  await saraPage.getByRole("button", { name: hr.submit.button }).click();
+  const hrAsk = saraPage.getByRole("dialog");
+  await choose(hrAsk, saraPage, hr.submit.type, "General request");
+  await hrAsk.getByLabel("Details").fill("Parking permit");
+  await expectNoAxeViolations(saraPage);
+  await hrAsk.getByRole("button", { name: hr.submit.send }).click();
+  await expect(saraPage.getByRole("dialog")).toBeHidden();
+  await expect(saraPage.getByRole("row", { name: /General request/ })).toContainText(hr.statuses.pending);
+  await expectNoAxeViolations(saraPage);
+  await saraPage.goto(`/${owner.slug}/announcements`);
+  await expect(saraPage.getByRole("heading", { level: 1 })).toHaveText(en.announcements.title);
+  await expectNoAxeViolations(saraPage);
   await saraContext.close();
+
+  // HR's side: the request in the queue, the preset types, announcements and the team view.
+  await page.goto(`/${owner.slug}/requests`);
+  await expect(page.getByRole("row", { name: /Sara/ })).toContainText(hr.statuses.pending);
+  await expectNoAxeViolations(page);
+  await page.goto(`/${owner.slug}/requests/types`);
+  await expect(page.getByRole("table")).toContainText("Salary certificate");
+  await expectNoAxeViolations(page);
+  await page.goto(`/${owner.slug}/announcements/manage`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.announcements.manage);
+  await expectNoAxeViolations(page);
+  await page.goto(`/${owner.slug}/team`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.team.title);
+  await expectNoAxeViolations(page);
 
   // Payroll (Phase 11): Sara's salary on the standard structure, then this month's run, which the
   // worker calculates. Submitting needs an approver other than the owner, who is alone here.
@@ -602,6 +635,13 @@ test("adjusts a balance; the employee asks for leave, the owner approves it, in 
   await arPage.goto(`/${owner.slug}/settlements/rules`);
   await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.settlements.title);
   await expect(arPage.getByText("نظام العمل السعودي").first()).toBeVisible();
+  await expectNoAxeViolations(arPage);
+  await arPage.goto(`/${owner.slug}/requests`);
+  await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(ar.hrRequests.title);
+  await expect(arPage.getByRole("row", { name: /سارة/ })).toContainText(ar.hrRequests.statuses.pending);
+  await expectNoAxeViolations(arPage);
+  await arPage.goto(`/${owner.slug}/requests/types`);
+  await expect(arPage.getByRole("table")).toContainText("شهادة راتب");
   await expectNoAxeViolations(arPage);
   await context.close();
 });

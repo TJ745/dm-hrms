@@ -646,9 +646,24 @@ Technical choices made while building Phase 12 (final settlement, Module L, with
 | 11 | **Exited employees** keep `self.payslip.view` only (their payslips and settlement statement) for the company's `exitedAccessDays` after the exit date (preset 90, payroll settings), then nothing. This is applied when the request context is built | MODULES L "self-service access for former employees" |
 | 12 | **Provision and liability:** the award if the employee left today (termination and resignation) on the employee's Pay tab, and the accrued liability by company and department, by the active rules | MODULES L reports |
 
+## 27. Phase 13 implementation decisions (approved 2026-12-12)
+
+Technical choices made while building Phase 13 (employee and manager portals, Modules M and N). None changes the approved stack. Product decisions are D65–D68 in the PRD.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **The dashboards are on the tenant home page.** Employees see their requests, attendance today, leave balances, latest payslip, expiring documents and announcements; managers also get a team card. `/me` stays the profile, with a new Requests tab | The home page was kept for Phase 13; one place to start |
+| 2 | **Profile changes (D65) are employee events** of type `profile_change` (contact details, emergency contacts or dependants), approved by HR through the workflow and applied on approval. One pending change per employee and kind (partial unique index). Dependants keep their IDs and identity numbers; dependants left out are removed | Reuses the employee-event approval route and history |
+| 3 | **HR requests (D66)** have types per company: the presets (salary certificate, experience letter, general request) are seeded with the company, and HR can add types with a simple form (text, long text, date, number, choice from a list). Requests go to the HR Admin role; if a type needs a response file, approval leaves it approved until HR uploads the file, which fulfils it and notifies the employee | D66 |
+| 4 | **Announcements** go to the whole tenant, or to companies, branches, departments or roles, from a publish time, optionally until an expiry date, optionally asking for acknowledgement. Managers can only aim inside their reach; tenant and role audiences need a tenant-wide grant. The worker (`engagement.announcements`, every minute) notifies the audience once when an announcement comes due | Notification goes out at publish time, not on save |
+| 5 | **The team view (Module N) uses the reporting line only**, even for HR users with wider grants: attendance today, leave today and in the next 14 days, probation endings and expiring documents (normal sensitivity only) in the next 30 days | MODULES N AC: a manager sees only their reports |
+| 6 | **Team report (D68):** per member, the days present, late and absent, overtime hours and leave taken by type in a range of up to 92 days, on screen and as Excel (formulas escaped, audited) | D68 |
+| 7 | **Bulk approve (D67)** takes the member's open tasks for leave, attendance corrections and overtime and approves each through the normal decision, one by one; each failure is reported with its reason. Rejecting stays one at a time with a reason | D67 |
+| 8 | **The worker reads the audience** with the shared matcher from `@dmhr/validation` (added to the worker's workspace dependencies, an internal package) | One audience rule for the web and the worker |
+
 ---
 
-## 27. Architecture decision records
+## 28. Architecture decision records
 
 | ADR | Title |
 |---|---|

@@ -195,7 +195,7 @@ export function exportableDatasets(ctx: TenantContext): DatasetCode[] {
 const RIYADH_OFFSET_MS = 3 * 3_600_000;
 
 /** Cells that start like a formula are kept as text (formula injection); dates in Riyadh time. */
-function safeCell(v: unknown): unknown {
+export function safeCell(v: unknown): unknown {
   if (v instanceof Date) return new Date(v.getTime() + RIYADH_OFFSET_MS);
   if (typeof v === "string" && /^[=+\-@\t\r]/.test(v)) return `'${v}`;
   return v;

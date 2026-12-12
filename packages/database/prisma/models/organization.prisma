@@ -21,6 +21,8 @@ enum FilePurpose {
   payroll_import
   /// A final settlement statement PDF rendered when the settlement is locked (Phase 12).
   settlement_statement
+  /// The response document HR uploads to fulfil an HR request (Phase 13).
+  hr_request_response
 
   @@map("file_purpose")
 }
@@ -62,6 +64,7 @@ model FileObject {
   loans                Loan[]
   payslips             Payslip[]
   settlementStatements FinalSettlement[]
+  hrRequestResponses   HrRequest[]
 
   @@unique([tenantId, id])
   @@index([state, createdAt])
@@ -126,6 +129,8 @@ model Company {
   payrollRuns            PayrollRun[]
   eosRuleSets            EosRuleSet[]
   finalSettlements       FinalSettlement[]
+  hrRequestTypes         HrRequestType[]
+  hrRequests             HrRequest[]
   siScheme               SiScheme?
 
   @@unique([tenantId, id])

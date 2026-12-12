@@ -191,6 +191,17 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
 - `isolation.integration.test.ts`: every Phase 12 read and write called with tenant B's IDs returns `NOT_FOUND` and writes nothing (settlements, lines, rule sets, the provision); settlement lists, leavers and the liability report leave tenant B out.
 - `packages/database/test/rls.integration.test.ts`: the 4 new tables have forced row-level security (99 tenant tables in all).
 
+**Added in Phase 13 (approved 2026-12-12):**
+- Unit: `packages/validation/test/engagement.test.ts`: HR request forms and answers, announcement audiences and dates, profile change payloads.
+- `apps/web/test/integration/engagement.integration.test.ts`:
+  - **Profile changes (D65):** one pending per kind; HR approval applies contact details, emergency contacts and dependants; withdrawal.
+  - **HR requests (D66):** presets seeded with the company; answers checked against the type's form; the HR Admin approves; the response file fulfils it and notifies the employee.
+  - **Announcements:** audiences within reach; the worker notifies the audience once when due; acknowledgement.
+  - **Team view and report (D68):** only the reporting line, even for an HR user; the Excel file.
+  - **Bulk approve (D67):** leave, corrections and overtime approved one by one; tasks of other kinds or outside the inbox fail with a reason.
+- `isolation.integration.test.ts`: every Phase 13 read and write called with tenant B's IDs returns `NOT_FOUND` and writes nothing (request types, requests, announcements, profile changes); lists leave tenant B out.
+- `packages/database/test/rls.integration.test.ts`: the 4 new tables have forced row-level security (103 tenant tables in all).
+
 ---
 
 ## 5. Database integrity tests

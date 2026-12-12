@@ -21,6 +21,7 @@ import { audit, diff } from "../../audit";
 import { type TenantContext, allows, inTenant, requirePermission } from "../../context";
 import { DomainError } from "../../result";
 import { storage } from "../../storage";
+import { seedHrRequestTypes } from "../engagement/hr-request-presets";
 import { seedLeavePresets } from "../leave/types";
 import { seedPayrollPresets } from "../payroll/setup";
 import { seedEosPreset } from "../settlements/rules";
@@ -266,6 +267,7 @@ export async function saveCompany(
         await seedLeavePresets(tx, ctx, company.id);
         await seedPayrollPresets(tx, ctx, company.id);
         await seedEosPreset(tx, ctx, company.id);
+        await seedHrRequestTypes(tx, ctx, company.id);
         await audit(tx, ctx, {
           action: "company.create",
           entityType: "company",

@@ -360,6 +360,12 @@ The "own reporting line" (manager) and "self" (employee) scopes are **implicit**
 - `final_settlement`: status `calculated`, `in_review`, `approved`, `locked`, `paid`, `reversed` (no `draft`: a settlement is created calculated). Instead of `reverses_settlement_id`, a reversed settlement keeps `reversed_at/by` and `reversal_reason`, and a new one is created. It adds `art87`/`art87_reason`, `salary_from`/`salary_to` (the months it pays, D61), the submission, approval, lock and payment stamps, `paid_on` and `payment_reference`. One non-reversed settlement per employment period (partial unique).
 - `settlement_line` adds `position`, `description` (manual lines), `calculated_amount` and `overridden_at`. CHECKs: an overridden amount has a reason; manual lines have a description, earnings positive and deductions negative.
 - Triggers `final_settlement_guard` and `settlement_line_guard` (ARCHITECTURE §26 #8). `file_purpose` gains `settlement_statement`. The worker's role reads rule sets, lines and periods, and may only set the statement file.
+
+**As built in Phase 13** (migration `20261212000000_engagement`; 4 tenant tables, 103 in all):
+
+- `hr_request_type` (company, code, names and descriptions, `form_schema` jsonb, `requires_response_file`, `preset_code`, active; unique code per company; presets seeded with the company) and `hr_request` (company, type, employee, `payload` jsonb with the answers, status `pending`, `approved`, `fulfilled`, `rejected`, `cancelled`, the workflow instance, the response file and note, fulfilment stamps).
+- `announcement` (title and body in both languages, `audience` jsonb: the tenant, or companies, branches, departments or roles; `publish_at`, `expires_at`, `requires_ack`, `notified_at`, `deleted_at`) and `announcement_ack` (one per announcement and membership).
+- `employee_event` gains the type `profile_change`, with a partial unique index so an employee has one pending change of each kind. `file_purpose` gains `hr_request_response`. The worker's role reads announcements and may only set `notified_at` (and `updated_at`).
 - The migration creates the Saudi preset rule set for existing companies; new companies get it on creation.
 
 ### 3.14 Workflow (class T)

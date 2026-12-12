@@ -23,7 +23,8 @@
 | 10 | Leave management | ✅ Approved 2026-12-10 |
 | 11 | Payroll, loans and advances | ✅ Approved 2026-12-11 |
 | 12 | Final settlement | ✅ Approved 2026-12-11 |
-| 13–18 | — | ⏳ Not started |
+| 13 | Employee and manager portals | ✅ Approved 2026-12-12 |
+| 14–18 | — | ⏳ Not started |
 
 ## Phases
 

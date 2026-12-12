@@ -4,6 +4,7 @@ import "server-only";
 import "@/server/dal/subjects";
 import {
   approveTaskInput,
+  bulkApproveInput,
   cancelInstanceInput,
   reassignTaskInput,
   rejectTaskInput,
@@ -19,6 +20,7 @@ import {
   reassignTask,
   resubmitInstance,
 } from "@/server/dal/workflow";
+import { bulkApprove } from "@/server/dal/engagement/approvals";
 import { appDb } from "@/server/db";
 import { tenantAction } from "@/server/tenant-action";
 
@@ -93,4 +95,9 @@ const attachmentInput = z.object({ instanceId: uuid, disposition: z.enum(["inlin
 /** A short-lived link to the file attached to a request (a correction's evidence). */
 export async function attachmentLinkAction(slug: string, input: unknown) {
   return tenantAction(slug, attachmentInput, input, (ctx, d) => instanceAttachmentLink(appDb(), ctx, d));
+}
+
+/** Approves several leave, correction and overtime tasks, each on its own (D67). */
+export async function bulkApproveAction(slug: string, taskIds: string[]) {
+  return tenantAction(slug, bulkApproveInput, { taskIds }, (ctx, d) => bulkApprove(appDb(), ctx, d.taskIds), "");
 }

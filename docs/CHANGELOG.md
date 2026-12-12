@@ -5,6 +5,15 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-12 — Phase 13: employee and manager portals (approved):
+  - **Employee home.** My requests, attendance today, leave balances, the latest payslip, expiring documents and announcements on the home page.
+  - **Profile changes (D65).** Employees ask to change their contact details, emergency contacts or dependants; HR approves and the change is applied. One pending change of each kind.
+  - **HR requests (D66).** Salary certificate, experience letter and general request for every company; HR can add types with their own form. Requests go to HR, who can answer with a file; the employee is notified and downloads it.
+  - **Announcements.** To the whole company or to companies, branches, departments or roles, from a publish time, with an optional expiry and acknowledgement. The audience is notified when it is published; HR sees who acknowledged.
+  - **Team (Module N).** The manager's team today (attendance, leave, upcoming leave, probation endings, expiring documents), for the reporting line only, and a team report for a date range with Excel (D68).
+  - **Bulk approve (D67)** for leave, attendance corrections and overtime in the approvals inbox.
+  - **Tests.** Validation unit tests; an engagement integration suite (D65–D68, the announcement worker); Phase 13 rows in the isolation and RLS suites; e2e sends an HR request and visits the new pages in English and Arabic, with axe.
+  - **Fixes to earlier phases.** The isolation suite's leave request covered two days that could both fall on the weekend (it failed when run on 2026-12-12); it now covers a week.
 - 2026-12-11 — Phase 12: final settlement (approved):
   - **Rules.** Every company gets the Saudi Labor Law end-of-service rule set (half a month a year for 5 years, then a month; resignation factors; Art. 80; 20 days of unpaid leave a year before service is reduced; notice 30/60 days). Copy it to change it, with dated versions, and choose the active set.
   - **Settlements.** Employees who are leaving are listed. A settlement calculates the unpaid salary through payroll (D61), the end-of-service award, leave encashment, notice compensation (D63) and loan balances, with how each was calculated. Lines can be overridden with a reason; manual earnings and deductions can be added. The Art. 87 exception is a flag with a reason (D64).
@@ -104,6 +113,8 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 - 2026-12-08 — Phase 1 documentation drafts: `PRD.md`, `MODULES.md`, `CALCULATIONS.md`, `DEVELOPMENT_ROADMAP.md`, `CHANGELOG.md`.
 
 ### Decided
+- 2026-12-12 — Phase 13 approved: Modules M and N with the employee home, profile changes, HR requests, announcements, the team view and report, and bulk approve; the engagement, isolation and RLS suites and the e2e flows (with the HR request steps) pass. The 8 implementation decisions in ARCHITECTURE §27 approved.
+- 2026-12-12 — Phase 13 decisions: D65 (profile changes for contact details, emergency contacts and dependants, approved by HR), D66 (HR requests go to HR only; three presets, custom types), D67 (bulk approve only, for leave, attendance corrections and overtime) and D68 (team report on screen and as Excel). The 8 implementation decisions in ARCHITECTURE §27 were proposed with the build.
 - 2026-12-11 — Phase 12 approved: Module L with the statement PDF, the provision and the liability report; the EOS-* and FS-* golden cases, the settlement, isolation and RLS suites and the e2e flows (with the payroll and settlement steps) pass. The 12 implementation decisions in ARCHITECTURE §26 approved.
 - 2026-12-11 — Phase 12 decisions: D61 (the settlement pays the final salary; regular runs leave those months out), D62 (the Finance Approver approves, never the submitter), D63 (notice compensation for unserved days at the full monthly wage ÷ 30, either way) and D64 (`other` exits get the full award; the Art. 87 exception is a flag with a reason). The 12 implementation decisions in ARCHITECTURE §26 were proposed with the build.
 - 2026-12-11 — Phase 11 approved: Modules J and K with payslip PDFs and the payment file; the PAY-*, OT-*, SI-* and LN-* golden cases, the immutability (AC2) and reversal (AC3) tests and the payroll, isolation and RLS suites pass. The end-to-end payroll steps were added but couldn't run on the day (database timeouts). The 13 implementation decisions in ARCHITECTURE §25 approved.

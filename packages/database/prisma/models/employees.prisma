@@ -197,6 +197,7 @@ model Employee {
   payrollRunEmployees    PayrollRunEmployee[]
   payslips               Payslip[]
   finalSettlements       FinalSettlement[]
+  hrRequests             HrRequest[]
   payrollAdjustments     PayrollAdjustment[]
   payrollInputs          PayrollInput[]
 
@@ -415,7 +416,9 @@ model EmployeeEvent {
   records  EmploymentRecord[]
 
   @@unique([tenantId, id])
-  @@unique([tenantId, employeeId], map: "employee_event_pending_key", where: raw("(status = ANY (ARRAY['pending'::employee_event_status, 'approved'::employee_event_status]))"))
+  @@unique([tenantId, employeeId], map: "employee_event_pending_key", where: raw("((status = ANY (ARRAY['pending'::employee_event_status, 'approved'::employee_event_status])) AND (type <> 'profile_change'::employee_event_type))"))
+  /// One profile change request waiting at a time (D65); it doesn't block lifecycle events.
+  @@unique([tenantId, employeeId, type], map: "employee_event_profile_change_pending_key", where: raw("((type = 'profile_change'::employee_event_type) AND (status = 'pending'::employee_event_status))"))
   @@index([tenantId, employeeId, effectiveDate])
   @@map("employee_event")
 }
