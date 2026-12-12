@@ -26,7 +26,8 @@
 | 13 | Employee and manager portals | ✅ Approved 2026-12-12 |
 | 14 | Approval and notification engines (advanced) | ✅ Approved 2026-12-12 |
 | 15 | Mobile applications | ✅ Approved 2026-12-12 |
-| 16–18 | — | ⏳ Not started |
+| 16 | Reports and analytics | ✅ Approved 2026-12-13 |
+| 17–18 | — | ⏳ Not started |
 
 ## Phases
 

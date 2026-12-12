@@ -115,7 +115,7 @@ type ActionResult<T> =
 | Workflow | `saveWorkflowDefinition`, `publishWorkflowDefinition`, `approveWorkflowTask` ⓘ, `rejectWorkflowTask` ⓘ, `requestChangesWorkflowTask`, `resubmitWorkflowInstance`, `cancelWorkflowInstance`, `reassignWorkflowTask`, `saveDelegation`, `endDelegation` |
 | Engagement | `saveHrRequestType`, `submitHrRequest`, `fulfilHrRequest`, `saveAnnouncement`, `acknowledgeAnnouncement` |
 | Notifications | `markNotificationsRead`, `saveNotificationPreferences` |
-| Reports | `startReportExport` (Excel or PDF, runs as a background job) |
+| Reports | `startReportExport` (Excel or PDF, runs as a background job). Built in Phase 16: `{ code, format: xlsx \| pdf, from, to, companyId?, branchId?, departmentId?, groupBy? }`; needs `report.export` and the report's own permission and module; at most five waiting per member (`errors.reports.tooManyExports`); audited. Reports are viewed on pages, not through actions |
 | Account | `updateMyPreferences` (language, digits, Hijri display), `enableTwoFactor`, `disableTwoFactor`, `revokeMySession` |
 
 Reads use Server Components calling DAL functions directly. They are not actions.
@@ -245,6 +245,7 @@ Not built, because the app doesn't need them: `GET /team/attendance?date` (the t
 | `GET /{tenantSlug}/billing/invoices/{invoiceId}/xml` | The cleared ZATCA XML | As above |
 | `GET /{tenantSlug}/export/{dataset}` | Excel export of one dataset | `tenant.data.export` plus the dataset's own permission (PERMISSIONS §6); audited; at most 50,000 rows |
 | `GET /api/kiosk/token` | The current rotating QR token for the kiosk display | Kiosk device credential as `Authorization: Bearer dmk_…`, looked up by its SHA-256 hash. Built in Phase 9: returns `{ token, expiresAt, rotationSeconds, stationName, branchNameAr, branchNameEn }` with `cache-control: no-store`. 401 when the credential is unknown, or the station, its branch or the tenant isn't active, or the plan has no attendance module. The token is `dmq1.<station>.<window>.<HMAC>` (ARCHITECTURE §23 #8). The display page is `/kiosk` |
+| `GET /{tenantSlug}/reports/exports/{exportId}` | A report export file (Phase 16) | `report.export`; the member's own export, ready and not expired; redirects (303) to a 5-minute signed link; audited (`report.export_downloaded`) |
 | `GET /api/health`, `/api/health/ready` | Liveness and readiness | Public, no data |
 
 ---
@@ -285,7 +286,8 @@ Payloads never contain personal or financial data (ARCHITECTURE §13).
 | `workflow.sla-escalation` | Every 5 min (platform) | Built in Phase 14 as `workflow.sla`: applies delegations whose start date has come, reminds approvers after the SLA, and escalates a task still open one SLA later (D69, D70) |
 | `payroll.calculate` | `calculatePayrollRun` | Chunked, reports progress |
 | `pdf.render` | Payslips, statements, invoices, report PDFs | Headless Chromium |
-| `export.build` | Report exports | Excel or PDF to storage, then a notification |
+| `export.build` | Report exports | Excel or PDF to storage, then a notification. Built in Phase 16: outbox `report.export_requested`; runs as the member under RLS (ARCHITECTURE §30 #5) |
+| `export.expire` | Hourly (minute 25) | Ready exports past 7 days become `expired` and their files are marked deleted (Phase 16) |
 | `import.validate`, `import.commit` | Balance and payroll-input imports | The employee import runs in the request (Phase 8, see §4) |
 | `billing.tick` | Hourly (platform) | Built in Phase 6. Trial reminders and expiry, renewals and invoice issuing, cancellations at period end, dunning retries and suspension |
 | `billing.usage` | Daily (platform) | Built in Phase 6. Usage snapshots per tenant (active employees, admin users) |

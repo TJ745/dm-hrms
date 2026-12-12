@@ -8,6 +8,8 @@ const schema = z.object({
   // The outbox relay and system jobs read across tenants with the platform role (BYPASSRLS,
   // narrow grants: ARCHITECTURE §10.2).
   DATABASE_URL_PLATFORM: z.url({ protocol: /^postgres(ql)?$/ }),
+  // Report exports run as the requesting member under row-level security (Phase 16, D79).
+  DATABASE_URL_APP: z.url({ protocol: /^postgres(ql)?$/ }),
   SMTP_HOST: z.string().min(1),
   SMTP_PORT: z.coerce.number().int().positive(),
   SMTP_SECURE: z

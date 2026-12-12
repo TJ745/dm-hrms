@@ -170,7 +170,8 @@
     "team": "My team",
     "announcements": "Announcements",
     "hrRequests": "HR requests",
-    "workflows": "Approval flows"
+    "workflows": "Approval flows",
+    "reports": "Reports"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -694,6 +695,10 @@
       "engagement": {
         "hrRequestFulfilled": "Your {typeEn} request is ready.",
         "announcement": "New announcement: {titleEn}"
+      },
+      "reports": {
+        "exportReady": "Your export of {reportEn} is ready to download for 7 days.",
+        "exportFailed": "Your export of {reportEn} couldn't be prepared. Try again."
       }
     },
     "preferencesLink": "Preferences",
@@ -742,6 +747,10 @@
         "account": {
           "name": "Account and security",
           "hint": "Sign-ins and security changes."
+        },
+        "reports": {
+          "name": "Reports",
+          "hint": "Report exports that are ready or failed."
         }
       }
     }
@@ -1263,7 +1272,11 @@
     "notifications": {
       "mandatory": "Security emails can't be turned off."
     },
-    "unexpected": "Something went wrong on our side. Try again in a moment."
+    "unexpected": "Something went wrong on our side. Try again in a moment.",
+    "reports": {
+      "range": "Choose a start date on or before the end date, within three years.",
+      "tooManyExports": "You already have 5 exports being prepared. Wait for one to finish."
+    }
   },
   "email": {
     "footer": "Dm HR · You received this because of activity on your account.",
@@ -5494,6 +5507,104 @@
       "account": "Account",
       "switchWorkspace": "Switch workspace",
       "version": "Version {version}"
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "description": "Reports for your organization, limited to what your role can see.",
+    "back": "All reports",
+    "total": "Total",
+    "empty": "No data for these filters.",
+    "truncated": "This report has more than 50,000 rows. Only the first 50,000 are shown and exported; narrow the filters.",
+    "rowCount": "{count, plural, one {# row} other {# rows}}",
+    "periods": {
+      "range": "For a date range.",
+      "asOf": "As of a date.",
+      "now": "As of today."
+    },
+    "areas": {
+      "employees": "Employees",
+      "documents": "Documents",
+      "attendance": "Attendance",
+      "overtime": "Overtime",
+      "leave": "Leave",
+      "payroll": "Payroll",
+      "loans": "Loans and advances",
+      "settlements": "Final settlements",
+      "turnover": "Turnover"
+    },
+    "formats": {
+      "xlsx": "Excel",
+      "pdf": "PDF"
+    },
+    "export": {
+      "excel": "Export to Excel",
+      "pdf": "Export to PDF",
+      "pending": "Requesting…",
+      "queued": "Your export is being prepared. We'll notify you when it's ready to download."
+    },
+    "exports": {
+      "title": "My exports",
+      "hint": "Files are kept for 7 days. Only you can download your exports.",
+      "empty": "You haven't exported any reports yet.",
+      "report": "Report",
+      "format": "Format",
+      "requested": "Requested",
+      "status": "Status",
+      "rows": "Rows",
+      "download": "Download",
+      "statuses": {
+        "queued": "Waiting",
+        "running": "Preparing",
+        "ready": "Ready",
+        "failed": "Failed",
+        "expired": "Expired"
+      }
+    },
+    "filters": {
+      "from": "From",
+      "to": "To",
+      "asOf": "As of",
+      "company": "Company",
+      "branch": "Branch",
+      "department": "Department",
+      "all": "All",
+      "groupBy": "Group by",
+      "show": "Show",
+      "presets": "Date presets",
+      "rangeError": "The dates aren't valid: the start must be on or before the end, within three years. Showing this month."
+    },
+    "groupBy": {
+      "company": "Company",
+      "branch": "Branch",
+      "department": "Department",
+      "nationality": "Nationality",
+      "grade": "Grade"
+    },
+    "presets": {
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "thisQuarter": "This quarter",
+      "thisYear": "This year",
+      "last12Months": "Last 12 months",
+      "next90Days": "Next 90 days"
+    },
+    "analytics": {
+      "open": "Workforce dashboard",
+      "title": "Workforce dashboard",
+      "description": "The last 12 months, calculated from current records.",
+      "back": "All reports",
+      "table": "Table view",
+      "month": "Month",
+      "headcount": "Headcount",
+      "saudi": "Saudi",
+      "nonSaudi": "Non-Saudi",
+      "saudiPct": "Saudi ratio %",
+      "attendanceRate": "Attendance rate %",
+      "overtimeHours": "Overtime hours",
+      "leaveDays": "Leave days taken",
+      "payrollCost": "Payroll cost",
+      "sar": "SAR"
     }
   }
 }

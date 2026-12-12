@@ -19,6 +19,7 @@ import { appDb } from "@/server/db";
 import { getFormatter } from "@/server/format";
 import { getSession } from "@/server/session";
 import { getTenantContext } from "@/server/tenant-context";
+import { reportCatalogue } from "@/server/dal/reports";
 
 const DAY_MS = 86_400_000;
 
@@ -79,6 +80,9 @@ function navFor(ctx: TenantContext, t: (k: string) => string, openTasks: number,
   // End-of-service and final settlement (Phase 12).
   if ((["settlement.view", "eos.ruleset.manage"] as const).some((c) => usable(ctx, c)))
     items.push({ href: `${base}/settlements`, label: t("settlements"), icon: "settlements" });
+  // Reports and analytics (Phase 16): every report the member may run, and the dashboard.
+  if (reportCatalogue(ctx).length > 0 || usable(ctx, "report.analytics.view"))
+    items.push({ href: `${base}/reports`, label: t("reports"), icon: "reports" });
   // Organization (Phase 7, read-only views D48): the pages for view or manage; the chart for everyone with it.
   const orgAdmin = (
     ["company.view", "branch.view", "kiosk.manage", "org.structure.view", "org.calendar.view"] as const

@@ -218,6 +218,11 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
 - `packages/auth/test/auth.integration.test.ts`: a sign-in from the app gets a 30-day session; a browser or an unknown app origin gets the 12-hour one (D75).
 - Checks for the app: `pnpm --filter @dmhr/mobile typecheck`, `lint`, `doctor` (expo-doctor) and `bundle:check` (Android and iOS bundles).
 
+**Added in Phase 16 (approved 2026-12-13):**
+- `packages/reports/test/formulas.test.ts` (part of `pnpm test`): the D77 golden cases RP-01 … RP-07 (CALCULATIONS §13), turnover and retention per group, demographics shares, period variance, the dashboard's 12 months, the catalogue's codes and money columns, and the range rules.
+- `apps/web/test/integration/reports.integration.test.ts`: reconciliation (MODULES Q AC): headcount by branch and nationality; the attendance summary against the attendance days; leave taken against approved request days; the payroll register, cost by department and social insurance against the locked run's totals; outstanding loans against due installments; the dashboard's headcount, payroll cost and leave days. A branch-scoped member sees only their branch, and a filter for another branch shows nothing. Without `report.payroll.view` money columns are dropped, payroll reports are refused and the dashboard has no payroll cost. An export request is queued in the outbox, audited and listed only for its owner; built as the member (their access, RLS) the Excel file holds only their branch. `report.export` is needed.
+- The RLS schema guard counts 107 tenant tables.
+
 ---
 
 ## 5. Database integrity tests

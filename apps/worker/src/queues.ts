@@ -38,6 +38,10 @@ export const QUEUES = {
   pushReceipts: "notify.push-receipts",
   /** Every 5 minutes: delegations starting, approval reminders and escalation (Phase 14). */
   workflowSla: "workflow.sla",
+  /** Outbox `report.export_requested`: build a report's Excel or PDF file as the member (Phase 16, D79). */
+  exportBuild: "export.build",
+  /** Hourly: report exports past their 7 days expire and their files are deleted (D79). */
+  exportExpire: "export.expire",
   /** Jobs that failed every retry, kept for inspection. */
   deadLetter: "system.dead-letter",
 } as const;
@@ -52,6 +56,7 @@ export const OUTBOX_ROUTES: Record<string, string> = {
   "payroll.calculate": QUEUES.payrollCalculate,
   "payroll.payslips": QUEUES.payslips,
   "settlement.statement": QUEUES.settlementStatement,
+  "report.export_requested": QUEUES.exportBuild,
 };
 
 /** Tenant schedules are evaluated in each tenant's time zone; system jobs use Riyadh time (D3). */

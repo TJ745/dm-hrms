@@ -9,6 +9,7 @@ import { startNotifications } from "./notifications/jobs";
 import { startWorkflow } from "./workflow/jobs";
 import { startLeave } from "./leave/jobs";
 import { startPayroll } from "./payroll/jobs";
+import { startReports } from "./reports/jobs";
 import { startSettlements } from "./settlements/jobs";
 import { loadEnv } from "./env";
 import { log } from "./log";
@@ -97,6 +98,7 @@ async function main() {
   const stopLeave = await startLeave(boss, env);
   const stopPayroll = await startPayroll(boss, env);
   const stopSettlements = await startSettlements(boss, env);
+  const stopReports = await startReports(boss, env);
   const stopEngagement = await startEngagement(boss, env);
   const stopNotifications = await startNotifications(boss, env, platform, mailer);
   const stopWorkflow = await startWorkflow(boss, env);
@@ -132,6 +134,7 @@ async function main() {
     await stopLeave();
     await stopPayroll();
     await stopSettlements();
+    await stopReports();
     await stopEngagement();
     await stopNotifications();
     await stopWorkflow();

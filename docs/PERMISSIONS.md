@@ -329,6 +329,14 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 - **Approvals** shows for team leads and anyone with an open task; deciding needs the task, as on the web.
 - Notifications, preferences, settings and announcements (with the `engagement` module) are open to every member.
 
+**As built in Phase 16 (approved 2026-12-13).** No permissions were added. How the report permissions apply (ARCHITECTURE §30):
+
+- Each report needs its permission and its data's module: employee, document and demographic reports `report.employee.view`; attendance and overtime `report.attendance.view`; leave `report.leave.view`; payroll, final settlement and end-of-service provision `report.payroll.view`; loans `report.loan.view`; turnover and tenure `report.turnover.view`; the dashboard `report.analytics.view`.
+- Rows are limited to the scope of the member's assignment of that report permission (department scopes include sub-departments). Filters only narrow it.
+- Money (overtime cost, leave liability, payroll cost) needs `report.payroll.view` and shows only on rows within its scope (D78). Identity and confidential documents need `document.identity.view` and `document.confidential.view`; identity-record expiry needs `employee.identity.view`; full IBANs need `employee.bank.view`, each within its scope.
+- Exports need `report.export` and are refused to support sessions. The worker checks the member's permissions again when it builds the file. Each member sees and downloads only their own exports.
+- Views of payroll and loan reports, views that show money, export requests and downloads are audited.
+
 ---
 
 ## 7. Integrity rules

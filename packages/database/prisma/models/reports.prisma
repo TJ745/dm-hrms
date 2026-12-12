@@ -1,0 +1,49 @@
+// Reports and analytics (Module Q, Phase 16).
+
+enum ReportExportFormat {
+  xlsx
+  pdf
+
+  @@map("report_export_format")
+}
+
+enum ReportExportStatus {
+  queued
+  running
+  ready
+  failed
+  expired
+
+  @@map("report_export_status")
+}
+
+/// One export a member asked for (D79): built by the worker as that member, stored privately,
+/// downloadable by them until `expires_at` (7 days).
+model ReportExport {
+  tenantId     String             @map("tenant_id") @db.Uuid
+  id           String             @id @default(uuid(7)) @db.Uuid
+  membershipId String             @map("membership_id") @db.Uuid
+  reportCode   String             @map("report_code")
+  format       ReportExportFormat
+  /// The report's filters as the member chose them (validated against the report).
+  params       Json
+  locale       String
+  status       ReportExportStatus @default(queued)
+  rowCount     Int?               @map("row_count")
+  fileId       String?            @map("file_id") @db.Uuid
+  error        String?
+  startedAt    DateTime?          @map("started_at") @db.Timestamptz
+  finishedAt   DateTime?          @map("finished_at") @db.Timestamptz
+  expiresAt    DateTime?          @map("expires_at") @db.Timestamptz
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  membership TenantMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Restrict)
+  file       FileObject?      @relation(fields: [tenantId, fileId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, membershipId, createdAt])
+  @@index([status, expiresAt])
+  @@map("report_export")
+}

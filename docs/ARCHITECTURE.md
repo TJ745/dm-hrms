@@ -701,7 +701,25 @@ Technical choices made while building Phase 15 (the mobile app and its API). Non
 
 ---
 
-## 30. Architecture decision records
+## 30. Phase 16 implementation decisions (approved 2026-12-13)
+
+Technical choices made while building Phase 16 (reports and analytics). None changes the approved stack; Recharts was approved in D16. Product decisions are D77–D80 in the PRD.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **One reports package.** `packages/reports` holds the catalogue (33 reports in the nine MODULES Q areas), the SQL, the D77 formulas, the Excel and PDF builders and the dashboard. Every query takes a transaction and the tenant ID explicitly, so the web and the worker run the same code | One definition per report; the export matches the screen |
+| 2 | **Rows follow the report permission's scope.** A report's rows are limited to where the member's report permission reaches (company, branch, department with sub-departments), and then to the filters; a filter never widens it. Employees are placed by their position on the report's end date; attendance by the branch where the day was worked; payroll by the branch and department the run recorded | PERMISSIONS §2 "Lists"; MODULES Q AC (a branch-scoped export holds only that branch) |
+| 3 | **Money (D78).** Without `report.payroll.view` (and the payroll module) money columns are left out; with it, money on rows outside its reach is blank. Payroll, settlement and provision reports need it outright; loan reports need `report.loan.view`. The dashboard's payroll cost counts only rows inside both reaches. Payroll and loan report views and money on screen are audited (`report.viewed`) | D78; PERMISSIONS §3 |
+| 4 | **Sensitive columns.** Identity and confidential documents, and iqama or passport expiry, appear only where `document.identity.view`, `document.confidential.view` or `employee.identity.view` reach; document numbers are never shown. The payment export shows the IBAN only where `employee.bank.view` reaches, otherwise its last four characters | PERMISSIONS §3 |
+| 5 | **Exports run as the member (D79).** `startReportExport` checks `report.export` and the report, stores the request in `report_export` and the outbox. The worker's `export.build` job uses the app role (`DATABASE_URL_APP`) with the tenant and the member's user set, so row-level security applies; it loads the member's access again from their roles (`loadAccess`, now in `@dmhr/workflows/db` and used by the web too) and refuses an inactive member, a support session or a suspended workspace. The file goes to private storage (`exports` area), is ready for 7 days and the member is notified (category `reports`, in-app and push). Downloads are the member's own only, through a 5-minute signed link, audited. An hourly job expires old exports and marks their files deleted; the daily files cleanup removes them | D79; the worker never widens access |
+| 6 | **Limits.** 50,000 rows per report (the screen says when a report is cut and the export holds the same rows); 100 rows per screen page; ranges up to three years; five exports waiting or building per member. Support sessions can view reports but not export | D79; a file outlives a support session |
+| 7 | **Excel and PDF.** Excel: a title block with the filters and time, frozen headers, numbers as numbers (money `#,##0.00`), dates as dates, text that starts like a formula kept as text, right-to-left sheets in Arabic. PDF: landscape A4 through the worker's Chromium renderer with the inlined fonts, headers repeated on every page, Arabic right to left | MODULES Q; the data export's formula-injection rule |
+| 8 | **Dashboard (D80).** Computed live for the 12 months ending this month: headcount and the Saudi ratio per month end, attendance rate, approved overtime hours, approved leave days and payroll cost (final runs whose period ends in the month). Six Recharts charts with one y-axis each, at most two series, the time axis left to right in Arabic, and a table view with every figure | DESIGN_SYSTEM §2.3; D80 |
+| 9 | **Labels in two languages in code.** Report titles, column names and value labels live with the report definitions as Arabic and English pairs (as the data export does), so the worker's files and the pages use the same words; the page chrome is in the message catalogue | One source for each report's words |
+
+---
+
+## 31. Architecture decision records
 
 | ADR | Title |
 |---|---|

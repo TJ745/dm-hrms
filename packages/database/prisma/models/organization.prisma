@@ -23,6 +23,8 @@ enum FilePurpose {
   settlement_statement
   /// The response document HR uploads to fulfil an HR request (Phase 13).
   hr_request_response
+  /// A report export built by the worker (Phase 16, D79). Expires after 7 days.
+  report_export
 
   @@map("file_purpose")
 }
@@ -65,6 +67,7 @@ model FileObject {
   payslips             Payslip[]
   settlementStatements FinalSettlement[]
   hrRequestResponses   HrRequest[]
+  reportExports        ReportExport[]
 
   @@unique([tenantId, id])
   @@index([state, createdAt])

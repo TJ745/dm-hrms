@@ -107,7 +107,7 @@ docker build -f apps/realtime/Dockerfile -t dmhr-realtime .
 
 How the images are built:
 - Each image builds from a `turbo prune` of the workspace and runs as the unprivileged `node` user.
-- Configuration comes only from the environment. Realtime needs `APP_URL`, `REALTIME_TICKET_SECRET` (the same value as web) and `DATABASE_URL_APP`; the worker also needs `DATABASE_URL_PLATFORM` and the `SMTP_*` and `EMAIL_FROM` settings.
+- Configuration comes only from the environment. Realtime needs `APP_URL`, `REALTIME_TICKET_SECRET` (the same value as web) and `DATABASE_URL_APP`; the worker also needs `DATABASE_URL_PLATFORM`, `DATABASE_URL_APP` (report exports run as the requesting member under row-level security, Phase 16) and the `SMTP_*` and `EMAIL_FROM` settings.
 - The worker image contains Chromium's headless shell. Its `PLAYWRIGHT_VERSION` build argument must match `playwright-core` in `apps/worker/package.json`; the build fails if they differ.
 
 ## 7. Continuous integration

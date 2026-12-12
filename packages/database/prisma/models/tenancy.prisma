@@ -106,6 +106,7 @@ model Tenant {
   siSchemes              SiScheme[]
   delegations            Delegation[]
   notificationPrefs      NotificationPreference[]
+  reportExports          ReportExport[]
   notificationDeliveries NotificationDelivery[]
 
   @@map("tenant")
@@ -151,6 +152,7 @@ model TenantMembership {
   delegationsGiven  Delegation[]             @relation("DelegationFrom")
   delegationsTaken  Delegation[]             @relation("DelegationTo")
   notificationPrefs NotificationPreference[]
+  reportExports     ReportExport[]
   checkouts         CheckoutSession[]
   supportDecisions  SupportAccessGrant[]     @relation("SupportGrantDecider")
   supportGrant      SupportAccessGrant[]     @relation("SupportGrantMembership")

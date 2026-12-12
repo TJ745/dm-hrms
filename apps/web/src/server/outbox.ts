@@ -36,6 +36,11 @@ export type OutboxEvent =
       /** A final settlement was locked: the worker renders its statement PDF (Phase 12). */
       type: "settlement.statement";
       payload: { tenantId: string; settlementId: string };
+    }
+  | {
+      /** A member asked for a report export: the worker builds the file as them (Phase 16, D79). */
+      type: "report.export_requested";
+      payload: { tenantId: string; exportId: string };
     };
 
 /**

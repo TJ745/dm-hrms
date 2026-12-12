@@ -38,7 +38,9 @@
     "@dmhr/permissions": "workspace:*",
     "@dmhr/attendance": "workspace:*",
     "@dmhr/validation": "workspace:*",
-    "@dmhr/workflows": "workspace:*"
+    "@dmhr/workflows": "workspace:*",
+    "@dmhr/reports": "workspace:*",
+    "exceljs": "4.4.0"
   },
   "devDependencies": {
     "@dmhr/config": "workspace:*",

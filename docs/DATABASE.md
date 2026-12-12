@@ -381,6 +381,12 @@ The "own reporting line" (manager) and "self" (employee) scopes are **implicit**
 
 - `push_device`: the Expo push token is unique per user (`UNIQUE (user_id, expo_push_token)`) instead of globally, with an index on the token. The worker sends to a token only for its most recent registration (ARCHITECTURE §29 #6).
 
+**As built in Phase 16** (migration `20261215000000_reports`; 1 tenant table, 107 in all):
+
+- `report_export` (class T): membership, report code (CHECK `^[a-z]+\.[a-zA-Z]{2,40}$`), format `xlsx` or `pdf`, params (jsonb), locale (`ar` or `en`), status `queued`, `running`, `ready`, `failed`, `expired`, row count, file, error, started, finished and expiry times. A ready export has a file and an expiry (CHECK). Indexes on `(tenant_id, membership_id, created_at)` and `(status, expires_at)`. `dmhr_app` may select, insert and update; `dmhr_platform` may select and update only `status` (the hourly expiry).
+- `file_purpose` gains `report_export`; export files are stored under the `exports` area.
+- Reports read existing tables only; nothing is pre-aggregated (D80).
+
 ### 3.14 Workflow (class T)
 | Table | Key columns | Constraints and notes |
 |---|---|---|

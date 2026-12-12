@@ -109,7 +109,7 @@ describe("schema guard (TESTING §5)", () => {
     // A tripwire: a new tenant table must be added here on purpose (Phases 5–6: 25; Phase 7: 14;
     // Phase 8: 15; Phase 9: 11; Phase 10: 9; Phase 11: 21; Phase 12: 4; Phase 13: 4;
     // Phase 14: 3).
-    expect(tables.length).toBe(106);
+    expect(tables.length).toBe(107);
     const { rows } = await owner.query<{
       relname: string;
       relrowsecurity: boolean;

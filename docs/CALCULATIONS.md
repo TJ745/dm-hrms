@@ -442,6 +442,7 @@ Scenario `EOS-01`. The employee is Saudi with legacy social-insurance rates and 
 | Loans | LN-01, LN-02 |
 | End-of-service | EOS-01 … EOS-08 |
 | Final settlement | FS-01 |
+| Reports (§13) | RP-01 … RP-07 |
 
 Phase 2 (TESTING.md) expands each area with boundary and failure cases, for example:
 - service of exactly 2, 5 and 10 years
@@ -450,3 +451,34 @@ Phase 2 (TESTING.md) expands each area with boundary and failure cases, for exam
 - negative net pay
 - recalculating a locked run, which must be rejected
 - overlapping effective dates, which must be rejected
+
+## 13. Reports and analytics (D77, Phase 16 — approved 2026-12-13)
+
+The report formulas live in `packages/reports/src/formulas.ts` and are tested alone. Rates are percentages rounded half-up to 2 decimals, and are empty when the base is zero.
+
+**Who is employed on a date.** An employment period covers the date when `hire_date ≤ date` and the exit date is empty or on or after the date (the exit date is the last day employed). Positions (company, branch, department, grade) are the employment record in effect on the date, as on the employee pages.
+
+| Measure | Formula |
+|---|---|
+| Headcount on a date | Employees (not deleted) with an employment period covering the date |
+| Turnover | Leavers (exit date in the range) ÷ ((headcount on the start date + headcount on the end date) ÷ 2) × 100. Voluntary = resignations; every other exit type is involuntary |
+| Retention | Employees employed on the start date and on the end date ÷ headcount on the start date × 100 |
+| Average tenure | Mean years of service of the employees employed on the end date. Years of service count as the end-of-service calculation counts them (§11.1: Y + M/12 + D/365, no exclusions), rounded to 2 decimals |
+| Attendance rate | Days present ÷ scheduled working days × 100. Present = `present` and `partial` days (late days are `present` or `partial` with late minutes). Scheduled = `present`, `partial`, `absent` and `incomplete` days; leave, holidays and rest days are left out. An incomplete day counts against the rate until it is corrected |
+| Leave liability | Annual leave balance of the leave year in effect on the date (the ledger balance; pending requests are not deducted until approved) × the monthly leave-encashment base ÷ 30, as the final settlement pays unused leave (§11.2). A negative balance owes nothing |
+| Overtime cost | Overtime lines (`OVERTIME`, `OVERTIME_REST` and their `REV:` reversals) of final runs whose period ends in the range |
+| Payroll figures | Final runs (locked, paid, and reversed runs with their reversal runs, so a reversed month nets to zero) whose period ends in the range; each employee's current calculation only. A row sits in the run's company and the branch and department the run recorded |
+| Period variance | Per company, the latest period ending in the range against the month before it: change = current net − previous net; change % = change ÷ |previous net| × 100 (empty when the previous net is zero) |
+| Outstanding loan | The due installments of the active schedule; repaid = principal − outstanding |
+
+**Golden cases**
+
+| Case | Input | Expected |
+|---|---|---|
+| RP-01 | 3 leavers; headcount 50 at the start, 46 at the end | Turnover 6.25% |
+| RP-02 | 47 of 50 still employed; 2 of 3 | Retention 94%; 66.67% |
+| RP-03 | 19 days present of 20 scheduled | Attendance rate 95% |
+| RP-04 | Hired 2020-01-01, as of 2024-12-31; hired 2024-07-01, as of 2024-12-31; tenures 5, 0.5 and 2.25 | 5 years; 0.5 years; average 2.58 |
+| RP-05 | 12.5 days, base 9,000; 10 days, base 10,000; −2 days | Daily wage 300.00, liability 3,750.00; daily wage 333.33, liability 3,333.33; liability 0.00 |
+| RP-06 | Exit types resignation, termination | Voluntary, involuntary |
+| RP-07 | Previous net 1,000, current 1,100; previous 0, current 500 | Change 100.00 (10%); change 500.00 (no %) |

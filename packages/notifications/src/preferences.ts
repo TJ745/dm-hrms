@@ -11,6 +11,7 @@ export const NOTIFICATION_CATEGORIES = [
   "attendance",
   "payroll",
   "announcements",
+  "reports",
   "account",
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
@@ -28,6 +29,8 @@ export const CHANNEL_DEFAULTS: Record<NotificationCategory, Defaults> = {
   attendance: { email: false, push: true },
   payroll: { email: true, push: true },
   announcements: { email: false, push: true },
+  /** Report exports are ready or failed (Phase 16, D79): in-app and push; the file link stays in the app. */
+  reports: { email: false, push: true },
   account: { email: true, push: false },
 };
 

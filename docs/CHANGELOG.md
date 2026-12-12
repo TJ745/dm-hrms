@@ -5,6 +5,15 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-13 — Phase 16 approved: Module Q with the D77–D80 decisions; the reconciliation tests (the exit criterion), the RLS, isolation, permissions and workflow suites pass. The 9 implementation decisions in ARCHITECTURE §30 approved.
+- 2026-12-13 — Phase 16: reports and analytics (approved):
+  - **Report catalogue (MODULES Q).** 33 reports: headcount by company, branch, department, nationality or grade; joiners and leavers; the employee directory; probation; contract expiry; demographics; expiring and expired documents; daily attendance, lateness, early departure, absence, the attendance summary per employee with the attendance rate, out-of-fence punches; overtime by employee and department (paid and time off in lieu, cost); leave balances, leave taken by type, leave liability, upcoming leave; the payroll register, component summary, cost by department, period-to-period variance, social-insurance contributions and the payment export; outstanding loans, the repayment schedule and loan history; settlements by period and the end-of-service provision; turnover and retention, exit reasons and average tenure.
+  - **Filters.** Date ranges with presets (this month, last month, this quarter, this year, the last 12 months, the next 90 days), company, branch and department, and grouping where it applies. 100 rows a page with totals for every row.
+  - **Scope and money (D78).** Rows are limited to where the member's report permission reaches. Money needs `report.payroll.view`; identity documents, confidential documents and full IBANs need their own permissions.
+  - **Excel and PDF exports (D79).** Built in the background as the member; they're notified when the file is ready. Files are kept 7 days, only the requester can download them, and requests and downloads are audited. Up to 50,000 rows.
+  - **Workforce dashboard (D80).** The last 12 months: headcount and the Saudi ratio, attendance rate, overtime hours, leave days taken and payroll cost, as charts with a table view.
+  - A new notification category, Reports (in-app and push).
+- 2026-12-12 — Phase 16 decisions: D77 (report formulas: turnover, retention, tenure, attendance rate, leave liability), D78 (money in reports needs `report.payroll.view`), D79 (every export runs in the background, 50,000 rows at most, kept 7 days, audited) and D80 (the dashboard is computed live for the last 12 months). The implementation decisions are in ARCHITECTURE §30.
 - 2026-12-12 — Phase 15: mobile applications (approved):
   - **One app, "Dm HR" (D74).** For iOS and Android, in Arabic (right to left) and English, with the web's colours and IBM Plex Sans Arabic. Tabs and screens follow the member's permissions: Home, Attendance, Leave, Approvals (for team leads and anyone with a task) and More.
   - **Sign-in (D75).** Email and password, two-step verification (authenticator, emailed code or backup code) and password reset, as on the web. Phone sessions last 30 days and can be ended from the web. Optional Face ID or fingerprint unlock. Several workspaces: choose and switch.

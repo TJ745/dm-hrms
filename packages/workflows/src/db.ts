@@ -2,7 +2,6 @@ import { type Prisma, type Tx, uuidv7 } from "@dmhr/database";
 import {
   type Grant,
   type PermissionCode,
-  type Scope,
   PERMISSION_CODES,
   can,
   isPermissionCode,
@@ -11,7 +10,10 @@ import {
 } from "@dmhr/permissions";
 import { z } from "zod";
 import { type Step, stepsSchema } from "./definition";
+import { toScope } from "./access";
 import { delegationCovers, escalatesAt, subjectInfo } from "./subjects";
+
+export { loadAccess, toScope } from "./access";
 
 /**
  * The parts of the engine that read the database and are shared by the web app (in the
@@ -84,24 +86,6 @@ const assigned = (
 // ---------------------------------------------------------------------------------------
 // Access (D69: sensitive subjects only go to a delegate who can already see them)
 // ---------------------------------------------------------------------------------------
-
-function toScope(a: {
-  scopeType: "tenant" | "company" | "branch" | "department";
-  companyId: string | null;
-  branchId: string | null;
-  departmentId: string | null;
-}): Scope {
-  switch (a.scopeType) {
-    case "company":
-      return { type: "company", companyId: a.companyId as string };
-    case "branch":
-      return { type: "branch", branchId: a.branchId as string };
-    case "department":
-      return { type: "department", departmentId: a.departmentId as string };
-    default:
-      return { type: "tenant" };
-  }
-}
 
 /** Does an active member hold the permission at the company (the app's PERMISSIONS §2 rule)? */
 export async function canSee(

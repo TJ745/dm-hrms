@@ -26,6 +26,7 @@ export type NavIcon =
   | "payroll"
   | "loans"
   | "settlements"
+  | "reports"
   | "team"
   | "announcements"
   | "hrRequests"
