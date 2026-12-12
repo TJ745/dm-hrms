@@ -1262,7 +1262,8 @@
     },
     "notifications": {
       "mandatory": "Security emails can't be turned off."
-    }
+    },
+    "unexpected": "Something went wrong on our side. Try again in a moment."
   },
   "email": {
     "footer": "Dm HR · You received this because of activity on your account.",
@@ -5368,6 +5369,131 @@
         "true": "Yes",
         "false": "No"
       }
+    }
+  },
+  "mobile": {
+    "loading": "Loading…",
+    "done": "Done",
+    "submit": "Send",
+    "remove": "Remove",
+    "optional": "optional",
+    "dateHint": "As YYYY-MM-DD, for example 2026-03-15.",
+    "timeHint": "As HH:MM on the 24-hour clock, for example 08:30.",
+    "monthHint": "As YYYY-MM, for example 2026-03.",
+    "offline": {
+      "title": "You're offline. Connect to the internet to continue.",
+      "body": "Nothing was sent. Try again once you're connected."
+    },
+    "download": {
+      "failed": "The file didn't download. Try again."
+    },
+    "signIn": {
+      "newAccount": "To create a workspace or accept an invitation, use Dm HR on the web, then sign in here.",
+      "unverified": "Your email address isn't verified yet. We sent you a new code: finish signing up on the web, then sign in here."
+    },
+    "reset": {
+      "codeSent": "If {email} has an account, we sent it a 6-digit code. It expires in 10 minutes."
+    },
+    "workspaces": {
+      "none": "You don't belong to a workspace yet",
+      "noneBody": "Ask your HR team to invite you, or create a workspace on the web."
+    },
+    "unlock": {
+      "body": "Dm HR is locked. Unlock it with Face ID, your fingerprint or your phone's passcode.",
+      "action": "Unlock"
+    },
+    "more": {
+      "title": "More",
+      "mine": "My pages",
+      "app": "App"
+    },
+    "home": {
+      "punch": "Check in or out",
+      "expiring": "Documents expiring soon"
+    },
+    "attendance": {
+      "todayPunches": "Today's punches",
+      "voided": "Voided",
+      "inReview": "HR reviewing",
+      "noDays": "No days yet",
+      "appOff": "Your company records attendance at the kiosk or on the web, not in the app.",
+      "locationNote": "Your location is read when you punch and checked against your branch's area.",
+      "locationDenied": "Location access is off. Allow Dm HR to use your location in your phone's settings to punch."
+    },
+    "scan": {
+      "title": "Scan the kiosk code",
+      "open": "Scan the kiosk code",
+      "type": "Punch",
+      "hint": "Point the camera at the QR code on the kiosk screen.",
+      "cameraNeeded": "Dm HR needs the camera to read the kiosk's QR code.",
+      "allowCamera": "Allow the camera"
+    },
+    "correction": {
+      "title": "Correct attendance",
+      "open": "Correct a day",
+      "mine": "My correction requests",
+      "date": "Day",
+      "punches": "The punches as they should be",
+      "punchType": "Punch",
+      "time": "Time",
+      "nextDay": "After midnight (the next day)",
+      "addPunch": "Add a punch",
+      "reason": "Reason",
+      "sent": "Correction request sent for approval.",
+      "applied": "Correction applied."
+    },
+    "leave": {
+      "balances": "Balances",
+      "availableDetail": "Balance {balance}, waiting for approval {pending}",
+      "taken": "Taken this year: {amount}",
+      "requests": "My requests",
+      "noRequests": "You haven't asked for leave yet.",
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw this request?",
+      "withdrawBody": "It hasn't been decided yet. Withdrawing it removes it from your approver's list.",
+      "requestCancel": "Ask to cancel",
+      "cancelReason": "Reason for cancelling",
+      "cancellationPending": "Cancellation waiting"
+    },
+    "leaveRequest": {
+      "title": "Ask for leave"
+    },
+    "teamLeave": {
+      "title": "Who's away"
+    },
+    "approvals": {
+      "overdue": "Overdue"
+    },
+    "hrRequest": {
+      "title": "Request from HR",
+      "none": "You haven't sent any requests to HR.",
+      "noTypes": "No request types are available. Ask HR."
+    },
+    "loanRequest": {
+      "title": "Request a loan or advance"
+    },
+    "loans": {
+      "none": "You have no loans or advances.",
+      "noTypes": "No loan or advance types are available to you. Ask HR.",
+      "outstanding": "Left to repay: {amount}",
+      "installments": "{count, plural, one {# installment} other {# installments}}"
+    },
+    "attachment": {
+      "optional": "Supporting document (optional)",
+      "required": "Supporting document (required)",
+      "hint": "PDF, JPG or PNG, up to 20 MB.",
+      "choose": "Choose a file",
+      "replace": "Choose another file"
+    },
+    "settings": {
+      "title": "Settings",
+      "security": "Security",
+      "biometric": "Unlock with Face ID or fingerprint",
+      "biometricHint": "Asked when you open the app and after 5 minutes away.",
+      "biometricUnavailable": "Set up Face ID, a fingerprint or a passcode on this phone first.",
+      "account": "Account",
+      "switchWorkspace": "Switch workspace",
+      "version": "Version {version}"
     }
   }
 }

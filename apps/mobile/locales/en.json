@@ -1,0 +1,6 @@
+{
+  "CFBundleDisplayName": "Dm HR",
+  "NSLocationWhenInUseUsageDescription": "Dm HR uses your location only when you punch in or out, to check that you are at your workplace.",
+  "NSCameraUsageDescription": "Dm HR uses the camera to scan the attendance kiosk's QR code.",
+  "NSFaceIDUsageDescription": "Dm HR can use Face ID to unlock the app."
+}

@@ -210,27 +210,32 @@ The workflow approves runs, adjustments, loans and schedule changes, so there ar
 ## 5. HTTP endpoints
 
 ### 5.1 Authentication: BetterAuth
-`/api/auth/[...all]` is BetterAuth's handler: sign-in (email; phone postponed, D31), sign-up, verification, reset, 2FA, session endpoints, Expo integration. Rate limited (ARCHITECTURE §7.1).
+`/api/auth/[...all]` is BetterAuth's handler: sign-in (email; phone postponed, D31), sign-up, verification, reset, 2FA, session endpoints, Expo integration. Rate limited (ARCHITECTURE §7.1). The mobile app signs in, verifies two-step codes and resets passwords here; sessions it creates last 30 days (D75).
 
 ### 5.2 Mobile API: `/api/mobile/v1/t/{tenantSlug}/...`
 - **Versioned.** Breaking changes create `/v2`. A `v1` stays supported for at least 6 months after `v2` ships, so app-store users can update.
-- **JSON only.** Request and response schemas come from `packages/validation`. Responses look like `{ data }` or `{ error: { code, messageKey, params, fieldErrors } }`, with the error codes from §2.4 and HTTP statuses 400/401/403/404/409/422/429.
-- `GET /api/mobile/v1/me` lists the user's tenants and their preferences (the only route without a tenant).
+- **JSON only.** Request schemas come from `packages/validation`. Responses look like `{ data }` or `{ error: { code, messageKey, params, fieldErrors } }`, with the error codes from §2.4 and HTTP statuses 401/403/404/409/422/429/500.
+- **Account routes** have no tenant: `GET /me` (the user and their active workspaces), `POST /push-devices`, `DELETE /push-devices/{token}`.
+
+**As built in Phase 15** (ARCHITECTURE §29). One route handler (`src/app/api/mobile/v1/[...path]`) matches a route table; every route calls the same DAL function as the web, so permissions, RLS, audit and validation are the web's.
+- Every request needs the header `x-dmhr-client: mobile` (403 without it) and the BetterAuth session cookie, which the app sends itself. The tenant comes from the slug in the path and the member's own membership; another workspace's slug answers 404. Path IDs must be UUIDs (404 otherwise). Rate limit: 120 requests a minute per user. Bodies over 64 KB are refused.
 
 | Area | Endpoints |
 |---|---|
-| Context | `GET /context` (membership, permissions, features, employee summary) |
+| Context | `GET /context` (the workspace, membership, employee, enabled modules, `can` flags for the app's screens, open tasks, unread notifications) |
 | Dashboard | `GET /dashboard` |
-| Attendance | `POST /attendance/punch` (GPS or QR; server time; the body carries coordinates, accuracy, mock flag, device ID, and the QR token if used), `GET /attendance/days?from&to`, `POST /attendance/corrections` |
-| Leave | `GET /leave/balances`, `GET /leave/requests`, `POST /leave/requests`, `POST /leave/requests/{id}/cancel`, `GET /leave/calendar/team` (managers) |
+| Attendance | `POST /attendance/punch` (GPS, or QR when the body carries the kiosk token; server time; coordinates, accuracy, mock flag, device time), `GET /attendance/today`, `GET /attendance/days?from&to` (at most 62 days), `GET /attendance/corrections`, `POST /attendance/corrections`, `POST /attendance/corrections/uploads` |
+| Leave | `GET /leave/balances`, `GET /leave/types`, `GET /leave/requests`, `POST /leave/requests`, `POST /leave/uploads`, `POST /leave/requests/{id}/cancel` (no reason: withdraws a pending request; with a reason: asks to cancel an approved one), `GET /leave/calendar?month` (whom the member may see) |
 | Payslips | `GET /payslips`, `GET /payslips/{id}/download-url` |
-| Documents | `GET /documents`, `POST /uploads` (pre-signed PUT), `POST /uploads/{fileId}/confirm`, `GET /documents/{id}/download-url` |
-| Requests | `GET /hr-requests/types`, `POST /hr-requests`, `GET /hr-requests` |
-| Loans | `GET /loans`, `POST /loans` |
-| Approvals | `GET /approvals?status=open`, `POST /approvals/{taskId}/approve`, `…/reject`, `…/request-changes` (idempotency key in a header) |
-| Team | `GET /team/today`, `GET /team/attendance?date` |
-| Notifications | `GET /notifications`, `POST /notifications/read`, `PUT /notification-preferences`, `POST /push-devices`, `DELETE /push-devices/{token}` |
+| Documents | `GET /documents` (the member's own), `GET /documents/versions/{versionId}/download-url`, `POST /uploads` (pre-signed PUT), `POST /uploads/{fileId}/confirm` |
+| Requests | `GET /hr-requests/types`, `GET /hr-requests`, `POST /hr-requests`, `POST /hr-requests/{id}/withdraw` |
+| Loans | `GET /loans`, `GET /loans/options`, `POST /loans`, `POST /loans/uploads` (signed consent) |
+| Approvals | `GET /approvals` (the member's open tasks), `GET /approvals/instances/{instanceId}`, `POST /approvals/{taskId}/approve`, `…/reject`, `…/request-changes` (the last two need a comment). A task completes once, so a repeated decision is refused |
+| Team | `GET /team/today` (the reporting line) |
+| Notifications | `GET /notifications?page&unreadOnly`, `POST /notifications/read` (`{ all: true }` or `{ ids }`), `GET` and `PUT /notification-preferences` |
 | Announcements | `GET /announcements`, `POST /announcements/{id}/ack` |
+
+Not built, because the app doesn't need them: `GET /team/attendance?date` (the team view comes from `/team/today`) and an idempotency header on approvals (a task can only be decided once).
 
 ### 5.3 Other endpoints
 | Endpoint | Purpose | Protection |

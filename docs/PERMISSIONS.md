@@ -319,6 +319,16 @@ Default scope: **T** = tenant, **C** = company. Owners can change all of this.
 - **Preferences.** Every member manages their own; nobody can see or change another member's.
 - Push devices are the user's own rows (`own_rows`).
 
+**As built in Phase 15 (approved 2026-12-12).** No permissions were added. The mobile app (D74) shows a screen when the member holds its permission and the plan has its module; the API checks the same permissions as the web:
+
+- **Attendance:** `self.attendance.punch` (punch buttons and QR scan), `self.attendance.view`, `self.attendance.correction`.
+- **Leave:** `self.leave.view`, `self.leave.request`; "Who's away" needs `team.leave.view` or `leave.calendar.view`.
+- **Pay and documents:** `self.payslip.view`, `self.document.view`, `self.document.upload_requested`, `self.loan.view`, `self.loan.request`.
+- **Requests:** `self.hr_request.submit`.
+- **Team:** `team.dashboard.view`.
+- **Approvals** shows for team leads and anyone with an open task; deciding needs the task, as on the web.
+- Notifications, preferences, settings and announcements (with the `engagement` module) are open to every member.
+
 ---
 
 ## 7. Integrity rules

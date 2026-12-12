@@ -1,0 +1,6 @@
+{
+  "CFBundleDisplayName": "Dm HR",
+  "NSLocationWhenInUseUsageDescription": "يستخدم Dm HR موقعك فقط عند تسجيل الحضور أو الانصراف، للتحقق من وجودك في مقر العمل.",
+  "NSCameraUsageDescription": "يستخدم Dm HR الكاميرا لمسح رمز QR في جهاز الحضور.",
+  "NSFaceIDUsageDescription": "يمكن لتطبيق Dm HR استخدام بصمة الوجه لفتح التطبيق."
+}

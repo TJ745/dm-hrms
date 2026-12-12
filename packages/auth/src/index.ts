@@ -9,6 +9,8 @@ export {
   clientIp,
   resolveClientIp,
   createAuth,
+  isMobileRequest,
+  MOBILE_ORIGIN_HEADER,
 } from "./auth";
 export { authErrorCode, authErrorStatus } from "./errors";
 export { SESSION_POLICY, pastAbsoluteLimit, revokedForTenant } from "./session";

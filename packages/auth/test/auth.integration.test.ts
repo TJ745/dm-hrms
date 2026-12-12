@@ -3,7 +3,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { createClient, withUser } from "@dmhr/database";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { type AuthMail, CLIENT_IP_HEADER, DISABLED_PATHS, createAuth } from "../src";
+import { type AuthMail, CLIENT_IP_HEADER, DISABLED_PATHS, SESSION_POLICY, createAuth } from "../src";
 
 const url = process.env.DATABASE_URL_APP;
 if (!url) throw new Error("DATABASE_URL_APP is not set: run through `pnpm test:integration`.");
@@ -24,6 +24,7 @@ const auth = createAuth({
   onEmailVerified: async (userId) => {
     verified.push(userId);
   },
+  mobileOrigins: ["dmhr://"],
 });
 
 afterAll(() => db.$disconnect());
@@ -256,5 +257,40 @@ describe("HTTP surface", () => {
       );
     expect(statuses.slice(0, 5).every((s) => s === 401)).toBe(true);
     expect(statuses.at(-1)).toBe(429);
+  });
+});
+
+describe("mobile app sessions (D75)", () => {
+  // The Expo client sends no Origin header; it names the app's scheme in `expo-origin`.
+  const signIn = (address: string, headers: Record<string, string>) =>
+    auth.handler(
+      new Request(`${BASE}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json", [CLIENT_IP_HEADER]: "198.51.100.9", ...headers },
+        body: JSON.stringify({ email: address, password }),
+      }),
+    );
+  const lifetimeHours = async (userId: string) => {
+    const s = await withUser(db, userId, (tx) =>
+      tx.session.findFirstOrThrow({ where: { userId }, orderBy: { createdAt: "desc" } }),
+    );
+    return (s.expiresAt.getTime() - s.createdAt.getTime()) / 3_600_000;
+  };
+
+  it("a phone's session lasts the 30-day limit; a browser's the 12-hour idle limit", async () => {
+    const { address, userId } = await signUpAndVerify();
+    const phone = await signIn(address, { "expo-origin": "dmhr://" });
+    expect(phone.status).toBe(200);
+    expect(Math.round(await lifetimeHours(userId))).toBe(SESSION_POLICY.absoluteSeconds / 3600);
+
+    const browser = await signIn(address, { origin: BASE });
+    expect(browser.status).toBe(200);
+    expect(Math.round(await lifetimeHours(userId))).toBe(SESSION_POLICY.idleSeconds / 3600);
+  });
+
+  it("only the app's own scheme gets the longer session", async () => {
+    const { address, userId } = await signUpAndVerify();
+    expect((await signIn(address, { "expo-origin": "other://" })).status).toBe(200);
+    expect(Math.round(await lifetimeHours(userId))).toBe(SESSION_POLICY.idleSeconds / 3600);
   });
 });

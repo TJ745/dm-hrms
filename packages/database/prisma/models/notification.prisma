@@ -95,7 +95,8 @@ model NotificationDelivery {
 model PushDevice {
   id            String    @id @default(uuid(7)) @db.Uuid
   userId        String    @map("user_id") @db.Uuid
-  expoPushToken String    @unique @map("expo_push_token")
+  /// Unique per user: a phone signed in by someone else later gets a second row (Phase 15).
+  expoPushToken String    @map("expo_push_token")
   platform      String
   appVersion    String?   @map("app_version")
   lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
@@ -105,6 +106,7 @@ model PushDevice {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
+  @@unique([userId, expoPushToken])
+  @@index([expoPushToken])
   @@map("push_device")
 }

@@ -21,6 +21,7 @@ export const RULES = {
   passwordChangePerUser: { windowSeconds: 900, max: 5 },
   workspacePerUser: { windowSeconds: 86_400, max: 5 },
   realtimeTicketPerUser: { windowSeconds: 60, max: 30 },
+  mobileApiPerUser: { windowSeconds: 60, max: 120 },
 } as const satisfies Record<string, RateRule>;
 
 export type RuleName = keyof typeof RULES;

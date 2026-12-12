@@ -1,3 +1,4 @@
+import { expo } from "@better-auth/expo";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { type DbClient, withUser } from "@dmhr/database";
 import { type BetterAuthPlugin, betterAuth } from "better-auth";
@@ -29,6 +30,11 @@ export type CreateAuthOptions = {
   sendMail: (mail: AuthMail) => Promise<void>;
   /** Called once an address is verified (D33: the signup's workspace starts its trial). */
   onEmailVerified?: (userId: string) => Promise<void>;
+  /**
+   * Origins of the mobile app (its URL scheme, such as `dmhr://`, and `exp://` in development),
+   * which the Expo client sends in its `expo-origin` header.
+   */
+  mobileOrigins?: string[];
   /** Extra plugins from the host app, such as `nextCookies()` in Next.js. */
   plugins?: BetterAuthPlugin[];
   /** Reports errors in side effects (login history, notices) that must not fail a sign-in. */
@@ -100,6 +106,16 @@ export function resolveClientIp(headers: Headers, trustedProxyHops: number): str
   if (chain.length === 0) return headers.get("x-real-ip")?.trim() || null;
   const ip = chain[Math.max(0, chain.length - Math.max(1, trustedProxyHops))]!;
   return ip.length <= 64 ? ip : null;
+}
+
+/** The Expo client marks its requests with the app's origin (D75). */
+export const MOBILE_ORIGIN_HEADER = "expo-origin";
+
+/** A request from the app: its `expo-origin` is one of the app's origins (`exp://*` matches a prefix). */
+export function isMobileRequest(headers: Headers | undefined | null, origins: readonly string[]): boolean {
+  const origin = headers?.get(MOBILE_ORIGIN_HEADER);
+  if (!origin) return false;
+  return origins.some((o) => (o.endsWith("*") ? origin.startsWith(o.slice(0, -1)) : origin === o));
 }
 
 export function createAuth(options: CreateAuthOptions) {
@@ -225,7 +241,24 @@ export function createAuth(options: CreateAuthOptions) {
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
     },
 
+    ...(options.mobileOrigins?.length ? { trustedOrigins: options.mobileOrigins } : {}),
+
     databaseHooks: {
+      session: {
+        create: {
+          // D75: a session signed in from the mobile app lasts the absolute limit (30 days)
+          // instead of the 12-hour idle limit. BetterAuth refreshes a session only in the last
+          // `expiresIn` of its life, and the app ends it at the absolute limit anyway.
+          before: async (session, ctx) => {
+            const headers = ctx?.headers ?? ctx?.request?.headers;
+            if (!isMobileRequest(headers, options.mobileOrigins ?? [])) return;
+            const createdAt = session.createdAt ?? new Date();
+            return {
+              data: { ...session, expiresAt: new Date(createdAt.getTime() + SESSION_POLICY.absoluteSeconds * 1000) },
+            };
+          },
+        },
+      },
       user: {
         update: {
           after: async (user, ctx) => {
@@ -301,6 +334,7 @@ export function createAuth(options: CreateAuthOptions) {
           },
         },
       }),
+      expo(),
       ...(options.plugins ?? []),
     ],
   });

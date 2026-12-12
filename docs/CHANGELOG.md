@@ -5,6 +5,15 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-12 — Phase 15: mobile applications (approved):
+  - **One app, "Dm HR" (D74).** For iOS and Android, in Arabic (right to left) and English, with the web's colours and IBM Plex Sans Arabic. Tabs and screens follow the member's permissions: Home, Attendance, Leave, Approvals (for team leads and anyone with a task) and More.
+  - **Sign-in (D75).** Email and password, two-step verification (authenticator, emailed code or backup code) and password reset, as on the web. Phone sessions last 30 days and can be ended from the web. Optional Face ID or fingerprint unlock. Several workspaces: choose and switch.
+  - **Employees.** Punch in and out with GPS or by scanning the kiosk QR code; today's punches and recent days; correction requests with a file. Leave balances, requests with attachments, withdraw or ask to cancel, and who's away. Payslips and documents open in the phone's viewer; HR-requested documents can be uploaded. HR requests with each type's form. Loans and advances, with signed consent when needed. Announcements with acknowledgement.
+  - **Managers.** The approvals inbox, each request's details and history, and approve, reject or ask for changes; the team today.
+  - **Notifications.** Push notifications (D72) open the right screen in the right workspace; the inbox; email and push preferences. Signing out stops pushes to the phone, and a phone that changes hands stops getting the previous user's.
+  - **Mobile API v1** (API_AND_SERVER_ACTIONS §5.2) over the web's own rules, permissions and validation, with its own rate limit.
+  - **Builds (D76).** EAS profiles for test and store builds; the steps are in SETUP.md §8.
+  - **Tests.** App unit and component tests (jest-expo); a mobile API integration suite; 30-day phone sessions in the auth suite. expo-doctor passes, and the Android and iOS bundles build.
 - 2026-12-12 — Phase 14: advanced approvals and notifications (approved):
   - **Delegation (D69).** Approvers hand their approvals to another member for a date range, for every request type or chosen ones; workflow admins can do it for an absent approver. Open tasks move when it starts. Payroll, loan and settlement approvals only go to someone who can already see them. The history shows who acted for whom.
   - **Reminders and escalation (D70).** A flow step can have an SLA: the approver is reminded when it passes, and the task moves up (their manager, then the fallback role, then the account owners) one SLA later.

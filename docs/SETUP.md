@@ -79,7 +79,7 @@ Browsers for Playwright: `pnpm --filter @dmhr/web exec playwright install --only
 | `apps/web` | Next.js 16 app (App Router, Server Components and Actions) |
 | `apps/worker` | Background jobs (pg-boss) and PDF rendering (headless Chromium) |
 | `apps/realtime` | Socket.IO gateway. Refuses every connection until Phase 5 adds authentication. |
-| `apps/mobile` | Expo app skeleton (built out in Phase 15) |
+| `apps/mobile` | The Expo app for employees and managers (Expo Router; screens in `src/app`). See §8 |
 | `packages/config` | Shared TypeScript and ESLint configuration |
 | `packages/database` | Prisma schema, migrations, client, `withTenant`, role bootstrap |
 | `packages/auth` | Password hashing (Argon2id); BetterAuth setup arrives in Phase 5 |
@@ -121,3 +121,27 @@ How the images are built:
 | Variable | `NEON_OWNER_ROLE` | Optional. The project's owner role (default `neondb_owner`). |
 
 Each run creates a temporary branch from the project's default branch and deletes it at the end, even when the run fails. The run generates its own `BETTER_AUTH_SECRET`, `REALTIME_TICKET_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `BILLING_ENCRYPTION_KEY` and `DATA_ENCRYPTION_KEY`, starts RustFS and creates the bucket with `pnpm storage:setup`, runs `pnpm test:integration`, and starts the worker and a Mailpit service for the e2e flows.
+
+## 8. Mobile app
+
+The app talks to the web app's mobile API (API_AND_SERVER_ACTIONS §5.2) and signs in through BetterAuth.
+
+**Running it in development**
+1. Start the web app (`pnpm --filter @dmhr/web dev`) and the worker.
+2. Set the web address the phone can reach in `apps/mobile/.env.local`, for example `EXPO_PUBLIC_API_URL=http://192.168.1.20:3000` (a phone can't reach `localhost` on your computer).
+3. `pnpm --filter @dmhr/mobile start`, then open the project in Expo Go or a simulator. Development builds trust the `exp://` origin; production builds trust only `dmhr://`.
+
+Push notifications need a real phone and a build with an EAS project ID; Expo Go and simulators skip them (the in-app inbox still works).
+
+**Checks** (run before every build): `pnpm --filter @dmhr/mobile typecheck`, `lint`, `test`, `doctor` (expo-doctor) and `bundle:check` (exports the Android and iOS bundles into the ignored `dist-check` folder).
+
+**Store builds (D76).** You run these with your own Expo, Apple and Google accounts:
+1. Install the EAS CLI (`npm install -g eas-cli`) and sign in: `eas login`.
+2. In `apps/mobile`, link the project once: `eas init`. It writes `extra.eas.projectId` into `app.json`; commit that change (push tokens need it).
+3. Set the web address for each environment: `eas env:create --environment production --name EXPO_PUBLIC_API_URL --value https://<your web domain> --visibility plaintext`, and the same for `preview` (a staging address). The app refuses to start with an address that isn't `http(s)`.
+4. Push credentials: `eas credentials` creates the iOS push key and uploads Android's FCM key (create a Firebase project for `com.dmhr.app` and add its `google-services.json` path to `app.json` under `android.googleServicesFile` first).
+5. A test build: `eas build --profile preview --platform android` (an installable APK) or `--platform ios` (internal distribution; register test iPhones with `eas device:create`).
+6. Store builds: `eas build --profile production --platform all`. Build numbers increase on their own (`appVersionSource: remote`).
+7. Submit: `eas submit --profile production --platform ios` (App Store Connect; create the app record for `com.dmhr.app` first) and `--platform android` (Google Play; the first upload must be done by hand in the Play Console, and EAS needs a service-account key).
+8. The store listings need a privacy policy link and the permission texts: location (only when punching), camera (the kiosk QR code) and Face ID (optional unlock). The texts are in `app.json` and `locales/` in Arabic and English.
+

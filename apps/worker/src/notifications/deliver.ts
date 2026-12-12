@@ -111,10 +111,20 @@ export async function deliverNotification(deps: DeliveryDeps, notificationId: st
 
   // Push (devices are registered by the mobile apps, Phase 15)
   if (wants(n.category, "push", choice("push"))) {
-    const devices = await db.pushDevice.findMany({
+    const registered = await db.pushDevice.findMany({
       where: { userId: member.user.id, disabledAt: null },
       select: { id: true, expoPushToken: true },
     });
+    // A phone later signed in by someone else is theirs now: send to a token only for the
+    // user who registered it most recently (Phase 15).
+    const latest = await db.pushDevice.findMany({
+      where: { expoPushToken: { in: registered.map((d) => d.expoPushToken) }, disabledAt: null },
+      orderBy: [{ lastSeenAt: "desc" }, { id: "desc" }],
+      select: { expoPushToken: true, userId: true },
+    });
+    const owner = new Map<string, string>();
+    for (const d of latest) if (!owner.has(d.expoPushToken)) owner.set(d.expoPushToken, d.userId);
+    const devices = registered.filter((d) => owner.get(d.expoPushToken) === member.user.id);
     const pending: { rowId: string; deviceId: string; token: string }[] = [];
     for (const d of devices) {
       const row = await db.notificationDelivery.upsert({

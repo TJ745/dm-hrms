@@ -377,6 +377,10 @@ The "own reporting line" (manager) and "self" (employee) scopes are **implicit**
 - `push_device` (class U, `own_rows`): user, Expo push token (unique), platform `ios` or `android`, app version, last seen, `disabled_at`. The mobile apps register devices in Phase 15.
 - The worker's role: see ARCHITECTURE §28 #8.
 
+**As built in Phase 15** (migration `20261214000000_mobile`; no new tables, 106 tenant tables in all):
+
+- `push_device`: the Expo push token is unique per user (`UNIQUE (user_id, expo_push_token)`) instead of globally, with an index on the token. The worker sends to a token only for its most recent registration (ARCHITECTURE §29 #6).
+
 ### 3.14 Workflow (class T)
 | Table | Key columns | Constraints and notes |
 |---|---|---|

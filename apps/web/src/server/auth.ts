@@ -9,6 +9,9 @@ import { appDb } from "./db";
 import { errorFields, log } from "./log";
 import { enqueue } from "./outbox";
 
+/** The mobile app's URL scheme (apps/mobile/app.json). */
+export const MOBILE_SCHEME = "dmhr://";
+
 const globalForAuth = globalThis as unknown as { dmhrAuth?: Auth };
 
 /** The BetterAuth instance (ADR-0005). Identity only: tenancy and permissions live in the DAL. */
@@ -22,6 +25,8 @@ export function auth(): Auth {
     secureCookies: env.APP_URL.startsWith("https://"),
     sendMail: sendAuthMail,
     onEmailVerified: (userId) => activatePendingTenants(appDb(), userId),
+    // The mobile app (D74): its scheme, and Expo Go during development.
+    mobileOrigins: [MOBILE_SCHEME, ...(env.NODE_ENV === "production" ? [] : ["exp://*"])],
     // Lets Server Actions that call auth.api set and clear the session cookie.
     plugins: [nextCookies()],
     onError: (error, where) => log("error", "auth side effect failed", { where, ...errorFields(error) }),

@@ -680,7 +680,28 @@ Technical choices made while building Phase 14 (advanced approvals and notificat
 
 ---
 
-## 29. Architecture decision records
+## 29. Phase 15 implementation decisions (approved 2026-12-12)
+
+Technical choices made while building Phase 15 (the mobile app and its API). None changes the approved stack. Product decisions are D73–D76 in the PRD.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **One app, screens by permission (D74).** `apps/mobile` is one Expo Router app, "Dm HR" (`com.dmhr.app`). `GET /context` returns `can` flags computed from the member's permissions and the plan's modules; tabs and links follow them. The server still checks every request | D74 |
+| 2 | **The mobile API is a route table over the DAL.** One catch-all route handler matches method and path, then calls the DAL function the web uses. The tenant context is resolved from the slug through the member's own membership (never an ID from the app); suspended workspaces answer 403, another workspace's slug 404 | API §5.2; the web's rules apply unchanged |
+| 3 | **Request forgery.** The app sends the session cookie itself with `credentials: omit` and the header `x-dmhr-client: mobile`; the API refuses requests without the header. A browser can't add that header to a cross-site request without a CORS preflight, which the API doesn't answer | Cookie sessions without a CSRF token |
+| 4 | **Phone sessions (D75).** BetterAuth's Expo plugin and client keep the cookie in SecureStore. A sign-in from the app (the `expo-origin` header matches `dmhr://`, or `exp://` in development) gets a 30-day session at creation, so the web's 12-hour idle limit doesn't apply; the 30-day limit is absolute. Phone sessions appear in the web's session list and can be revoked there. Face ID or fingerprint is optional, local to the phone, and asked again after 5 minutes in the background | D75 |
+| 5 | **Limits.** 120 requests a minute per user on the mobile API; BetterAuth's own limits on sign-in, two-step and reset endpoints; JSON bodies up to 64 KB | ARCHITECTURE §7.1 |
+| 6 | **Push devices.** A token is unique per user, not globally. The worker sends to a token only for the user who registered it most recently, so a phone that changes hands stops getting the previous user's notifications without one user deleting another's row (RLS keeps rows to their owner). Signing out deletes the phone's registration. The app registers only on a real device with permission and an EAS project | D72; privacy |
+| 7 | **Attachments** use the web's flow: ask for a pre-signed link, PUT the file from the phone, send the file ID with the request; the server checks the bytes. The app adds upload routes for leave attachments, correction evidence and loan consent, and uploads requested documents as a new version | D47; sick leave needs a certificate |
+| 8 | **Translations** come from `packages/i18n`, as on the web. ICU formatting moved into `@dmhr/i18n` (`formatMessage`), shared by email, push and the app. Arabic is the default unless the phone's first language is English. The layout direction follows the language at once; native controls follow from the next launch | D23; one catalogue |
+| 9 | **Online only.** No offline queue: an offline banner, disabled buttons, and nothing sent (DESIGN_SYSTEM §7.6) | MODULES: no offline mode in v1 |
+| 10 | **Files open through the phone.** Payslips and documents are downloaded from their short-lived link to the app's cache and opened with the system viewer and share sheet | D45 |
+| 11 | **Dates are typed** as `YYYY-MM-DD` with a hint, because no date-picker module is in the approved set (D73). The server validates every date | D73 |
+| 12 | **Builds (D76).** `eas.json` has `preview` (internal APK) and `production` profiles. The web address is `EXPO_PUBLIC_API_URL`, set per EAS environment and checked with Zod in `src/lib/env.ts`. The owner runs `eas build` and `eas submit` (SETUP.md §8) | D76 |
+
+---
+
+## 30. Architecture decision records
 
 | ADR | Title |
 |---|---|

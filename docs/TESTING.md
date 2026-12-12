@@ -212,6 +212,12 @@ A change to a golden expectation requires an approved change to CALCULATIONS.md 
 - `isolation.integration.test.ts`: every Phase 14 read and write called with tenant B's IDs returns `NOT_FOUND` and writes nothing (definitions, delegations); lists leave tenant B out.
 - `packages/database/test/rls.integration.test.ts`: the 3 new tenant tables have forced row-level security (106 tenant tables in all).
 
+**Added in Phase 15 (approved 2026-12-12):**
+- `apps/mobile/test` (jest-expo with React Native Testing Library, D73; part of `pnpm test`): the API client (headers, paths, error mapping, sign-out on 401, offline and recovery), notification links to screens, the next punch, and shared components (errors in the user's language, the offline banner and disabled buttons).
+- `apps/web/test/integration/mobile.integration.test.ts`: the client header, session and route checks; another workspace's slug answers 404; field errors in the web's shape; attachment uploads checked before a link is given; `/me` and the `can` flags; an HR request sent from the phone and approved by HR from theirs; a comment needed to reject; another member's task answers 404; notifications read, preferences and the mandatory security email; push registration, and a phone that changes hands gets only the new user's pushes.
+- `packages/auth/test/auth.integration.test.ts`: a sign-in from the app gets a 30-day session; a browser or an unknown app origin gets the 12-hour one (D75).
+- Checks for the app: `pnpm --filter @dmhr/mobile typecheck`, `lint`, `doctor` (expo-doctor) and `bundle:check` (Android and iOS bundles).
+
 ---
 
 ## 5. Database integrity tests

@@ -11,3 +11,5 @@ export function isLocale(value: unknown): value is Locale {
 
 /** Cookie that remembers a signed-out user's language choice (profile preference wins once signed in). */
 export const LOCALE_COOKIE = "dmhr_locale";
+
+export { formatMessage, lookupMessage, type MessageTree } from "./format";
