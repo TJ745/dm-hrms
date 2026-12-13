@@ -24,10 +24,10 @@ export const MOBILE_DAYS_MAX = 62;
 export const mobileDaysQuery = z
   .object({ from: isoDate, to: isoDate })
   .refine((v) => v.from <= v.to, { error: "errors.validation.dateOrder", path: ["to"] })
-  .refine(
-    (v) => (Date.parse(`${v.to}T00:00:00Z`) - Date.parse(`${v.from}T00:00:00Z`)) / 86_400_000 < MOBILE_DAYS_MAX,
-    { error: "errors.validation.range", path: ["to"] },
-  );
+  .refine((v) => (Date.parse(`${v.to}T00:00:00Z`) - Date.parse(`${v.from}T00:00:00Z`)) / 86_400_000 < MOBILE_DAYS_MAX, {
+    error: "errors.validation.range",
+    path: ["to"],
+  });
 
 /** A month of a calendar: YYYY-MM. */
 export const mobileMonthQuery = z.object({

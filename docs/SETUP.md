@@ -22,6 +22,7 @@
 3. **Start the local services.** Run `docker compose up -d`. This starts:
    - **RustFS** (S3-compatible storage): API at http://localhost:9000, console at http://localhost:9001 (`dmhr-dev` / `dmhr-dev-secret`). Create the `dmhr-dev` bucket and its upload rule once with `pnpm storage:setup` (add extra origins as arguments if the app runs elsewhere than `APP_URL`); browsers upload logos straight to it.
    - **Mailpit**: SMTP on port 1025, inbox at http://localhost:8025.
+   - **ClamAV** (malware scanning of uploads, D81): clamd on port 3310 (`CLAMAV_URL=tcp://localhost:3310`). Its first start downloads the virus signatures, so give it a minute or two before uploading. Without it, set `CLAMAV_URL=off` (or leave it out) to upload without scanning; in production it is required.
 4. **Set up the database** (D27). In Neon, create a `dev` branch. Copy its connection string for the default owner role (pooled or direct; bootstrap connects directly) into `NEON_BOOTSTRAP_URL` in `.env`. Paste it only into `.env`, never into chat or a ticket. Then run:
    ```bash
    pnpm db:bootstrap   # creates dmhr_owner, dmhr_app, dmhr_platform, dmhr_jobs and the dmhr database; writes their URLs into .env
@@ -120,7 +121,7 @@ How the images are built:
 | Variable | `NEON_PROJECT_ID` | The Dm HR Neon project |
 | Variable | `NEON_OWNER_ROLE` | Optional. The project's owner role (default `neondb_owner`). |
 
-Each run creates a temporary branch from the project's default branch and deletes it at the end, even when the run fails. The run generates its own `BETTER_AUTH_SECRET`, `REALTIME_TICKET_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `BILLING_ENCRYPTION_KEY` and `DATA_ENCRYPTION_KEY`, starts RustFS and creates the bucket with `pnpm storage:setup`, runs `pnpm test:integration`, and starts the worker and a Mailpit service for the e2e flows.
+Each run creates a temporary branch from the project's default branch and deletes it at the end, even when the run fails. The run generates its own `BETTER_AUTH_SECRET`, `REALTIME_TICKET_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `BILLING_ENCRYPTION_KEY` and `DATA_ENCRYPTION_KEY`, starts RustFS and creates the bucket with `pnpm storage:setup`, starts ClamAV (the storage suite scans the EICAR test file through it), runs `pnpm test:integration`, and starts the worker and a Mailpit service for the e2e flows.
 
 ## 8. Mobile app
 

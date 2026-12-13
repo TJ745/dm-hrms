@@ -45,7 +45,10 @@ export default function Workspaces() {
             onPress={() => void pick(w.slug)}
             end={
               w.status === "trialing" || w.status === "suspended" ? (
-                <Badge status={w.status === "suspended" ? "rejected" : "requested"} label={t(`workspaces.status.${w.status}`)} />
+                <Badge
+                  status={w.status === "suspended" ? "rejected" : "requested"}
+                  label={t(`workspaces.status.${w.status}`)}
+                />
               ) : null
             }
           />

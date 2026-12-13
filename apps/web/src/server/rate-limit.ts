@@ -22,6 +22,8 @@ export const RULES = {
   workspacePerUser: { windowSeconds: 86_400, max: 5 },
   realtimeTicketPerUser: { windowSeconds: 60, max: 30 },
   mobileApiPerUser: { windowSeconds: 60, max: 120 },
+  /** Room for a 10,000-employee tenant's morning punch burst (NFR 12.4) at two requests each. */
+  mobileApiPerTenant: { windowSeconds: 60, max: 20_000 },
 } as const satisfies Record<string, RateRule>;
 
 export type RuleName = keyof typeof RULES;

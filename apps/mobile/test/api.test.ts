@@ -37,7 +37,13 @@ describe("the mobile API client", () => {
   });
 
   it("turns the server's error into an ApiError with its message key and field errors", async () => {
-    reply(422, { error: { code: "VALIDATION", messageKey: "errors.validation.summary", fieldErrors: { reason: ["errors.validation.required"] } } });
+    reply(422, {
+      error: {
+        code: "VALIDATION",
+        messageKey: "errors.validation.summary",
+        fieldErrors: { reason: ["errors.validation.required"] },
+      },
+    });
     const error = await api("/hr-requests", { tenant: "acme", method: "POST", body: {} }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(422);

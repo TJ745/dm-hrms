@@ -47,7 +47,8 @@ export function errorResponse(error: DomainError): Response {
   const result = toResult(error);
   if (result.ok) throw new Error("unreachable");
   const headers: Record<string, string> = { "cache-control": "no-store" };
-  if (error.code === "RATE_LIMITED" && error.params?.retryAfter) headers["retry-after"] = String(error.params.retryAfter);
+  if (error.code === "RATE_LIMITED" && error.params?.retryAfter)
+    headers["retry-after"] = String(error.params.retryAfter);
   return Response.json({ error: result.error }, { status: STATUS[error.code], headers });
 }
 

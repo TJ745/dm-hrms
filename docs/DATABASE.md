@@ -525,7 +525,7 @@ Added as hand-written SQL inside Prisma migrations (ARCHITECTURE §10.1):
 | Notifications | 12 months |
 | Outbox events, idempotency keys, job records | 30 days after processing |
 | Sessions, verification tokens | Until expiry plus 30 days |
-| Cancelled tenants | Exportable for 90 days, then purged (PRD §3.3, Q12) |
+| Cancelled tenants | Exportable for 90 days, then purged (PRD §3.3, Q12, D85): every tenant table is emptied by `purge_tenant` (migration `20261217000000_tenant_purge`) except `invoice`, `invoice_line`, `payment`, `subscription` (its saved card cleared), `tenant_billing_profile`, `usage_snapshot` and the payroll and financial entries of `audit_log`; the `tenant` row stays, marked `purged`. Stored files go too, except invoice PDFs. With bucket versioning on, a lifecycle rule must expire noncurrent versions (set up in Phase 18) |
 
 ---
 
@@ -542,4 +542,5 @@ Added as hand-written SQL inside Prisma migrations (ARCHITECTURE §10.1):
 ## 9. Capacity notes
 
 - The largest tables are expected to be `attendance_event`, `attendance_day`, `audit_log`, `notification` and `payslip_line`. v1 uses composite indexes that lead with `tenant_id` plus a time column.
-- Table partitioning is **not** used in v1, because it complicates Prisma migrations. It will be revisited in Phase 17 with load-test data (time-range partitions for `attendance_event` and `audit_log`).
+- Table partitioning is **not** used in v1, because it complicates Prisma migrations. Phase 17 kept it that way: a 10,000-employee tenant adds about 10 million `attendance_event` rows a year, and every hot query on these tables uses an index that leads with `tenant_id` and a time column, so the size of other tenants' data doesn't slow it. Revisit time-range partitions for `attendance_event` and `audit_log` when one passes about 100 million rows, or when retention jobs need to drop old data in bulk.
+- **Phase 17 query review** (migration `20261216000000_phase17_indexes`): every foreign key without a covering index (108) was checked against the queries pages and jobs run. Six got an index: `emergency_contact` and `dependant` by employee (the profile), `payroll_run_employee` and `payslip` by employee (an employee's payroll history and payslips), `loan_installment` and `loan_repayment` by loan. The rest point at reference data that is rarely changed, where an index would only slow writes. Payroll results are now written per batch of 100 (two inserts, not two per employee).

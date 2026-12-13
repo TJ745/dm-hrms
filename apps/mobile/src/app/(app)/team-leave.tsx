@@ -23,11 +23,19 @@ export default function TeamLeave() {
     <Screen refreshing={refreshing} onRefresh={() => void reload()}>
       <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
         <View style={{ flex: 1 }}>
-          <Button variant="secondary" label={t("attendance.previousMonth")} onPress={() => setMonth((m) => shiftMonth(m, -1))} />
+          <Button
+            variant="secondary"
+            label={t("attendance.previousMonth")}
+            onPress={() => setMonth((m) => shiftMonth(m, -1))}
+          />
         </View>
         <Txt variant="heading">{month}</Txt>
         <View style={{ flex: 1 }}>
-          <Button variant="secondary" label={t("attendance.nextMonth")} onPress={() => setMonth((m) => shiftMonth(m, 1))} />
+          <Button
+            variant="secondary"
+            label={t("attendance.nextMonth")}
+            onPress={() => setMonth((m) => shiftMonth(m, 1))}
+          />
         </View>
       </View>
       <ErrorText error={error} />

@@ -11,7 +11,9 @@ jest.mock("../src/lib/i18n", () => ({ currentLocale: () => "en" }));
 jest.mock("../src/lib/config", () => ({ API_URL: "https://app.example" }));
 
 beforeAll(async () => {
-  await i18next.use(initReactI18next).init({ resources: { en: { translation: en } }, lng: "en", interpolation: { escapeValue: false } });
+  await i18next
+    .use(initReactI18next)
+    .init({ resources: { en: { translation: en } }, lng: "en", interpolation: { escapeValue: false } });
 });
 
 describe("shared components", () => {
@@ -21,7 +23,11 @@ describe("shared components", () => {
   });
 
   it("points to the fields when a form has field errors", async () => {
-    const error = new ApiError(422, { code: "VALIDATION", messageKey: "errors.validation.summary", fieldErrors: { reason: ["errors.validation.required"] } });
+    const error = new ApiError(422, {
+      code: "VALIDATION",
+      messageKey: "errors.validation.summary",
+      fieldErrors: { reason: ["errors.validation.required"] },
+    });
     await render(<ErrorText error={error} />);
     expect(screen.getByText(en.errors.validation.summary)).toBeOnTheScreen();
   });

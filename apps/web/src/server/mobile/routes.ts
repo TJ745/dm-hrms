@@ -26,12 +26,7 @@ import { appDb } from "../db";
 import { myCorrections, requestCorrectionUpload, submitCorrection } from "../dal/attendance/corrections";
 import { myDays, myToday } from "../dal/attendance/days";
 import { punch } from "../dal/attendance/punches";
-import {
-  confirmDocumentUpload,
-  documentLink,
-  listEmployeeDocuments,
-  requestDocumentUpload,
-} from "../dal/documents";
+import { confirmDocumentUpload, documentLink, listEmployeeDocuments, requestDocumentUpload } from "../dal/documents";
 import { acknowledgeAnnouncement, myAnnouncements } from "../dal/engagement/announcements";
 import { mySummary } from "../dal/engagement/dashboard";
 import {

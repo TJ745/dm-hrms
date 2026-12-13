@@ -3,7 +3,18 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Attachment } from "../../components/attachment";
-import { Button, Card, Choice, ErrorText, Field, Notice, Screen, Toggle, Txt, useFieldError } from "../../components/ui";
+import {
+  Button,
+  Card,
+  Choice,
+  ErrorText,
+  Field,
+  Notice,
+  Screen,
+  Toggle,
+  Txt,
+  useFieldError,
+} from "../../components/ui";
 import type { Picked } from "../../lib/attach";
 import { uploadAttachment } from "../../lib/attach";
 import { todayIso } from "../../lib/format";
@@ -95,7 +106,11 @@ export default function CorrectionScreen() {
             keyboardType="numbers-and-punctuation"
             error={fieldError(`events.${i}.time`)}
           />
-          <Toggle label={t("mobile.correction.nextDay")} value={e.nextDay} onChange={(nextDay) => update(i, { nextDay })} />
+          <Toggle
+            label={t("mobile.correction.nextDay")}
+            value={e.nextDay}
+            onChange={(nextDay) => update(i, { nextDay })}
+          />
           {events.length > 1 ? (
             <Button
               variant="secondary"

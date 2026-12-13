@@ -22,7 +22,9 @@ export default function HrRequests() {
   if (loading) return <Loading />;
   return (
     <Screen refreshing={refreshing} onRefresh={() => void reload()}>
-      {app.can.hrRequests ? <Button label={t("hrRequests.submit.button")} onPress={() => router.push("/hr-request-new")} /> : null}
+      {app.can.hrRequests ? (
+        <Button label={t("hrRequests.submit.button")} onPress={() => router.push("/hr-request-new")} />
+      ) : null}
       <ErrorText error={error ?? action.error} />
       {(data ?? []).length === 0 ? (
         <Empty title={t("mobile.hrRequest.none")} />
@@ -33,7 +35,12 @@ export default function HrRequests() {
             <Txt variant="muted">{formatDate(r.createdAt)}</Txt>
             <Badge status={r.status} label={t(`hrRequests.statuses.${r.status}`)} />
             {r.status === "pending" ? (
-              <Button variant="secondary" label={t("mobile.leave.withdraw")} onPress={() => void withdraw(r.id)} disabled={action.busy} />
+              <Button
+                variant="secondary"
+                label={t("mobile.leave.withdraw")}
+                onPress={() => void withdraw(r.id)}
+                disabled={action.busy}
+              />
             ) : null}
           </Card>
         ))

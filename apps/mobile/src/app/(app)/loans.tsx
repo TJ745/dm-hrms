@@ -15,7 +15,9 @@ export default function Loans() {
   if (loading) return <Loading />;
   return (
     <Screen refreshing={refreshing} onRefresh={() => void reload()}>
-      {app.can.loanRequest ? <Button label={t("loans.request.button")} onPress={() => router.push("/loan-request")} /> : null}
+      {app.can.loanRequest ? (
+        <Button label={t("loans.request.button")} onPress={() => router.push("/loan-request")} />
+      ) : null}
       <ErrorText error={error} />
       {(data ?? []).length === 0 ? (
         <Empty title={t("mobile.loans.none")} />

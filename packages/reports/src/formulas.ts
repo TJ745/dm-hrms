@@ -41,7 +41,10 @@ export function averageTenure(years: readonly number[]): number | null {
  * Leave liability = available days × the daily wage of leave encashment (the monthly
  * encashment base ÷ 30, as the final settlement pays it). A negative balance owes nothing.
  */
-export function leaveLiability(days: Decimal.Value, monthlyEncashmentBase: Decimal.Value): { dailyWage: string; amount: string } {
+export function leaveLiability(
+  days: Decimal.Value,
+  monthlyEncashmentBase: Decimal.Value,
+): { dailyWage: string; amount: string } {
   const daily = new Decimal(monthlyEncashmentBase).div(30);
   const owed = Decimal.max(new Decimal(days), 0).times(monthlyEncashmentBase).div(30);
   return {
@@ -54,7 +57,10 @@ export function leaveLiability(days: Decimal.Value, monthlyEncashmentBase: Decim
 export const isVoluntary = (exitType: string | null): boolean => exitType === "resignation";
 
 /** Change between two amounts, and the change as a percentage of the earlier one. */
-export function variance(previous: Decimal.Value, current: Decimal.Value): { change: string; changePct: number | null } {
+export function variance(
+  previous: Decimal.Value,
+  current: Decimal.Value,
+): { change: string; changePct: number | null } {
   const p = new Decimal(previous);
   const change = new Decimal(current).minus(p);
   return {

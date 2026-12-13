@@ -106,7 +106,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const account = await api<Me>("/me");
       setMe(account);
       const saved = await SecureStore.getItemAsync(TENANT_KEY);
-      const pick = account.tenants.find((t) => t.slug === saved) ?? (account.tenants.length === 1 ? account.tenants[0] : null);
+      const pick =
+        account.tenants.find((t) => t.slug === saved) ?? (account.tenants.length === 1 ? account.tenants[0] : null);
       if (pick) await enter(pick.slug);
       else setStatus("chooseTenant");
       void registerForPush();

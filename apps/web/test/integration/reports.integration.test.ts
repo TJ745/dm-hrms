@@ -35,7 +35,12 @@ const monthStart = `${today.slice(0, 7)}-01`;
 const prev = (() => {
   const d = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 1));
   const end = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));
-  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, start: d.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
+  return {
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1,
+    start: d.toISOString().slice(0, 10),
+    end: end.toISOString().slice(0, 10),
+  };
 })();
 const date = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -104,17 +109,33 @@ async function branchMember(t: TestTenant, branchId: string) {
 async function reportsViewer(t: TestTenant) {
   const m = await addMember(t, [], { name: "Reports viewer" });
   await withTenant(db(), { tenantId: t.tenantId, userId: t.owner.id }, async (tx) => {
-    const role = await tx.role.create({ data: { tenantId: t.tenantId, nameAr: "عارض التقارير", nameEn: "Reports viewer" } });
-    const codes = ["report.employee.view", "report.attendance.view", "report.leave.view", "report.analytics.view", "report.export"];
-    for (const permissionCode of codes) await tx.rolePermission.create({ data: { tenantId: t.tenantId, roleId: role.id, permissionCode } });
+    const role = await tx.role.create({
+      data: { tenantId: t.tenantId, nameAr: "عارض التقارير", nameEn: "Reports viewer" },
+    });
+    const codes = [
+      "report.employee.view",
+      "report.attendance.view",
+      "report.leave.view",
+      "report.analytics.view",
+      "report.export",
+    ];
+    for (const permissionCode of codes)
+      await tx.rolePermission.create({ data: { tenantId: t.tenantId, roleId: role.id, permissionCode } });
     await tx.membershipRole.create({
-      data: { tenantId: t.tenantId, membershipId: m.membershipId, roleId: role.id, scopeType: "tenant", includeSensitive: false },
+      data: {
+        tenantId: t.tenantId,
+        membershipId: m.membershipId,
+        roleId: role.id,
+        scopeType: "tenant",
+        includeSensitive: false,
+      },
     });
   });
   return m;
 }
 
-const asOwner = <T>(fn: (tx: Tx) => Promise<T>) => withTenant(db(), { tenantId: w.t.tenantId, userId: w.t.owner.id }, fn);
+const asOwner = <T>(fn: (tx: Tx) => Promise<T>) =>
+  withTenant(db(), { tenantId: w.t.tenantId, userId: w.t.owner.id }, fn);
 
 beforeAll(async () => {
   const t = await createTenant();
@@ -241,10 +262,24 @@ beforeAll(async () => {
   await asOwner(async (tx) => {
     // A locked payroll run for last month: gross 10,000 + 1,000 per employee, SI lines.
     const period = await tx.payrollPeriod.create({
-      data: { tenantId: t.tenantId, companyId, year: prev.year, month: prev.month, startDate: date(prev.start), endDate: date(prev.end) },
+      data: {
+        tenantId: t.tenantId,
+        companyId,
+        year: prev.year,
+        month: prev.month,
+        startDate: date(prev.start),
+        endDate: date(prev.end),
+      },
     });
     const run = await tx.payrollRun.create({
-      data: { tenantId: t.tenantId, companyId, periodId: period.id, type: "regular", status: "calculated", calcVersion: 1 },
+      data: {
+        tenantId: t.tenantId,
+        companyId,
+        periodId: period.id,
+        type: "regular",
+        status: "calculated",
+        calcVersion: 1,
+      },
     });
     const totals = { gross: 0, deductions: 0, net: 0, employer: 0 };
     for (const [n, e] of employees.entries()) {
@@ -299,7 +334,15 @@ beforeAll(async () => {
   await asOwner(async (tx) => {
     // An active loan per Jeddah employee: 3 installments of 500, the first deducted.
     const loanType = await tx.loanType.create({
-      data: { tenantId: t.tenantId, companyId, code: "PERSONAL", kind: "loan", nameAr: "قرض", nameEn: "Personal loan", maxInstallments: 12 },
+      data: {
+        tenantId: t.tenantId,
+        companyId,
+        code: "PERSONAL",
+        kind: "loan",
+        nameAr: "قرض",
+        nameEn: "Personal loan",
+        maxInstallments: 12,
+      },
     });
     for (const e of employees.filter((x) => x.branchId === jed)) {
       const loan = await tx.loan.create({
@@ -394,7 +437,12 @@ describe("reconciliation (MODULES Q AC)", () => {
 
   it("outstanding loans match the due installments", async () => {
     const r = await view(w.all, "loans.outstanding");
-    expect(r.totals).toMatchObject({ principal: "3000.00", outstanding: "2000.00", repaid: "1000.00", dueInstallments: 4 });
+    expect(r.totals).toMatchObject({
+      principal: "3000.00",
+      outstanding: "2000.00",
+      repaid: "1000.00",
+      dueInstallments: 4,
+    });
   });
 
   it("the dashboard counts this month's headcount and last month's payroll cost", async () => {
@@ -471,7 +519,9 @@ describe("exports (D79)", () => {
     });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(file as unknown as ArrayBuffer);
-    const values = wb.worksheets[0]!.getSheetValues().flat().filter((v) => typeof v === "string");
+    const values = wb.worksheets[0]!.getSheetValues()
+      .flat()
+      .filter((v) => typeof v === "string");
     expect(values).toContain("Jeddah");
     expect(values).not.toContain("Riyadh HQ");
   });
@@ -480,11 +530,23 @@ describe("exports (D79)", () => {
     const officer = await addMember(w.t, ["hr_officer"], { name: "HR officer" });
     const ctx = await contextFor(officer.userId, w.t.slug);
     await expectCode(
-      startReportExport(db(), ctx, { code: "employees.directory", format: "pdf", from: today, to: today, locale: "ar" }),
+      startReportExport(db(), ctx, {
+        code: "employees.directory",
+        format: "pdf",
+        from: today,
+        to: today,
+        locale: "ar",
+      }),
       "FORBIDDEN",
     );
     await expectCode(
-      startReportExport(db(), w.noMoney, { code: "payroll.register", format: "pdf", from: today, to: today, locale: "ar" }),
+      startReportExport(db(), w.noMoney, {
+        code: "payroll.register",
+        format: "pdf",
+        from: today,
+        to: today,
+        locale: "ar",
+      }),
       "FORBIDDEN",
     );
   });

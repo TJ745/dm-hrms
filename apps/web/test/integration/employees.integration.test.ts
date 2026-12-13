@@ -3,6 +3,7 @@
 // all-or-nothing import, document access and signed links, self-service invitations, D48.
 import { addDays } from "@dmhr/business-logic";
 import { type Tx, withTenant } from "@dmhr/database";
+import { type Scanner, ScannerUnavailableError } from "@dmhr/storage";
 import { type CompanyInput, type HireInput, hireInput } from "@dmhr/validation";
 import ExcelJS from "exceljs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -731,5 +732,89 @@ describe("documents (MODULES F)", () => {
     expect(fulfilled?.current?.version).toBe(1);
     // Once fulfilled, a second upload is HR's to make.
     await expectCode(requestDocumentUpload(db(), self, version), "NOT_FOUND");
+  });
+
+  // Phase 17 (D81). The scanner's verdicts are injected here; the clamd protocol itself is tested
+  // in @dmhr/storage (EICAR through a real ClamAV), since EICAR can't pass the PDF byte check.
+  it("scans uploads before they're usable: infected files are deleted and audited, a scanner outage fails closed", async (ctx) => {
+    if (!storageUp) ctx.skip();
+    const g = globalThis as unknown as { dmhrScanner?: Scanner | null };
+    const before = g.dmhrScanner;
+    try {
+      const t = await createTenant();
+      const owner = await ownerContext(t);
+      const org = await setupOrg(owner);
+      const { employeeId } = await hireEmployee(db(), owner, hireData(org));
+      const category = await saveDocumentCategory(db(), owner, {
+        code: "scanned",
+        nameAr: "ممسوح",
+        nameEn: "Scanned",
+        tracksExpiry: false,
+        reminderOffsets: [],
+        sensitivity: "normal",
+        appliesTo: "employee",
+      });
+      const fileRow = (id: string) =>
+        asOwner(t, (tx) =>
+          tx.fileObject.findUniqueOrThrow({ where: { id }, select: { state: true, storageKey: true } }),
+        );
+      const input = {
+        mode: "new" as const,
+        ownerType: "employee" as const,
+        employeeId,
+        companyId: null,
+        categoryId: category.id,
+        title: "Scanned",
+        number: null,
+        issueDate: null,
+        expiryDate: null,
+        expiryHijri: null,
+        fileName: "scanned.pdf",
+        contentType: "application/pdf" as const,
+        size: PDF.length,
+      };
+
+      // Infected: refused, the row deleted, the object gone, the signature audited.
+      g.dmhrScanner = { scan: async () => ({ clean: false, signature: "Test.Malware-1" }) };
+      const infected = await requestDocumentUpload(db(), owner, input);
+      await put(infected.uploadUrl, PDF, "application/pdf");
+      await expectCode(
+        confirmDocumentUpload(db(), owner, input, infected.fileId),
+        "BUSINESS_RULE",
+        "errors.files.malware",
+      );
+      const gone = await fileRow(infected.fileId);
+      expect(gone.state).toBe("deleted");
+      expect(await storage().head(gone.storageKey)).toBeNull();
+      const entry = await asOwner(t, (tx) =>
+        tx.auditLog.findFirstOrThrow({
+          where: { tenantId: t.tenantId, action: "file.malware_rejected", entityId: infected.fileId },
+        }),
+      );
+      expect(entry.changes).toMatchObject({ purpose: "document", signature: "Test.Malware-1" });
+      expect((await listEmployeeDocuments(db(), owner, employeeId)).items).toEqual([]);
+
+      // Scanner down: refused for now, the upload kept pending, and confirming again works.
+      g.dmhrScanner = {
+        scan: async () => {
+          throw new ScannerUnavailableError("malware scanner: connect ECONNREFUSED");
+        },
+      };
+      const waiting = await requestDocumentUpload(db(), owner, input);
+      await put(waiting.uploadUrl, PDF, "application/pdf");
+      await expectCode(
+        confirmDocumentUpload(db(), owner, input, waiting.fileId),
+        "BUSINESS_RULE",
+        "errors.files.scanUnavailable",
+      );
+      expect((await fileRow(waiting.fileId)).state).toBe("pending");
+
+      g.dmhrScanner = { scan: async () => ({ clean: true }) };
+      await confirmDocumentUpload(db(), owner, input, waiting.fileId);
+      expect((await fileRow(waiting.fileId)).state).toBe("active");
+      expect((await listEmployeeDocuments(db(), owner, employeeId)).items).toHaveLength(1);
+    } finally {
+      g.dmhrScanner = before;
+    }
   });
 });

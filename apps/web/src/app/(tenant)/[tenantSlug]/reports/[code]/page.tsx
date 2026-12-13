@@ -62,7 +62,9 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/[
     groupBy: def.groupBy ? (first(sp.groupBy) ?? def.groupBy[0]) : undefined,
   };
   const parsed = paramsSchema.safeParse(raw);
-  const query: ReportParams = parsed.success ? parsed.data : { from: ranges.thisMonth.from, to: today, groupBy: raw.groupBy as never };
+  const query: ReportParams = parsed.success
+    ? parsed.data
+    : { from: ranges.thisMonth.from, to: today, groupBy: raw.groupBy as never };
   const page = Math.max(1, Number(first(sp.page)) || 1);
   const locale = (await getLocale()) === "ar" ? "ar" : "en";
   const [result, options] = await Promise.all([
@@ -218,7 +220,10 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/[
                 <TableFooter>
                   <TableRow>
                     {result.columns.map((c, i) => (
-                      <TableCell key={c.key} className={numeric(c.kind) ? "text-end tabular font-semibold" : "font-semibold"}>
+                      <TableCell
+                        key={c.key}
+                        className={numeric(c.kind) ? "text-end tabular font-semibold" : "font-semibold"}
+                      >
                         {c.key in result.totals! ? (
                           <bdi>{displayCell(c, result.totals![c.key] ?? null, locale)}</bdi>
                         ) : i === 0 ? (

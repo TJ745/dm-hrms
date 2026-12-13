@@ -11,7 +11,12 @@ export default function TeamScreen() {
   const router = useRouter();
   const { data, error, loading, refreshing, reload } = useTenantApi<Team>("/team/today");
   if (loading) return <Loading />;
-  if (!data) return <Screen><ErrorText error={error} /></Screen>;
+  if (!data)
+    return (
+      <Screen>
+        <ErrorText error={error} />
+      </Screen>
+    );
   if (data.size === 0) return <Empty title={t("team.empty")} body={t("team.emptyBody")} />;
   const counts = data.attendance;
   return (

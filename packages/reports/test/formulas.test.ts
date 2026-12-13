@@ -112,7 +112,12 @@ describe("report rows", () => {
       2026 * 12 + 1,
     );
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ previousPeriod: "2026-01", currentPeriod: "2026-02", change: "200.00", changePct: 20 });
+    expect(rows[0]).toMatchObject({
+      previousPeriod: "2026-01",
+      currentPeriod: "2026-02",
+      change: "200.00",
+      changePct: 20,
+    });
     expect(rows[1]).toMatchObject({ previousNet: "0.00", currentNet: "500.00", changePct: null });
   });
 

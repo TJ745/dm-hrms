@@ -176,7 +176,7 @@ Rules that apply to every module:
 
 **Business rules**
 - Files sit in **private** S3-compatible storage. Access only through a signed URL valid for ≤ 5 minutes, issued after a permission check.
-- Allowed file types are restricted by type and by checking the file's content (magic bytes). Maximum 20 MB per file. Malware scanning is a Phase 17 hardening item.
+- Allowed file types are restricted by type and by checking the file's content (magic bytes). Maximum 20 MB per file. Every upload is scanned for malware before it can be used; an infected file is refused and the refusal audited (Phase 17, D81).
 - Category permissions apply. For example, identity documents need `employee.identity.view`.
 - Storage used counts toward the plan's storage limit.
 

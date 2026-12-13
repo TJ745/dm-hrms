@@ -40,7 +40,13 @@ export default function DocumentsScreen() {
     setBusy(d.id);
     setActionError(null);
     try {
-      const body = { mode: "version", documentId: d.id, fileName: file.name, contentType: file.mimeType, size: file.size };
+      const body = {
+        mode: "version",
+        documentId: d.id,
+        fileName: file.name,
+        contentType: file.mimeType,
+        size: file.size,
+      };
       const { fileId, uploadUrl } = await api<Upload>("/uploads", { tenant: app.slug, method: "POST", body });
       await putFile(uploadUrl, file);
       await api(`/uploads/${fileId}/confirm`, { tenant: app.slug, method: "POST", body });
@@ -82,7 +88,11 @@ export default function DocumentsScreen() {
             ) : null}
             {d.status === "requested" && app.can.uploadRequested ? (
               <>
-                <Attachment file={files[d.id] ?? null} onChange={(f) => setFiles((all) => ({ ...all, [d.id]: f }))} required />
+                <Attachment
+                  file={files[d.id] ?? null}
+                  onChange={(f) => setFiles((all) => ({ ...all, [d.id]: f }))}
+                  required
+                />
                 <Button
                   label={busy === d.id ? t("documents.upload.uploading") : t("documents.upload.submit")}
                   onPress={() => void upload(d)}

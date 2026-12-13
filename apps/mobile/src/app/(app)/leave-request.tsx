@@ -2,7 +2,18 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Attachment } from "../../components/attachment";
-import { Button, Choice, Empty, ErrorText, Field, Loading, Notice, Screen, Toggle, useFieldError } from "../../components/ui";
+import {
+  Button,
+  Choice,
+  Empty,
+  ErrorText,
+  Field,
+  Loading,
+  Notice,
+  Screen,
+  Toggle,
+  useFieldError,
+} from "../../components/ui";
 import { type Picked, uploadAttachment } from "../../lib/attach";
 import { formatNumber, localName, todayIso } from "../../lib/format";
 import { useApp } from "../../lib/session";
@@ -88,7 +99,9 @@ export default function LeaveRequestScreen() {
         options={(types.data ?? []).map((x) => ({
           value: x.id,
           label: localName(x.nameAr, x.nameEn),
-          hint: x.maxPerRequest ? t("leave.request.maxPerRequest", { amount: formatNumber(x.maxPerRequest) }) : undefined,
+          hint: x.maxPerRequest
+            ? t("leave.request.maxPerRequest", { amount: formatNumber(x.maxPerRequest) })
+            : undefined,
         }))}
       />
       {type ? (
@@ -126,7 +139,13 @@ export default function LeaveRequestScreen() {
               <Toggle label={t("leave.request.endHalf")} value={endHalf} onChange={setEndHalf} />
             </>
           ) : null}
-          <Field label={t("leave.request.reason")} value={reason} onChangeText={setReason} multiline error={fieldError("reason")} />
+          <Field
+            label={t("leave.request.reason")}
+            value={reason}
+            onChangeText={setReason}
+            multiline
+            error={fieldError("reason")}
+          />
           <Field
             label={t("leave.request.contact")}
             hint={t("leave.request.contactHint")}

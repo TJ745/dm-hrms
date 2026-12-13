@@ -265,6 +265,7 @@ model EmergencyContact {
   employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
+  @@index([tenantId, employeeId])
   @@map("emergency_contact")
 }
 
@@ -284,6 +285,7 @@ model Dependant {
   employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
+  @@index([tenantId, employeeId])
   @@map("dependant")
 }
 

@@ -28,8 +28,9 @@
 | End-to-end (web) | Playwright | Critical user journeys in **Arabic RTL and English LTR** | Every PR (smoke); nightly (full) |
 | Accessibility | @axe-core/playwright (D22) | Core screens, both languages | Nightly |
 | Mobile | jest-expo + React Native Testing Library (D22); Maestro or Detox smoke later (Phase 15 decision) | Mobile components, API client | Every PR touching `apps/mobile` |
-| Load | k6 (D22) (Phase 17) | Payroll for 1,000 employees, punch bursts, list pages | Before launch, then monthly |
-| Security | Automated suites below + external penetration test (Phase 17) | | |
+| Performance | Vitest + real Postgres (Phase 17) | Payroll for 1,000 employees under 60 s (`performance.integration.test.ts`) | Every PR (integration) |
+| Load | k6 (D22) (Phase 17): `load/` | Punch bursts and list pages at the D82 target load, p95 < 500 ms | On staging before launch, then monthly |
+| Security | Automated suites below; the tenant purge (payroll suite: protected rows go, every tenant table empty, other tenants untouched, the app role can't use the bypass); malware-scan tests (fake clamd unit tests, EICAR through real ClamAV in CI); `pnpm audit`; SECURITY_REVIEW.md; external penetration test before launch (D83) | | |
 
 ---
 
@@ -300,8 +301,9 @@ Phase 11 adds to the leave test in `flows.spec.ts` (it reuses the owner's sessio
 
 ```
 lint (eslint incl. boundary + RTL rules) → typecheck (strict) → unit + property →
-create Neon CI branch → migrate (owner role) → integration + isolation + RLS + integrity
-(pnpm test:integration: throwaway database, drift check) → build (web, worker, realtime) →
+create Neon CI branch → migrate (owner role) → integration + isolation + RLS + integrity +
+performance + malware scan (pnpm test:integration: throwaway database, drift check; ClamAV
+service) → build (web, worker, realtime) →
 worker + Mailpit → e2e (Playwright, axe) → delete CI branch
 ```
 - **Any failure blocks the merge.** Isolation, RLS, permission-matrix and golden-case tests can't be skipped or quarantined.
@@ -349,3 +351,4 @@ Coverage is a floor, not a goal. Tests that meaningfully assert behaviour are wh
 | End-of-service | §3.1 EOS-*, FS-01, §3.2 |
 | Approval workflows | §6 |
 | Subscription feature restrictions | §4 feature gating |
+| Non-functional targets (PRD §12) | Payroll time: `performance.integration.test.ts`; page and API latency: `load/` (k6, D82); security: SECURITY_REVIEW.md |

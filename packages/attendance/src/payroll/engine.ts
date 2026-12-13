@@ -11,7 +11,7 @@ import {
   clip,
   daysInMonth,
 } from "@dmhr/business-logic";
-import { Prisma, type Tx } from "@dmhr/database";
+import { Prisma, type Tx, uuidv7 } from "@dmhr/database";
 import { type PayrollSettings, SETTINGS_DEFAULTS, parseSettings } from "@dmhr/validation";
 import { planDaysFor } from "../plan";
 
@@ -550,53 +550,56 @@ export async function calculateEmployees(
 
 const m4 = (d: Decimal) => d.toDecimalPlaces(4).toFixed(4);
 
-/** Stores a batch's results under the run's calculation version. */
+/**
+ * Stores a batch's results under the run's calculation version: two inserts a batch (the
+ * employees, then all their lines), not two per employee, so a run's time doesn't grow with
+ * round trips to the database (Phase 17, NFR 12.4).
+ */
 export async function storeResults(
   tx: Tx,
   run: RunHeader,
   calcVersion: number,
   results: EmployeeResult[],
 ): Promise<void> {
-  for (const r of results) {
-    const flags = { ...r.result.flags, noBank: r.noBank };
-    const re = await tx.payrollRunEmployee.create({
-      data: {
-        tenantId: run.tenantId,
-        runId: run.id,
-        employeeId: r.employeeId,
-        calcVersion,
-        branchId: r.branchId,
-        departmentId: r.departmentId,
-        employeeNumber: r.employeeNumber,
-        nameAr: r.nameAr,
-        nameEn: r.nameEn,
-        gross: m4(r.result.gross),
-        totalDeductions: m4(r.result.deductions),
-        net: m4(r.result.net),
-        employerCost: m4(r.result.employerCost),
-        flags,
-        inputsSnapshot: r.snapshot as Prisma.InputJsonValue,
-      },
-      select: { id: true },
-    });
-    if (r.result.lines.length > 0)
-      await tx.payslipLine.createMany({
-        data: r.result.lines.map((l, i) => ({
-          tenantId: run.tenantId,
-          runEmployeeId: re.id,
-          componentId: l.componentId,
-          lineType: l.lineType,
-          code: l.code,
-          labelAr: l.labelAr,
-          labelEn: l.labelEn,
-          quantity: l.quantity ? l.quantity.toDecimalPlaces(4).toFixed(4) : null,
-          rate: l.rate ? l.rate.toDecimalPlaces(6).toFixed(6) : null,
-          amount: m4(l.amount),
-          trace: l.trace as Prisma.InputJsonValue,
-          position: i,
-        })),
-      });
-  }
+  if (results.length === 0) return;
+  const rows = results.map((r) => ({ r, id: uuidv7() }));
+  await tx.payrollRunEmployee.createMany({
+    data: rows.map(({ r, id }) => ({
+      id,
+      tenantId: run.tenantId,
+      runId: run.id,
+      employeeId: r.employeeId,
+      calcVersion,
+      branchId: r.branchId,
+      departmentId: r.departmentId,
+      employeeNumber: r.employeeNumber,
+      nameAr: r.nameAr,
+      nameEn: r.nameEn,
+      gross: m4(r.result.gross),
+      totalDeductions: m4(r.result.deductions),
+      net: m4(r.result.net),
+      employerCost: m4(r.result.employerCost),
+      flags: { ...r.result.flags, noBank: r.noBank },
+      inputsSnapshot: r.snapshot as Prisma.InputJsonValue,
+    })),
+  });
+  const lines = rows.flatMap(({ r, id }) =>
+    r.result.lines.map((l, i) => ({
+      tenantId: run.tenantId,
+      runEmployeeId: id,
+      componentId: l.componentId,
+      lineType: l.lineType,
+      code: l.code,
+      labelAr: l.labelAr,
+      labelEn: l.labelEn,
+      quantity: l.quantity ? l.quantity.toDecimalPlaces(4).toFixed(4) : null,
+      rate: l.rate ? l.rate.toDecimalPlaces(6).toFixed(6) : null,
+      amount: m4(l.amount),
+      trace: l.trace as Prisma.InputJsonValue,
+      position: i,
+    })),
+  );
+  if (lines.length > 0) await tx.payslipLine.createMany({ data: lines });
 }
 
 /**
@@ -612,45 +615,45 @@ export async function storeReversal(tx: Tx, run: RunHeader, calcVersion: number)
     where: { tenantId: run.tenantId, runId: run.reversesRunId!, calcVersion: original.calcVersion },
     include: { lines: { orderBy: { position: "asc" } } },
   });
-  for (const o of rows) {
-    const re = await tx.payrollRunEmployee.create({
-      data: {
-        tenantId: run.tenantId,
-        runId: run.id,
-        employeeId: o.employeeId,
-        calcVersion,
-        branchId: o.branchId,
-        departmentId: o.departmentId,
-        employeeNumber: o.employeeNumber,
-        nameAr: o.nameAr,
-        nameEn: o.nameEn,
-        gross: o.gross.neg(),
-        totalDeductions: o.totalDeductions.neg(),
-        net: o.net.neg(),
-        employerCost: o.employerCost.neg(),
-        flags: {},
-        inputsSnapshot: { reverses: o.id },
-      },
-      select: { id: true },
-    });
-    if (o.lines.length > 0)
-      await tx.payslipLine.createMany({
-        data: o.lines.map((l) => ({
-          tenantId: run.tenantId,
-          runEmployeeId: re.id,
-          componentId: l.componentId,
-          lineType: l.lineType,
-          code: `REV:${l.code}`,
-          labelAr: l.labelAr,
-          labelEn: l.labelEn,
-          quantity: l.quantity,
-          rate: l.rate,
-          amount: l.amount.neg(),
-          trace: { reverses: l.id },
-          position: l.position,
-        })),
-      });
-  }
+  if (rows.length === 0) return 0;
+  const reversed = rows.map((o) => ({ o, id: uuidv7() }));
+  await tx.payrollRunEmployee.createMany({
+    data: reversed.map(({ o, id }) => ({
+      id,
+      tenantId: run.tenantId,
+      runId: run.id,
+      employeeId: o.employeeId,
+      calcVersion,
+      branchId: o.branchId,
+      departmentId: o.departmentId,
+      employeeNumber: o.employeeNumber,
+      nameAr: o.nameAr,
+      nameEn: o.nameEn,
+      gross: o.gross.neg(),
+      totalDeductions: o.totalDeductions.neg(),
+      net: o.net.neg(),
+      employerCost: o.employerCost.neg(),
+      flags: {},
+      inputsSnapshot: { reverses: o.id },
+    })),
+  });
+  const lines = reversed.flatMap(({ o, id }) =>
+    o.lines.map((l) => ({
+      tenantId: run.tenantId,
+      runEmployeeId: id,
+      componentId: l.componentId,
+      lineType: l.lineType,
+      code: `REV:${l.code}`,
+      labelAr: l.labelAr,
+      labelEn: l.labelEn,
+      quantity: l.quantity,
+      rate: l.rate,
+      amount: l.amount.neg(),
+      trace: { reverses: l.id },
+      position: l.position,
+    })),
+  );
+  if (lines.length > 0) await tx.payslipLine.createMany({ data: lines });
   return rows.length;
 }
 

@@ -16,6 +16,8 @@ export const QUEUES = {
   billingDocument: "billing.document",
   /** Daily: abandoned uploads and the objects of deleted files (Phase 7). */
   filesCleanup: "files.cleanup",
+  /** Daily: cancelled tenants past their 90-day export window are purged (Phase 17, Q12). */
+  tenantPurge: "tenants.purge",
   /** Daily: employee statuses from their dates (Phase 8). */
   employeeStatus: "employees.status",
   /** Daily: document expiry and probation reminders (Phase 8, MODULES F AC2). */

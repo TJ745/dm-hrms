@@ -34,7 +34,10 @@ const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }
 const sessions = new Map<string, MobileSession>();
 const resolver = async (req: Request) => sessions.get(req.headers.get("x-test-user") ?? "") ?? null;
 
-type Call = { status: number; body: { data?: unknown; error?: { code: string; fieldErrors?: Record<string, string[]> } } };
+type Call = {
+  status: number;
+  body: { data?: unknown; error?: { code: string; fieldErrors?: Record<string, string[]> } };
+};
 
 async function call(
   userId: string | null,
@@ -196,7 +199,9 @@ describe("the employee's app (D74)", () => {
       await call(hr.userId, "GET", `/t/${t.slug}/context`),
     );
     expect(hrCtx.can.approvals).toBe(true);
-    const inbox = data<{ taskId: string; instanceId: string }[]>(await call(hr.userId, "GET", `/t/${t.slug}/approvals`));
+    const inbox = data<{ taskId: string; instanceId: string }[]>(
+      await call(hr.userId, "GET", `/t/${t.slug}/approvals`),
+    );
     expect(inbox).toHaveLength(1);
     data(await call(hr.userId, "GET", `/t/${t.slug}/approvals/instances/${inbox[0]!.instanceId}`));
     // Rejecting needs a reason.
@@ -285,7 +290,9 @@ describe("push devices (D72)", () => {
     data(await call(hr.userId, "POST", `/t/${t.slug}/approvals/${task!.taskId}/approve`, {}));
     const forEmp = await latestFor(emp.membershipId);
     await setPushOn(emp.userId);
-    expect((await deliverNotification({ db: platformClient(), mailer, push, appUrl: APP_URL }, forEmp.id)).push).toBe(0);
+    expect((await deliverNotification({ db: platformClient(), mailer, push, appUrl: APP_URL }, forEmp.id)).push).toBe(
+      0,
+    );
     expect(sent).toEqual([token]);
 
     // Signing out removes the phone's registration.

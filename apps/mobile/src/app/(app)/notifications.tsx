@@ -77,7 +77,12 @@ export default function NotificationsScreen() {
     >
       <ErrorText error={first.error ?? moreError ?? action.error} />
       {items.some((n) => !n.readAt) ? (
-        <Button variant="secondary" label={t("notifications.markAllRead")} onPress={() => void readAll()} busy={action.busy} />
+        <Button
+          variant="secondary"
+          label={t("notifications.markAllRead")}
+          onPress={() => void readAll()}
+          busy={action.busy}
+        />
       ) : null}
       {items.length === 0 ? (
         <Empty title={t("notifications.empty")} />

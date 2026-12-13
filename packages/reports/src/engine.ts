@@ -41,7 +41,9 @@ export const availableReports = (access: Access) => REPORTS.filter((r) => mayRun
 
 /** Whether the member sees money in reports (D78): report.payroll.view with the payroll module. */
 export const seesMoney = (access: Access) =>
-  hasPermission(access, "report.payroll.view") && moduleEnabled(access, "report.payroll.view") && access.enabledModules.has("payroll");
+  hasPermission(access, "report.payroll.view") &&
+  moduleEnabled(access, "report.payroll.view") &&
+  access.enabledModules.has("payroll");
 
 /**
  * Runs a report as a member: rows limited to the reach of the report's permission and to the
@@ -50,7 +52,14 @@ export const seesMoney = (access: Access) =>
  */
 export async function runReport(
   tx: Tx,
-  input: { tenantId: string; access: Access; locale: Locale; today: string; def: ReportDefinition; params: ReportParams },
+  input: {
+    tenantId: string;
+    access: Access;
+    locale: Locale;
+    today: string;
+    def: ReportDefinition;
+    params: ReportParams;
+  },
 ): Promise<ReportResult> {
   const { tenantId, access, def } = input;
   const params = def.period === "now" ? { ...input.params, from: input.today, to: input.today } : input.params;
@@ -96,7 +105,8 @@ export function totalsOf(rows: Row[], columns: ReportDefinition["columns"]): Rec
   for (const c of columns) {
     if (!c.total) continue;
     const sum = rows.reduce((s, r) => (r[c.key] == null ? s : s.plus(String(r[c.key]))), new Decimal(0));
-    totals[c.key] = c.kind === "money" ? sum.toFixed(2) : c.kind === "int" ? sum.toNumber() : sum.toDecimalPlaces(2).toNumber();
+    totals[c.key] =
+      c.kind === "money" ? sum.toFixed(2) : c.kind === "int" ? sum.toNumber() : sum.toDecimalPlaces(2).toNumber();
   }
   return totals;
 }

@@ -1,7 +1,18 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Choice, Empty, ErrorText, Field, Loading, Notice, Screen, Txt, useFieldError } from "../../components/ui";
+import {
+  Button,
+  Choice,
+  Empty,
+  ErrorText,
+  Field,
+  Loading,
+  Notice,
+  Screen,
+  Txt,
+  useFieldError,
+} from "../../components/ui";
 import { localName } from "../../lib/format";
 import type { FormField, HrRequestType } from "../../lib/types";
 import { useTenantAction, useTenantApi } from "../../lib/use-api";
@@ -30,7 +41,9 @@ export default function NewHrRequest() {
   if (done) {
     return (
       <Screen>
-        <Notice tone="success">{t(done === "pending" ? "hrRequests.submit.submitted" : "hrRequests.submit.approved")}</Notice>
+        <Notice tone="success">
+          {t(done === "pending" ? "hrRequests.submit.submitted" : "hrRequests.submit.approved")}
+        </Notice>
         <Button label={t("mobile.done")} onPress={() => router.back()} />
       </Screen>
     );

@@ -198,10 +198,7 @@ export async function saveWorkflowDefinition(
   const input = saveDefinitionInput.parse(raw);
 
   return inTenant(db, ctx, async (tx) => {
-    if (
-      input.companyId &&
-      (await tx.company.count({ where: { tenantId: ctx.tenantId, id: input.companyId } })) === 0
-    ) {
+    if (input.companyId && (await tx.company.count({ where: { tenantId: ctx.tenantId, id: input.companyId } })) === 0) {
       throw new DomainError("NOT_FOUND");
     }
     for (const step of input.steps) {

@@ -2,7 +2,18 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Attachment } from "../../components/attachment";
-import { Button, Choice, Empty, ErrorText, Field, Loading, Notice, Screen, Txt, useFieldError } from "../../components/ui";
+import {
+  Button,
+  Choice,
+  Empty,
+  ErrorText,
+  Field,
+  Loading,
+  Notice,
+  Screen,
+  Txt,
+  useFieldError,
+} from "../../components/ui";
 import { type Picked, uploadAttachment } from "../../lib/attach";
 import { formatMoney, formatNumber, localName } from "../../lib/format";
 import { useApp } from "../../lib/session";
@@ -116,7 +127,13 @@ export default function LoanRequest() {
         keyboardType="numbers-and-punctuation"
         error={fieldError("firstPeriod")}
       />
-      <Field label={t("loans.request.reason")} value={reason} onChangeText={setReason} multiline error={fieldError("reason")} />
+      <Field
+        label={t("loans.request.reason")}
+        value={reason}
+        onChangeText={setReason}
+        multiline
+        error={fieldError("reason")}
+      />
       {type?.capPolicy === "allow_with_consent" ? (
         <>
           <Txt variant="muted">{t("loans.request.consentHint")}</Txt>

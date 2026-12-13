@@ -1,7 +1,20 @@
 import { provisionFor } from "@dmhr/attendance";
 import { Prisma } from "@dmhr/database";
 import Decimal from "decimal.js";
-import { C, EXIT_TYPE, FINAL_RUN, baseCode, col, empName, employedOn, inScope, money, nameOf, orgJoins, ym } from "../common";
+import {
+  C,
+  EXIT_TYPE,
+  FINAL_RUN,
+  baseCode,
+  col,
+  empName,
+  employedOn,
+  inScope,
+  money,
+  nameOf,
+  orgJoins,
+  ym,
+} from "../common";
 import { variance } from "../formulas";
 import { type OrgCols, positionsSql, reachSql } from "../reach";
 import type { ReportDefinition, Row, RunContext } from "../types";
@@ -138,7 +151,15 @@ export const payrollReports: ReportDefinition[] = [
       const prevFrom = new Date(`${p.from}T00:00:00Z`);
       prevFrom.setUTCMonth(prevFrom.getUTCMonth() - 1, 1);
       const rows = await c.tx.$queryRaw<
-        { companyId: string; company: string; m: number; employeeId: string; number: string; name: string; net: string }[]
+        {
+          companyId: string;
+          company: string;
+          m: number;
+          employeeId: string;
+          number: string;
+          name: string;
+          net: string;
+        }[]
       >`
         SELECT r.company_id::text AS "companyId", ${nameOf(c, "co")} AS company, (pp.year * 12 + pp.month - 1)::int AS m,
                pre.employee_id::text AS "employeeId", max(pre.employee_number) AS number, max(${nameOf(c, "pre")}) AS name,
@@ -172,8 +193,13 @@ export const payrollReports: ReportDefinition[] = [
              ${money(Prisma.sql`coalesce(sum(l.amount) FILTER (WHERE ${baseCode()} = 'SI_EMPLOYEE'), 0)`)} AS "employeeShare",
              ${money(Prisma.sql`coalesce(sum(l.amount) FILTER (WHERE ${baseCode()} = 'SI_EMPLOYER'), 0)`)} AS "employerShare",
              ${money(Prisma.sql`coalesce(sum(l.amount), 0)`)} AS total
-        FROM ${runEmployees(c, p.from, p.to, Prisma.sql`${LINES} AND ${baseCode()} IN ('SI_EMPLOYEE', 'SI_EMPLOYER')
-          JOIN employee e ON e.tenant_id = pre.tenant_id AND e.id = pre.employee_id`)}
+        FROM ${runEmployees(
+          c,
+          p.from,
+          p.to,
+          Prisma.sql`${LINES} AND ${baseCode()} IN ('SI_EMPLOYEE', 'SI_EMPLOYER')
+          JOIN employee e ON e.tenant_id = pre.tenant_id AND e.id = pre.employee_id`,
+        )}
        GROUP BY pp.end_date, 1, pre.employee_id, 2, 3, 4 ORDER BY pp.end_date, 2 LIMIT ${c.limit}`,
   },
   {
@@ -221,7 +247,15 @@ export const payrollReports: ReportDefinition[] = [
 
 /** Per employee: the net of each company's latest period in the range against the period before it. */
 export function varianceRows(
-  rows: { companyId: string; company: string; m: number; employeeId: string; number: string; name: string; net: string }[],
+  rows: {
+    companyId: string;
+    company: string;
+    m: number;
+    employeeId: string;
+    number: string;
+    name: string;
+    net: string;
+  }[],
   fromMonth: number,
 ) {
   const label = (m: number) => `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}`;
@@ -229,7 +263,8 @@ export function varianceRows(
   for (const r of rows) if (r.m >= fromMonth) latest.set(r.companyId, Math.max(latest.get(r.companyId) ?? r.m, r.m));
   const out = [];
   for (const [companyId, cur] of latest) {
-    const of = (m: number) => new Map(rows.filter((r) => r.companyId === companyId && r.m === m).map((r) => [r.employeeId, r]));
+    const of = (m: number) =>
+      new Map(rows.filter((r) => r.companyId === companyId && r.m === m).map((r) => [r.employeeId, r]));
     const now = of(cur);
     const before = of(cur - 1);
     for (const id of new Set([...now.keys(), ...before.keys()])) {
@@ -451,7 +486,15 @@ export const settlementReports: ReportDefinition[] = [
     ],
     run: async (c, p) => {
       const people = await c.tx.$queryRaw<
-        { employeeId: string; companyId: string; number: string; name: string; branch: string; department: string; hireDate: Date }[]
+        {
+          employeeId: string;
+          companyId: string;
+          number: string;
+          name: string;
+          branch: string;
+          department: string;
+          hireDate: Date;
+        }[]
       >`
         SELECT e.id::text AS "employeeId", p.company_id::text AS "companyId", e.employee_number AS number,
                ${empName(c)} AS name, ${nameOf(c, "b")} AS branch, ${nameOf(c, "d")} AS department, ep.hire_date AS "hireDate"

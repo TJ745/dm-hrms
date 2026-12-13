@@ -55,7 +55,11 @@ export async function reportXlsx(result: ReportResult, meta: ExportMeta): Promis
   if (result.totals) {
     const t = ws.addRow(
       result.columns.map((c, i) =>
-        i === 0 && !(c.key in result.totals!) ? (locale === "ar" ? "الإجمالي" : "Total") : excelValue(c, result.totals![c.key] ?? null, locale),
+        i === 0 && !(c.key in result.totals!)
+          ? locale === "ar"
+            ? "الإجمالي"
+            : "Total"
+          : excelValue(c, result.totals![c.key] ?? null, locale),
       ),
     );
     t.font = { bold: true };
@@ -78,7 +82,9 @@ const esc = (s: string) =>
 export function reportHtml(result: ReportResult, meta: ExportMeta, fontCss = ""): string {
   const { locale } = meta;
   const numeric = (c: Column) => c.kind !== "text" && c.kind !== "date";
-  const th = result.columns.map((c) => `<th class="${numeric(c) ? "num" : ""}">${esc(labelOf(c.label, locale))}</th>`).join("");
+  const th = result.columns
+    .map((c) => `<th class="${numeric(c) ? "num" : ""}">${esc(labelOf(c.label, locale))}</th>`)
+    .join("");
   const body = result.rows
     .map(
       (r) =>
@@ -91,12 +97,14 @@ export function reportHtml(result: ReportResult, meta: ExportMeta, fontCss = "")
     ? `<tfoot><tr>${result.columns
         .map((c, i) => {
           const v = result.totals![c.key];
-          const text = v !== undefined ? displayCell(c, v, locale) : i === 0 ? (locale === "ar" ? "الإجمالي" : "Total") : "";
+          const text =
+            v !== undefined ? displayCell(c, v, locale) : i === 0 ? (locale === "ar" ? "الإجمالي" : "Total") : "";
           return `<td class="${numeric(c) ? "num" : ""}">${esc(text)}</td>`;
         })
         .join("")}</tr></tfoot>`
     : "";
-  const empty = result.rows.length === 0 ? `<p class="empty">${locale === "ar" ? "لا توجد بيانات" : "No data"}</p>` : "";
+  const empty =
+    result.rows.length === 0 ? `<p class="empty">${locale === "ar" ? "لا توجد بيانات" : "No data"}</p>` : "";
   return `<!doctype html><html lang="${locale}" dir="${locale === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>
 ${fontCss}
 @page { size: A4 landscape; margin: 12mm 10mm; }
@@ -116,7 +124,9 @@ tr { page-break-inside: avoid; }
 <h1>${esc(labelOf(meta.title, locale))}</h1>
 <div class="meta">${meta.companyName ? `<div>${esc(meta.companyName)}</div>` : ""}${meta.filters
     .map((f) => `<div>${esc(f)}</div>`)
-    .join("")}<div>${locale === "ar" ? "أُعد في" : "Generated"}: <span dir="ltr">${stamp(meta.generatedAt)}</span></div></div>
+    .join(
+      "",
+    )}<div>${locale === "ar" ? "أُعد في" : "Generated"}: <span dir="ltr">${stamp(meta.generatedAt)}</span></div></div>
 <table><thead><tr>${th}</tr></thead><tbody>${body}</tbody>${totals}</table>${empty}
 </body></html>`;
 }

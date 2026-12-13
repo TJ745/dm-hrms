@@ -158,7 +158,11 @@ export default function SignIn() {
               <Button label={t("auth.twoFactor.email.switch")} variant="secondary" onPress={() => switchTo("email")} />
             ) : null}
             {method !== "backup" ? (
-              <Button label={t("auth.twoFactor.backup.switch")} variant="secondary" onPress={() => switchTo("backup")} />
+              <Button
+                label={t("auth.twoFactor.backup.switch")}
+                variant="secondary"
+                onPress={() => switchTo("backup")}
+              />
             ) : null}
           </>
         )}

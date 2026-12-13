@@ -2,7 +2,19 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import { Badge, Button, Card, Empty, ErrorText, Loading, Notice, Row, Screen, Section, Txt } from "../../../components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  Empty,
+  ErrorText,
+  Loading,
+  Notice,
+  Row,
+  Screen,
+  Section,
+  Txt,
+} from "../../../components/ui";
 import { addDaysIso, formatDate, formatTime } from "../../../lib/format";
 import { nextPunch, sendPunch } from "../../../lib/punch";
 import { useApp } from "../../../lib/session";
@@ -49,8 +61,7 @@ export default function Attendance() {
 
   if (today.loading) return <Loading />;
 
-  const others: PunchType[] =
-    next === "check_out" ? ["break_start"] : next === "break_end" ? ["check_out"] : [];
+  const others: PunchType[] = next === "check_out" ? ["break_start"] : next === "break_end" ? ["check_out"] : [];
 
   return (
     <Screen refreshing={today.refreshing} onRefresh={refresh}>
@@ -141,21 +152,21 @@ export default function Attendance() {
         {days.loading ? null : (days.data ?? []).length === 0 ? (
           <Empty title={t("mobile.attendance.noDays")} body={t("me.attendance.daysEmptyBody")} />
         ) : (
-          [...(days.data ?? [])].reverse().map((d) => (
-            <Row
-              key={d.date}
-              title={formatDate(d.date)}
-              subtitle={
-                d.firstIn ? `${formatTime(d.firstIn)} – ${d.lastOut ? formatTime(d.lastOut) : "…"}` : null
-              }
-              onPress={
-                app.can.correction && !d.locked
-                  ? () => router.push({ pathname: "/correction", params: { date: d.date } })
-                  : undefined
-              }
-              end={d.status ? <Badge status={d.status} label={t(`attendance.status.${d.status}`)} /> : null}
-            />
-          ))
+          [...(days.data ?? [])]
+            .reverse()
+            .map((d) => (
+              <Row
+                key={d.date}
+                title={formatDate(d.date)}
+                subtitle={d.firstIn ? `${formatTime(d.firstIn)} – ${d.lastOut ? formatTime(d.lastOut) : "…"}` : null}
+                onPress={
+                  app.can.correction && !d.locked
+                    ? () => router.push({ pathname: "/correction", params: { date: d.date } })
+                    : undefined
+                }
+                end={d.status ? <Badge status={d.status} label={t(`attendance.status.${d.status}`)} /> : null}
+              />
+            ))
         )}
       </Section>
 

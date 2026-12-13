@@ -54,7 +54,9 @@ export default function Leave() {
       }}
     >
       <ErrorText error={balances.error} />
-      {app.can.leaveRequest ? <Button label={t("mobile.leaveRequest.title")} onPress={() => router.push("/leave-request")} /> : null}
+      {app.can.leaveRequest ? (
+        <Button label={t("mobile.leaveRequest.title")} onPress={() => router.push("/leave-request")} />
+      ) : null}
       {app.can.teamLeave ? (
         <Button variant="secondary" label={t("mobile.teamLeave.title")} onPress={() => router.push("/team-leave")} />
       ) : null}
@@ -68,7 +70,12 @@ export default function Leave() {
                 <Txt variant="title">
                   {formatNumber(b.available, 0)} <Txt variant="muted">{unit(b.unit)}</Txt>
                 </Txt>
-                <Txt variant="muted">{t("mobile.leave.availableDetail", { balance: formatNumber(b.balance), pending: formatNumber(b.pending) })}</Txt>
+                <Txt variant="muted">
+                  {t("mobile.leave.availableDetail", {
+                    balance: formatNumber(b.balance),
+                    pending: formatNumber(b.pending),
+                  })}
+                </Txt>
               </>
             ) : (
               <Txt variant="muted">{t("mobile.leave.taken", { amount: formatNumber(b.taken) })}</Txt>
@@ -90,14 +97,21 @@ export default function Leave() {
                 </Txt>
                 <Badge
                   status={r.cancellationPending ? "pending" : r.status}
-                  label={r.cancellationPending ? t("mobile.leave.cancellationPending") : t(`leave.statuses.${r.status}`)}
+                  label={
+                    r.cancellationPending ? t("mobile.leave.cancellationPending") : t(`leave.statuses.${r.status}`)
+                  }
                 />
               </View>
               <Txt variant="muted">
                 {formatDate(r.startDate)} – {formatDate(r.endDate)} · {formatNumber(r.amount)} {unit(r.unit)}
               </Txt>
               {r.status === "pending" ? (
-                <Button variant="secondary" label={t("mobile.leave.withdraw")} onPress={() => withdraw(r)} disabled={action.busy} />
+                <Button
+                  variant="secondary"
+                  label={t("mobile.leave.withdraw")}
+                  onPress={() => withdraw(r)}
+                  disabled={action.busy}
+                />
               ) : null}
               {r.status === "approved" && !r.cancellationPending ? (
                 cancelling === r.id ? (
@@ -112,7 +126,11 @@ export default function Leave() {
                     />
                   </>
                 ) : (
-                  <Button variant="secondary" label={t("mobile.leave.requestCancel")} onPress={() => setCancelling(r.id)} />
+                  <Button
+                    variant="secondary"
+                    label={t("mobile.leave.requestCancel")}
+                    onPress={() => setCancelling(r.id)}
+                  />
                 )
               ) : null}
             </Card>

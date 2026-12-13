@@ -31,7 +31,10 @@ export default function TabsLayout() {
           href: on("attendance") && (can.punch || can.attendance) ? undefined : null,
         }}
       />
-      <Tabs.Screen name="leave" options={{ title: t("nav.leave"), href: on("leave") && can.leave ? undefined : null }} />
+      <Tabs.Screen
+        name="leave"
+        options={{ title: t("nav.leave"), href: on("leave") && can.leave ? undefined : null }}
+      />
       <Tabs.Screen
         name="approvals"
         options={{

@@ -333,6 +333,7 @@ model PayrollRunEmployee {
 
   @@unique([tenantId, id])
   @@unique([tenantId, runId, employeeId, calcVersion])
+  @@index([tenantId, employeeId])
   @@map("payroll_run_employee")
 }
 
@@ -378,6 +379,7 @@ model Payslip {
 
   @@unique([tenantId, id])
   @@unique([tenantId, runId, employeeId])
+  @@index([tenantId, employeeId])
   @@map("payslip")
 }
 

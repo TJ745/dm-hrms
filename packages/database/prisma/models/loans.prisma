@@ -167,6 +167,7 @@ model LoanInstallment {
   @@unique([tenantId, id])
   @@unique([tenantId, scheduleVersionId, seq])
   @@index([tenantId, period])
+  @@index([tenantId, loanId])
   @@map("loan_installment")
 }
 
@@ -184,6 +185,7 @@ model LoanRepayment {
   loan Loan @relation(fields: [tenantId, loanId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
+  @@index([tenantId, loanId])
   @@map("loan_repayment")
 }
 

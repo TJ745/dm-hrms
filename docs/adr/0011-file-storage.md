@@ -15,3 +15,6 @@ Employee documents, identity scans, payslips and statements are sensitive.
 ## Consequences
 - Files never pass through the app servers, and Server Actions keep their 1 MB limit.
 - Malware scanning is added in Phase 17.
+
+## Amendment (Phase 17, approved 2026-12-13)
+Malware scanning (D81): when an upload is confirmed, after the size and magic-byte checks, the object is streamed to ClamAV (clamd `INSTREAM`, `CLAMAV_URL`). Only a clean verdict lets the file become active. Infected files are deleted and audited (`file.malware_rejected`); if the scanner can't answer, the file stays pending and the member retries. Required in production.

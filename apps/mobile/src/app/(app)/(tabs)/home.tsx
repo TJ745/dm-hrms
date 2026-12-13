@@ -51,7 +51,9 @@ export default function Home() {
               ) : (
                 <Txt variant="muted">{t("me.attendance.noPunchesToday")}</Txt>
               )}
-              {app.can.punch ? <Button label={t("mobile.home.punch")} onPress={() => router.push("/attendance")} /> : null}
+              {app.can.punch ? (
+                <Button label={t("mobile.home.punch")} onPress={() => router.push("/attendance")} />
+              ) : null}
             </Card>
           ) : null}
           {data ? (

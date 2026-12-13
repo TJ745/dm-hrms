@@ -4,7 +4,7 @@
 // replaces it (AC3); changed inputs make a calculated run stale; loans follow LN-01 and LN-02,
 // with deferral moving installments (MODULES K AC2).
 import { calculateRun } from "@dmhr/attendance";
-import { type Tx, withTenant } from "@dmhr/database";
+import { type Tx, createClient, withTenant } from "@dmhr/database";
 import { type CompanyInput, type HireInput, hireInput } from "@dmhr/validation";
 import { afterAll, describe, expect, it } from "vitest";
 import type { TenantContext } from "@/server/context";
@@ -623,5 +623,101 @@ describe("loans and advances (MODULES K)", () => {
     // 800.00 is within the cap.
     const ok = await ask(blocked, "800");
     expect(ok.overCap).toBe(false);
+  });
+});
+
+// Phase 17: the tenant purge after cancellation (PRD §12.2, Q12). A tenant with a locked payroll
+// run (whose rows the guards make undeletable) is purged by `purge_tenant` through the platform
+// role; another tenant is untouched; the bypass can't be borrowed by the app role.
+describe("tenant purge (PRD §12.2)", () => {
+  const purge = (tenantId: string) =>
+    platformClient().$transaction(
+      (tx) => tx.$queryRaw<{ counts: Record<string, number> }[]>`SELECT purge_tenant(${tenantId}::uuid) AS counts`,
+      { timeout: 300_000, maxWait: 30_000 },
+    );
+  const rows = (tenantId: string, table: string) =>
+    platformClient().$queryRawUnsafe<{ n: number }[]>(
+      `SELECT count(*)::int AS n FROM ${table} WHERE tenant_id = $1::uuid`,
+      tenantId,
+    );
+
+  it("deletes a cancelled tenant's data after its export window, keeps the payroll audit trail and nothing else is touched", async () => {
+    const s = await setup();
+    const other = await setup();
+    await standardSalary(s);
+    const period = thisPeriod();
+    const { id: runId } = await createRun(db(), s.po, { companyId: s.companyId, period, type: "regular", note: null });
+    await closeRun(s, runId);
+    const tenantId = s.t.tenantId;
+
+    // Not cancelled: refused.
+    await expect(purge(tenantId)).rejects.toThrow(/not due for purging/);
+    // Cancelled, but still inside the 90-day export window: refused.
+    await platformClient().tenant.update({
+      where: { id: tenantId },
+      data: { status: "cancelled", cancelledAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) },
+    });
+    await expect(purge(tenantId)).rejects.toThrow(/not due for purging/);
+
+    // The app role can't borrow the bypass: the setting alone doesn't unlock the guards.
+    await expect(
+      withTenant(db(), { tenantId, userId: s.t.owner.id }, async (tx) => {
+        await tx.$executeRaw`SELECT set_config('dmhr.purge_tenant', ${tenantId}, true)`;
+        await tx.$executeRaw`UPDATE payroll_run SET note = 'changed' WHERE tenant_id = ${tenantId}::uuid AND id = ${runId}::uuid`;
+      }),
+    ).rejects.toThrow(/cannot be changed/);
+
+    // Past the window: purged.
+    await platformClient().tenant.update({
+      where: { id: tenantId },
+      data: { purgeAfter: new Date(Date.now() - 86_400_000) },
+    });
+    const [result] = await purge(tenantId);
+    expect(result!.counts.employee).toBe(1);
+    expect(result!.counts.payroll_run).toBe(1);
+
+    const tenant = await platformClient().tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    expect(tenant.status).toBe("purged");
+    // Every tenant table but the kept ones is empty for the tenant, counted as the schema owner
+    // with the purge settings on, so rows a policy hid from the purge would show here.
+    const owner = createClient({ connectionString: process.env.DATABASE_URL_OWNER!, max: 1 });
+    try {
+      const left = await owner.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true), set_config('dmhr.purge_tenant', ${tenantId}, true)`;
+        // One statement: each table's count through query_to_xml.
+        const counts = await tx.$queryRaw<{ name: string; n: number }[]>`
+          SELECT c.oid::regclass::text AS name,
+                 (xpath('/row/n/text()', query_to_xml(
+                   format('SELECT count(*) AS n FROM %s WHERE tenant_id = %L', c.oid::regclass, ${tenantId}::text),
+                   false, true, '')))[1]::text::int AS n
+          FROM pg_class c
+          WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+            AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
+            AND c.relname <> ALL (ARRAY['invoice', 'invoice_line', 'payment', 'subscription', 'tenant_billing_profile', 'usage_snapshot', 'audit_log'])`;
+        expect(counts.length).toBeGreaterThan(95);
+        // The payroll audit trail stays (PRD §12.3); the rest of the audit log goes.
+        const kept = await tx.$queryRaw<{ entity_type: string }[]>`
+          SELECT DISTINCT entity_type FROM audit_log WHERE tenant_id = ${tenantId}::uuid ORDER BY 1`;
+        expect(kept.map((k) => k.entity_type)).toContain("payroll_run");
+        expect(kept.map((k) => k.entity_type)).not.toContain("company");
+        return Object.fromEntries(counts.filter((c) => c.n > 0).map((c) => [c.name, c.n]));
+      });
+      expect(left).toEqual({});
+    } finally {
+      await owner.$disconnect();
+    }
+    // Nothing else changed: the other tenant still has its people and data.
+    expect((await rows(other.t.tenantId, "employee"))[0]!.n).toBe(1);
+    expect((await rows(other.t.tenantId, "company"))[0]!.n).toBe(1);
+
+    // Running it again is refused (already purged), and the app role can't call it at all.
+    await expect(purge(tenantId)).rejects.toThrow(/not due for purging/);
+    await expect(
+      withTenant(
+        db(),
+        { tenantId: other.t.tenantId, userId: other.t.owner.id },
+        (tx) => tx.$queryRaw`SELECT purge_tenant(${other.t.tenantId}::uuid)`,
+      ),
+    ).rejects.toThrow(/permission denied/);
   });
 });

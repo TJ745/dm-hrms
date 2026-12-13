@@ -75,7 +75,10 @@ export function reachSql(reach: Reach, o: OrgCols): Prisma.Sql {
 }
 
 /** SQL: the row is within the organization filter. */
-export function filterSql(f: { companyId?: string; branchId?: string; departmentIds?: string[] }, o: OrgCols): Prisma.Sql {
+export function filterSql(
+  f: { companyId?: string; branchId?: string; departmentIds?: string[] },
+  o: OrgCols,
+): Prisma.Sql {
   const parts: Prisma.Sql[] = [Prisma.sql`TRUE`];
   if (f.companyId) parts.push(Prisma.sql`${o.company} = ${f.companyId}::uuid`);
   if (f.branchId) parts.push(Prisma.sql`${o.branch} = ${f.branchId}::uuid`);

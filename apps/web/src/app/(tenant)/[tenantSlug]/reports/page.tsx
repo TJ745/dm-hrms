@@ -106,7 +106,10 @@ export default async function ReportsPage({ params }: PageProps<"/[tenantSlug]/r
                         <TableCell className="text-end tabular">{e.rowCount ?? ""}</TableCell>
                         <TableCell>
                           {e.status === "ready" ? (
-                            <a className="text-primary underline-offset-4 hover:underline" href={`${base}/exports/${e.id}`}>
+                            <a
+                              className="text-primary underline-offset-4 hover:underline"
+                              href={`${base}/exports/${e.id}`}
+                            >
                               {t("exports.download")}
                             </a>
                           ) : null}

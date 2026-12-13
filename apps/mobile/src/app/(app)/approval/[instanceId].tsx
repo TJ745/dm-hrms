@@ -1,7 +1,19 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Button, Card, ErrorText, Field, Loading, Notice, Screen, Section, Txt, useFieldError } from "../../../components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorText,
+  Field,
+  Loading,
+  Notice,
+  Screen,
+  Section,
+  Txt,
+  useFieldError,
+} from "../../../components/ui";
 import { formatDate, formatNumber } from "../../../lib/format";
 import { useSession } from "../../../lib/session";
 import type { Instance } from "../../../lib/types";
@@ -42,7 +54,12 @@ export default function ApprovalDetail() {
   };
 
   if (loading) return <Loading />;
-  if (!data) return <Screen><ErrorText error={error} /></Screen>;
+  if (!data)
+    return (
+      <Screen>
+        <ErrorText error={error} />
+      </Screen>
+    );
 
   const detailValue = (d: Instance["details"][number]) =>
     d.value === null ? "—" : d.kind === "date" ? formatDate(d.value) : d.kind === "key" ? t(d.value) : d.value;

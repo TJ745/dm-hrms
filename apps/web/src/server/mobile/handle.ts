@@ -38,17 +38,24 @@ export async function handleMobile(
     const body = await readBody(req);
     const { route, params, slug } = found;
     const ip = clientIp(req);
-    const data = route.tenant
-      ? await route.handler({
-          userId: session.userId,
-          req,
-          params,
-          body,
-          ctx: await mobileTenantContext(req, session, slug!, ip),
-          query: new URL(req.url).searchParams,
-          ip,
-        })
-      : await route.handler({ userId: session.userId, req, params, body });
+    let data: unknown;
+    if (route.tenant) {
+      const ctx = await mobileTenantContext(req, session, slug!, ip);
+      // PRD §12.1: and per tenant (the tenant the server resolved, never the client's word), so
+      // one tenant can't take the shared capacity of the others.
+      await consume(appDb(), "mobileApiPerTenant", ctx.tenantId);
+      data = await route.handler({
+        userId: session.userId,
+        req,
+        params,
+        body,
+        ctx,
+        query: new URL(req.url).searchParams,
+        ip,
+      });
+    } else {
+      data = await route.handler({ userId: session.userId, req, params, body });
+    }
     return json(data ?? null);
   } catch (error) {
     if (error instanceof DomainError) return errorResponse(error);

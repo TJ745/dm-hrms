@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { CreateBucketCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createStorage, detectType, objectKey } from "../src";
+import { createClamdScanner, createStorage, detectType, objectKey, parseClamdUrl } from "../src";
 
 /**
  * Storage adapter against an S3-compatible service (local RustFS, D28).
@@ -34,7 +34,7 @@ beforeAll(async () => {
   }
 });
 
-async function upload(url: string, body: Uint8Array, contentType: string) {
+async function upload(url: string, body: Uint8Array<ArrayBuffer>, contentType: string) {
   return fetch(url, { method: "PUT", body, headers: { "content-type": contentType } });
 }
 
@@ -92,5 +92,47 @@ describe("storage adapter on S3-compatible storage", () => {
   it("caps signed URLs at five minutes", async () => {
     const url = new URL(await storage.presignDownload(objectKey(tenantId, "documents", randomUUID()), "a.pdf", 3_600));
     expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
+  });
+});
+
+describe("prefix removal (the tenant purge, Phase 17)", () => {
+  it("deletes everything under the tenant's prefix except the kept keys, and only that tenant's", async () => {
+    const tenant = randomUUID();
+    const neighbour = randomUUID();
+    const keys = Array.from({ length: 5 }, () => objectKey(tenant, "documents", randomUUID()));
+    const invoice = objectKey(tenant, "invoices", randomUUID());
+    const theirs = objectKey(neighbour, "documents", randomUUID());
+    for (const key of [...keys, invoice, theirs]) await storage.put(key, PDF, "application/pdf");
+
+    expect(await storage.removePrefix(`t/${tenant}/`, new Set([invoice]))).toBe(5);
+    for (const key of keys) expect(await storage.head(key)).toBeNull();
+    expect(await storage.head(invoice)).not.toBeNull();
+    expect(await storage.head(theirs)).not.toBeNull();
+    // Again: nothing left to delete.
+    expect(await storage.removePrefix(`t/${tenant}/`, new Set([invoice]))).toBe(0);
+    await expect(storage.removePrefix("t/")).rejects.toThrow();
+  });
+});
+
+// Phase 17: the malware scan against a real clamd (CI's ClamAV service, or docker compose).
+// Skipped where CLAMAV_URL is unset or "off". EICAR is the industry's harmless test file.
+const clamav = process.env.CLAMAV_URL && process.env.CLAMAV_URL !== "off" ? process.env.CLAMAV_URL : null;
+const EICAR = new TextEncoder().encode(
+  // Joined at run time, so desktop antivirus doesn't quarantine this source file.
+  ["X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR", "-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"].join(""),
+);
+
+describe.skipIf(!clamav)("malware scan of stored objects (clamd)", () => {
+  it("passes a clean PDF and catches the EICAR test file, streamed from storage", async () => {
+    const scanner = createClamdScanner(parseClamdUrl(clamav!));
+    const clean = objectKey(tenantId, "documents", randomUUID());
+    await storage.put(clean, PDF, "application/pdf");
+    await expect(scanner.scan(await storage.stream(clean))).resolves.toEqual({ clean: true });
+
+    const infected = objectKey(tenantId, "documents", randomUUID());
+    await storage.put(infected, EICAR, "application/pdf");
+    const verdict = await scanner.scan(await storage.stream(infected));
+    expect(verdict.clean).toBe(false);
+    expect(verdict.clean ? "" : verdict.signature).toMatch(/eicar/i);
   });
 });

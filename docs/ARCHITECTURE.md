@@ -341,7 +341,7 @@ flowchart LR
 - Rooms: `u:{userId}` and `u:{userId}:t:{tenantId}`, taken from the verified ticket. **Clients can't join rooms or send events;** anything they send is ignored.
 - Revocation: when sessions are revoked or a membership is suspended, the worker publishes `session_revoked`. The server tells the affected sockets, then disconnects them. Pages refresh; a socket whose session is still valid reconnects with a fresh ticket.
 - Event sources: the worker publishes through Postgres `NOTIFY` (channel `dmhr_realtime`) on a direct connection, and the realtime server, which `LISTEN`s as the app role on the direct host, relays to the rooms. `/health/ready` reports whether the listener is connected. Payloads carry **only IDs and counters**; clients fetch the details through the DAL.
-- Scaling past one instance means adding a Socket.IO adapter (Postgres or Redis). That is deferred to Phase 17 and needs no protocol change.
+- Scaling past one instance needs no adapter (Phase 17, D84): every instance `LISTEN`s and receives every event, and delivers it to the sockets it holds. Clients connect with WebSockets only (no long-polling), so the load balancer needs no sticky sessions.
 
 ---
 
@@ -377,12 +377,13 @@ flowchart LR
 | Tenant isolation | Four layers (§6) |
 | Secure file access | Private bucket, short-lived signed URLs, audit (§11) |
 | Input validation | Zod at every entry point (actions, API, jobs, sockets) |
-| Rate limiting | BetterAuth limiter (auth HTTP endpoints) plus the app's own Postgres limiter for Server Actions: per IP, per email, per user and per member (`RULES` in `apps/web/src/server/rate-limit.ts`; keys are hashed). The client address is the X-Forwarded-For entry `TRUSTED_PROXY_HOPS` from the right, so a client can't forge it from behind the proxy |
+| Rate limiting | BetterAuth limiter (auth HTTP endpoints) plus the app's own Postgres limiter for Server Actions and the mobile API: per IP, per email, per user, per member and per tenant (`RULES` in `apps/web/src/server/rate-limit.ts`; keys are hashed). The client address is the X-Forwarded-For entry `TRUSTED_PROXY_HOPS` from the right, so a client can't forge it from behind the proxy |
 | Audit logging | Same-transaction audit entries; append-only grants (DATABASE.md §7) |
 | CSRF | Next.js Origin check on Server Actions, SameSite cookies, Origin check on the mobile API skipped only for bearer tokens |
-| Security headers | CSP with nonce, HSTS, X-Content-Type-Options, Referrer-Policy, frame-ancestors none |
+| Security headers | Pages (proxy): CSP with nonce, HSTS, X-Content-Type-Options, Referrer-Policy, frame-ancestors none. `/api` (next.config): the same without the nonce (`default-src 'none'`) |
+| Malware | Every upload is scanned by ClamAV (clamd INSTREAM) before it becomes usable; infected files are discarded and audited; the scan fails closed (D81) |
 | Secrets | Validated env vars, the platform secret store, rotation procedure in DEPLOYMENT.md (Phase 18) |
-| Sensitive data exposure | DTOs drop sensitive fields; React taint APIs enabled as an extra safety net (`experimental.taint`) |
+| Sensitive data exposure | DTOs drop sensitive fields; `server-only` on every server module; money gated by permission in the DAL. React's taint APIs are **not** used: Next enables them only on React's experimental channel (Phase 17 review) |
 | Backup and recovery | Neon PITR, bucket versioning, quarterly restore drill |
 
 ---
@@ -719,7 +720,25 @@ Technical choices made while building Phase 16 (reports and analytics). None cha
 
 ---
 
-## 31. Architecture decision records
+## 31. Phase 17 implementation decisions (approved 2026-12-13)
+
+Technical choices made in Phase 17 (testing, security and optimization). None changes the approved stack and no package was added; ClamAV runs as a container beside the app (D81). Product decisions are D81–D85 in the PRD; the review itself is in SECURITY_REVIEW.md.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **Scan at confirmation, synchronously (D81).** Step 2 of an upload (`verifyPendingFile`, and the company logo's own confirmation) streams the object from storage to clamd with `INSTREAM`, after the size and magic-byte checks and before the caller activates the file. A small client in `@dmhr/storage` speaks clamd's protocol over TCP (`CLAMAV_URL`, `tcp://host:3310`). Infected: the file row is marked deleted, the object removed, `file.malware_rejected` audited with the signature, and the member sees `errors.files.malware`. Scanner down or timed out: `errors.files.scanUnavailable`, and the file stays pending so confirming again works | Uploads are capped at 20 MB (under clamd's 25 MB stream limit), which clamd scans in a second or two, so a pending/quarantine state and a background job would add states and screens without need. No file is ever usable unscanned |
+| 2 | **`CLAMAV_URL` is required in production.** Development and tests may leave it unset (scanning off, with a warning in the log); `"off"` in production must be written on purpose. docker-compose and CI run `clamav/clamav:1.4`; CI's storage suite scans the EICAR test file through it | Fail closed in production without making every developer run ClamAV |
+| 3 | **Payroll results stored per batch.** `storeResults` and `storeReversal` write a batch's employees with one `createMany` and all their lines with another (IDs made in the app), instead of two inserts per employee | 1,000 employees took 2,000 sequential round trips; now 20. The NFR 12.4 test calculates 1,000 employees well inside 60 s even from a laptop far from the database |
+| 4 | **Six indexes** (migration `20261216000000_phase17_indexes`): `emergency_contact` and `dependant` by employee, `payroll_run_employee` and `payslip` by employee, `loan_installment` and `loan_repayment` by loan | A review of every foreign key without a covering index (108) against the queries the pages and jobs run. Only lookups that happen per page view or per run got one; the rest are reference data whose parents are rarely changed, where an index would only slow writes |
+| 5 | **Per-tenant limit on the mobile API.** `mobileApiPerTenant`: 20,000 requests a minute per tenant, on top of 120 per user, counted on the tenant the server resolved | PRD §12.1 asks for per-tenant API limits; the figure leaves room for D82's morning burst |
+| 6 | **Headers on `/api`.** The proxy skips `/api`, so next.config adds `nosniff`, `Referrer-Policy`, `X-Frame-Options`, a `default-src 'none'` CSP and (in production) HSTS to those responses | They returned JSON without the page headers |
+| 7 | **No Socket.IO adapter (D84).** Every realtime instance `LISTEN`s on `dmhr_realtime` and delivers to its own sockets; clients connect with WebSockets only, so no sticky sessions are needed | Adding instances needs no new component |
+| 8 | **Load tests in `load/` (k6, D22, D82).** `pages.js` (standard and list pages) and `mobile-burst.js` (open the app, check today, punch), with p95 < 500 ms and < 1% errors as thresholds; they run against staging. The payroll target is an integration test (`performance.integration.test.ts`): one hire copied to 1,000 by SQL, then the engine as the worker runs it | A laptop far from the database can't measure page latency meaningfully; staging next to the database can |
+| 9 | **Tenant purge (D85).** Migration `20261217000000_tenant_purge`: `purge_tenant(tenant)` (SECURITY DEFINER, owned by the schema owner, EXECUTE for the platform role only) checks the tenant is `cancelled` and past `purge_after`, deletes the non-payroll audit entries, then every other tenant table except the kept ones in foreign-key order worked out from the catalogue (children first; a cycle is broken by clearing a nullable reference), and marks the tenant `purged`. The immutability guards (locked payroll, ledgers, attendance, settlements, versions) let rows go only when `dmhr_purging(tenant)` holds: the function's transaction setting **and** the schema owner as current user, so the app role can't borrow it. `tenant_membership` and `outbox_event` get an owner-only `tenant_purge` policy, since no other policy lets anyone delete there. The worker's daily `tenants.purge` (03:45 Riyadh, 5 tenants a run) deletes the tenant's stored files first (all under `t/<tenant>/` except invoice PDFs), then runs the function with a platform audit entry in one transaction; a failure leaves the tenant cancelled for the next run | Rows that other rules make undeletable must still go at the end of the retention window, without weakening those rules for the app. New tenant tables are covered automatically; the integration test counts every tenant table after a purge |
+
+---
+
+## 32. Architecture decision records
 
 | ADR | Title |
 |---|---|

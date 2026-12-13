@@ -401,7 +401,15 @@ export const leaveReports: ReportDefinition[] = [
     ],
     run: async (c, p) => {
       const rows = await c.tx.$queryRaw<
-        { employeeId: string; number: string; name: string; branch: string; department: string; days: string; _money: boolean }[]
+        {
+          employeeId: string;
+          number: string;
+          name: string;
+          branch: string;
+          department: string;
+          days: string;
+          _money: boolean;
+        }[]
       >`
         SELECT e.id::text AS "employeeId", e.employee_number AS number, ${empName(c)} AS name,
                ${nameOf(c, "b")} AS branch, ${nameOf(c, "d")} AS department, sum(lb.balance)::text AS days,

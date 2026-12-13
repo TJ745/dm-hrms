@@ -19,9 +19,7 @@ export function ExportForm({
   return (
     <div className="flex flex-col gap-2">
       <form action={formAction} className="flex flex-wrap gap-2">
-        {Object.entries(fields).map(([k, v]) =>
-          v ? <input key={k} type="hidden" name={k} value={v} /> : null,
-        )}
+        {Object.entries(fields).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
         <SubmitButton name="format" value="xlsx" variant="outline" pendingLabel={t("export.pending")}>
           {t("export.excel")}
         </SubmitButton>

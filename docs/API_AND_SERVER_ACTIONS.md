@@ -294,4 +294,5 @@ Payloads never contain personal or financial data (ARCHITECTURE §13).
 | `billing.zatca` | Outbox: `billing.zatca_submit` | Built in Phase 6. Signs and clears pending documents with ZATCA one at a time, in order (hash chain). Retries with backoff |
 | `billing.document` | Outbox: `billing.document_cleared` | Built in Phase 6. Renders the cleared document's PDF and emails it to the billing contact |
 | `retention.purge` | Daily (platform) | Retention policy (DATABASE §7) |
+| `tenants.purge` | Daily (platform) | Built in Phase 17, 03:45 Riyadh time (D85). Cancelled tenants past `purge_after`, 5 per run: their stored files (except invoice PDFs), then `purge_tenant` and a `tenant.purged` platform audit entry in one transaction. A failed tenant stays cancelled and is retried the next day |
 | `files.cleanup` | Daily (platform) | Built in Phase 7, 03:15 Riyadh time. Marks uploads pending over 24 hours deleted, then removes the stored objects of deleted files (500 per run) and sets `purged_at`; a file still referenced is kept and counted |

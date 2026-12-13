@@ -24,6 +24,20 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: repoRoot,
   poweredByHeader: false,
+  // The proxy sets the full header set (CSP with nonce) on pages; /api (auth, the mobile API,
+  // health) skips the proxy, so its responses get the headers that apply to JSON here.
+  // Phase 17 security review.
+  async headers() {
+    const api = [
+      { key: "x-content-type-options", value: "nosniff" },
+      { key: "referrer-policy", value: "strict-origin-when-cross-origin" },
+      { key: "x-frame-options", value: "DENY" },
+      { key: "content-security-policy", value: "default-src 'none'; frame-ancestors 'none'" },
+    ];
+    if (process.env.NODE_ENV === "production")
+      api.push({ key: "strict-transport-security", value: "max-age=63072000; includeSubDomains; preload" });
+    return [{ source: "/api/:path*", headers: api }];
+  },
   turbopack: {
     root: repoRoot,
     rules: {

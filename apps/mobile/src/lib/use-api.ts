@@ -53,7 +53,7 @@ export function useTenantAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const run = useCallback(
-    async <T,>(path: string, method: "POST" | "PUT" | "DELETE", body?: unknown): Promise<{ data: T } | null> => {
+    async <T>(path: string, method: "POST" | "PUT" | "DELETE", body?: unknown): Promise<{ data: T } | null> => {
       if (!slug) return null;
       setBusy(true);
       setError(null);

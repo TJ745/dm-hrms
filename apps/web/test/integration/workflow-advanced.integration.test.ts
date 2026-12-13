@@ -65,7 +65,9 @@ const actionsOf = (t: TestTenant, instanceId: string) =>
   );
 
 const notificationsOf = (t: TestTenant, membershipId: string, eventCode: string) =>
-  platformClient().notification.findMany({ where: { tenantId: t.tenantId, recipientMembershipId: membershipId, eventCode } });
+  platformClient().notification.findMany({
+    where: { tenantId: t.tenantId, recipientMembershipId: membershipId, eventCode },
+  });
 
 const delegate = (ctx: TenantContext, input: Record<string, unknown>) =>
   createDelegation(db(), ctx, delegationInput.parse({ subjectTypes: [], ...input }));
@@ -376,9 +378,15 @@ describe("email and push delivery (MODULES P AC, D72)", () => {
     const ticket = await platformClient().notificationDelivery.findFirstOrThrow({
       where: { notificationId: id, channel: "push" },
     });
-    push.receiptsFor[ticket.providerRef!] = { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } };
+    push.receiptsFor[ticket.providerRef!] = {
+      status: "error",
+      message: "gone",
+      details: { error: "DeviceNotRegistered" },
+    };
     await checkPushReceipts({ db: platformClient(), push }, new Date(Date.now() + 20 * 60_000));
-    expect((await platformClient().pushDevice.findFirstOrThrow({ where: { id: device.id } })).disabledAt).not.toBeNull();
+    expect(
+      (await platformClient().pushDevice.findFirstOrThrow({ where: { id: device.id } })).disabledAt,
+    ).not.toBeNull();
 
     // Push off for approvals (and the only device is gone anyway): email still goes.
     await addDevice(s);
@@ -397,7 +405,9 @@ describe("email and push delivery (MODULES P AC, D72)", () => {
     const push = fakePush(() => ({ status: "error", message: "gone", details: { error: "DeviceNotRegistered" } }));
     const deps = { db: platformClient(), mailer: fakeMailer(), push, appUrl: APP_URL };
     expect((await deliverNotification(deps, await notifyApprover(s))).push).toBe(0);
-    expect((await platformClient().pushDevice.findFirstOrThrow({ where: { id: device.id } })).disabledAt).not.toBeNull();
+    expect(
+      (await platformClient().pushDevice.findFirstOrThrow({ where: { id: device.id } })).disabledAt,
+    ).not.toBeNull();
 
     const id = await notifyApprover(s);
     await withTenant(db(), { tenantId: s.t.tenantId, userId: s.t.owner.id }, (tx) =>

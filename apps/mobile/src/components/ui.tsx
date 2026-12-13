@@ -60,7 +60,9 @@ export function Screen({
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.teal700} /> : undefined
+          onRefresh ? (
+            <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.teal700} />
+          ) : undefined
         }
       >
         {children}
@@ -112,8 +114,7 @@ export function Button({
 }) {
   const online = useOnline();
   const off = disabled || busy || !online;
-  const look =
-    variant === "primary" ? styles.primary : variant === "danger" ? styles.dangerButton : styles.secondary;
+  const look = variant === "primary" ? styles.primary : variant === "danger" ? styles.dangerButton : styles.secondary;
   const labelColor = variant === "secondary" ? colors.teal800 : colors.white;
   return (
     <Pressable
@@ -192,7 +193,17 @@ export function Choice<V extends string>({
   );
 }
 
-export function Toggle({ label, value, onChange, hint }: { label: string; value: boolean; onChange: (v: boolean) => void; hint?: string }) {
+export function Toggle({
+  label,
+  value,
+  onChange,
+  hint,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+  hint?: string;
+}) {
   return (
     <View style={styles.toggle}>
       <View style={styles.flex}>

@@ -33,18 +33,46 @@ export default async function AnalyticsPage({ params }: PageProps<"/[tenantSlug]
         { key: "nonSaudi", label: t("nonSaudi"), slot: 2 },
       ],
     },
-    { id: "saudiPct", title: t("saudiPct"), kind: "line", unit: "%", series: [{ key: "saudiPct", label: t("saudiPct"), slot: 1 }] },
+    {
+      id: "saudiPct",
+      title: t("saudiPct"),
+      kind: "line",
+      unit: "%",
+      series: [{ key: "saudiPct", label: t("saudiPct"), slot: 1 }],
+    },
   ];
   if (data.shows.attendance) {
     charts.push(
-      { id: "attendance", title: t("attendanceRate"), kind: "line", unit: "%", series: [{ key: "attendanceRate", label: t("attendanceRate"), slot: 1 }] },
-      { id: "overtime", title: t("overtimeHours"), kind: "bar", series: [{ key: "overtimeHours", label: t("overtimeHours"), slot: 1 }] },
+      {
+        id: "attendance",
+        title: t("attendanceRate"),
+        kind: "line",
+        unit: "%",
+        series: [{ key: "attendanceRate", label: t("attendanceRate"), slot: 1 }],
+      },
+      {
+        id: "overtime",
+        title: t("overtimeHours"),
+        kind: "bar",
+        series: [{ key: "overtimeHours", label: t("overtimeHours"), slot: 1 }],
+      },
     );
   }
   if (data.shows.leave)
-    charts.push({ id: "leave", title: t("leaveDays"), kind: "bar", series: [{ key: "leaveDays", label: t("leaveDays"), slot: 1 }] });
+    charts.push({
+      id: "leave",
+      title: t("leaveDays"),
+      kind: "bar",
+      series: [{ key: "leaveDays", label: t("leaveDays"), slot: 1 }],
+    });
   if (data.shows.payroll)
-    charts.push({ id: "payroll", title: t("payrollCost"), kind: "bar", unit: t("sar"), series: [{ key: "payrollCost", label: t("payrollCost"), slot: 1 }] });
+    charts.push({
+      id: "payroll",
+      title: t("payrollCost"),
+      kind: "bar",
+      unit: t("sar"),
+      series: [{ key: "payrollCost", label: t("payrollCost"), slot: 1 }],
+    });
   const n = (v: number | null) => (v === null ? "—" : f.number(v));
   return (
     <>
@@ -94,7 +122,9 @@ export default async function AnalyticsPage({ params }: PageProps<"/[tenantSlug]
                   ) : null}
                   {data.shows.leave ? <TableCell className="text-end tabular">{n(m.leaveDays)}</TableCell> : null}
                   {data.shows.payroll ? (
-                    <TableCell className="text-end tabular">{m.payrollCost === null ? "—" : f.money(m.payrollCost)}</TableCell>
+                    <TableCell className="text-end tabular">
+                      {m.payrollCost === null ? "—" : f.money(m.payrollCost)}
+                    </TableCell>
                   ) : null}
                 </TableRow>
               ))}

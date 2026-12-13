@@ -20,7 +20,8 @@ export function Attachment({
     setProblem(null);
     const picked = await pickAttachment();
     if (!picked) return;
-    if (!(ATTACHMENT_TYPES as readonly string[]).includes(picked.mimeType)) return setProblem("errors.files.documentMismatch");
+    if (!(ATTACHMENT_TYPES as readonly string[]).includes(picked.mimeType))
+      return setProblem("errors.files.documentMismatch");
     if (picked.size > ATTACHMENT_MAX_BYTES) return setProblem("errors.files.tooLarge");
     onChange(picked);
   };

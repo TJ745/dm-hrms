@@ -79,7 +79,11 @@ export default function Settings() {
         <Txt>{me?.user.email}</Txt>
         <Txt variant="muted">{app.tenant.name}</Txt>
         {(me?.tenants.length ?? 0) > 1 ? (
-          <Button variant="secondary" label={t("mobile.settings.switchWorkspace")} onPress={() => router.push("/workspaces")} />
+          <Button
+            variant="secondary"
+            label={t("mobile.settings.switchWorkspace")}
+            onPress={() => router.push("/workspaces")}
+          />
         ) : null}
         <Button variant="danger" label={t("account.signOut")} onPress={() => void signOut()} />
         <Txt variant="muted">{t("mobile.settings.version", { version: APP_VERSION })}</Txt>

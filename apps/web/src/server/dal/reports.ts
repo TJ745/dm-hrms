@@ -39,7 +39,9 @@ const usableReports = (ctx: TenantContext) => availableReports(ctx.access).filte
 /** The reports the member may run, by area, in catalogue order. */
 export function reportCatalogue(ctx: TenantContext): { area: ReportArea; reports: ReportDefinition[] }[] {
   const list = usableReports(ctx);
-  return AREAS.map((area) => ({ area, reports: list.filter((r) => r.area === area) })).filter((g) => g.reports.length > 0);
+  return AREAS.map((area) => ({ area, reports: list.filter((r) => r.area === area) })).filter(
+    (g) => g.reports.length > 0,
+  );
 }
 
 /** Exports need report.export; not for support sessions, as a file outlives the session. */
@@ -214,7 +216,11 @@ export type FilterOptions = {
 };
 
 /** Companies, branches and departments within the report's reach, for its filters. */
-export async function reportFilterOptions(db: DbClient, ctx: TenantContext, def: ReportDefinition): Promise<FilterOptions> {
+export async function reportFilterOptions(
+  db: DbClient,
+  ctx: TenantContext,
+  def: ReportDefinition,
+): Promise<FilterOptions> {
   return inTenant(db, ctx, async (tx) => {
     const reach = await reachOf(tx, ctx, [def.permission]);
     const companyIds = await reachCompanyIds(tx, ctx, reach);

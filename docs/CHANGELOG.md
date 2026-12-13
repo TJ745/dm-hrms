@@ -5,6 +5,15 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-13 — Phase 17: testing, security and optimization (approved; decisions D81–D85):
+  - **Malware scanning (D81).** Every upload (documents, photos, logos, attachments, imports) is scanned by ClamAV before it can be used. An infected file is refused, deleted and audited; if the scanner is down, the upload waits and the member tries again. A ClamAV container joins docker-compose and CI; `CLAMAV_URL` is required in production.
+  - **Payroll speed.** Results are saved 100 employees at a time; a new test calculates 1,000 employees and checks the 60-second target of PRD §12.4.
+  - **Query review.** Six indexes for per-employee and per-loan lookups (migration `20261216000000_phase17_indexes`); partitioning stays off for v1 (DATABASE §9).
+  - **Security review** (SECURITY_REVIEW.md): a per-tenant limit on the mobile API, security headers on `/api` responses, the dependency audit, and the scope for the external penetration test before launch (D83).
+  - **Tenant purge (D85).** Cancelled tenants are purged once their 90-day export window ends: their files and records go, except Dm HR's invoices and billing records and the payroll audit trail. Locked payroll and other protected records can be removed only by this purge.
+  - **Load tests (D82).** k6 scripts in `load/` for list pages and the morning check-in burst, with p95 < 500 ms thresholds, to run on staging.
+  - **Realtime scaling (D84).** Several realtime servers work as they are; no adapter needed.
+  - **Fixed:** CI's typecheck of the storage package.
 - 2026-12-13 — Phase 16 approved: Module Q with the D77–D80 decisions; the reconciliation tests (the exit criterion), the RLS, isolation, permissions and workflow suites pass. The 9 implementation decisions in ARCHITECTURE §30 approved.
 - 2026-12-13 — Phase 16: reports and analytics (approved):
   - **Report catalogue (MODULES Q).** 33 reports: headcount by company, branch, department, nationality or grade; joiners and leavers; the employee directory; probation; contract expiry; demographics; expiring and expired documents; daily attendance, lateness, early departure, absence, the attendance summary per employee with the attendance rate, out-of-fence punches; overtime by employee and department (paid and time off in lieu, cost); leave balances, leave taken by type, leave liability, upcoming leave; the payroll register, component summary, cost by department, period-to-period variance, social-insurance contributions and the payment export; outstanding loans, the repayment schedule and loan history; settlements by period and the end-of-service provision; turnover and retention, exit reasons and average tenure.

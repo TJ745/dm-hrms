@@ -2,6 +2,7 @@ import "server-only";
 import { type DbClient, type Tx, uuidv7 } from "@dmhr/database";
 import { type Area, detectType, keyBelongsToTenant, matchesDeclared, objectKey } from "@dmhr/storage";
 import { type TenantContext, inTenant } from "../context";
+import { scanUpload } from "../malware";
 import { DomainError } from "../result";
 import { storage } from "../storage";
 import { assertStorageCapacity } from "./organization/companies";
@@ -9,9 +10,9 @@ import { assertStorageCapacity } from "./organization/companies";
 /**
  * Private uploads (ADR-0011), shared by documents, photos and imports. Step 1 creates a
  * pending file row and a signed PUT with type and size fixed; step 2 checks what arrived
- * (size, and magic bytes against the declared type, never the browser's word) before the
- * caller makes the file active in its own transaction. Unconfirmed uploads are removed by the
- * daily cleanup.
+ * (size, magic bytes against the declared type, never the browser's word, and a malware scan)
+ * before the caller makes the file active in its own transaction. Unconfirmed uploads are
+ * removed by the daily cleanup.
  */
 export type FilePurpose =
   | "employee_photo"
@@ -110,6 +111,7 @@ export async function verifyPendingFile(
     await store.remove(file.storageKey);
     throw new DomainError("BUSINESS_RULE", MISMATCH[input.purpose]);
   }
+  await scanUpload(db, ctx, file, input.purpose);
   return file;
 }
 

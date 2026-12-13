@@ -19,6 +19,7 @@ import {
 import type { z } from "zod";
 import { audit, diff } from "../../audit";
 import { type TenantContext, allows, inTenant, requirePermission } from "../../context";
+import { scanUpload } from "../../malware";
 import { DomainError } from "../../result";
 import { storage } from "../../storage";
 import { seedHrRequestTypes } from "../engagement/hr-request-presets";
@@ -433,6 +434,7 @@ export async function confirmLogo(
     await store.remove(pending.storageKey);
     throw new DomainError("BUSINESS_RULE", "errors.files.typeMismatch");
   }
+  await scanUpload(db, ctx, pending, "company_logo");
 
   await inTenant(db, ctx, async (tx) => {
     const company = await findCompany(tx, ctx.tenantId, input.companyId);

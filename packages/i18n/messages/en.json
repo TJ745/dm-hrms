@@ -1022,7 +1022,9 @@
       "typeMismatch": "The file isn't a real PNG or JPG image. Choose another file.",
       "documentMismatch": "The file isn't a real PDF, JPG or PNG. Choose another file.",
       "importMismatch": "The file isn't a real Excel workbook (.xlsx). Choose another file.",
-      "tooLarge": "The file is larger than allowed. Choose a smaller file."
+      "tooLarge": "The file is larger than allowed. Choose a smaller file.",
+      "malware": "This file was blocked because it contains malware. Choose another file.",
+      "scanUnavailable": "The file couldn't be checked for malware just now. Try again in a few minutes."
     },
     "settings": {
       "pastDate": "Choose today or a later date. Settings already in effect can't change.",

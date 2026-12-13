@@ -27,5 +27,16 @@ services:
       - "127.0.0.1:8025:8025" # web inbox
     restart: unless-stopped
 
+  clamav:
+    # Malware scanning of uploads (Phase 17): clamd on 3310 (CLAMAV_URL). The first start
+    # downloads the signature database, which takes a minute or two; freshclam keeps it current.
+    image: clamav/clamav:1.4
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - clamav-data:/var/lib/clamav
+    restart: unless-stopped
+
 volumes:
   storage-data:
+  clamav-data:

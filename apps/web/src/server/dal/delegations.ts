@@ -110,7 +110,8 @@ export async function createDelegation(
 ): Promise<{ delegationId: string; moved: number }> {
   const from = input.fromMembershipId ?? ctx.membershipId;
   // A workflow admin may set anyone's delegation, their own included.
-  if (!allows(ctx, "workflow.admin")) requirePermission(ctx, from === ctx.membershipId ? "self.delegation.manage" : "workflow.admin");
+  if (!allows(ctx, "workflow.admin"))
+    requirePermission(ctx, from === ctx.membershipId ? "self.delegation.manage" : "workflow.admin");
   const today = localDate(ctx.now(), EMPLOYEE_TZ);
   if (input.startDate < today) {
     throw new DomainError("VALIDATION", undefined, undefined, { startDate: ["errors.delegation.startPast"] });

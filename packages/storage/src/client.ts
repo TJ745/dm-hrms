@@ -1,7 +1,9 @@
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -104,9 +106,43 @@ export function createStorage(config: StorageConfig) {
       return res.Body ? new Uint8Array(await res.Body.transformToByteArray()) : new Uint8Array();
     },
 
+    /** The whole object as a stream (the malware scan), without holding it in memory. */
+    async stream(key: string): Promise<AsyncIterable<Uint8Array>> {
+      const res = await s3.send(new GetObjectCommand({ Bucket, Key: key }));
+      if (!res.Body) return (async function* () {})();
+      // In Node the body is a Readable, which is async iterable.
+      return res.Body as unknown as AsyncIterable<Uint8Array>;
+    },
+
     /** Deletes an object. Deleting one that doesn't exist succeeds (S3 semantics). */
     async remove(key: string): Promise<void> {
       await s3.send(new DeleteObjectCommand({ Bucket, Key: key }));
+    },
+
+    /**
+     * Deletes every object under a prefix except the keys in `keep` (the tenant purge, Phase 17),
+     * a thousand at a time. Returns how many were deleted. Safe to run again after a failure.
+     */
+    async removePrefix(prefix: string, keep: ReadonlySet<string> = new Set()): Promise<number> {
+      if (!prefix.endsWith("/") || prefix.length < 3) throw new Error("removePrefix: prefix must end with /");
+      let removed = 0;
+      let token: string | undefined;
+      do {
+        const page = await s3.send(
+          new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken: token, MaxKeys: 1000 }),
+        );
+        const keys = (page.Contents ?? []).map((o) => o.Key!).filter((k) => !keep.has(k));
+        if (keys.length > 0) {
+          const res = await s3.send(
+            new DeleteObjectsCommand({ Bucket, Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true } }),
+          );
+          if (res.Errors && res.Errors.length > 0)
+            throw new Error(`removePrefix: ${res.Errors.length} objects could not be deleted`);
+          removed += keys.length;
+        }
+        token = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (token);
+      return removed;
     },
 
     /** Server-side write for generated documents (payslips, statements). */

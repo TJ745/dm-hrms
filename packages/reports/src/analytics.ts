@@ -67,12 +67,15 @@ export async function workforceAnalytics(
     leaveDays: null,
     payrollCost: null,
   });
-  if (!hasPermission(access, "report.analytics.view") || reachesNothing(reach)) return { months: months.map(blank), shows };
+  if (!hasPermission(access, "report.analytics.view") || reachesNothing(reach))
+    return { months: months.map(blank), shows };
 
   const c = { tx, tenantId, reach, filter: { companyId: input.companyId } } as unknown as RunContext;
   const first = months[0]!.start;
   // Payroll periods are whole months: the current month's period counts once it is final.
-  const monthEnd = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  const monthEnd = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0))
+    .toISOString()
+    .slice(0, 10);
   const out = new Map(months.map((m) => [m.month, blank(m)]));
 
   for (const m of months) {
@@ -91,7 +94,11 @@ export async function workforceAnalytics(
 
   const positions = Prisma.sql`(${positionsSql(tenantId, today)})`;
   if (shows.attendance) {
-    const dayOrg: OrgCols = { company: Prisma.raw("ad.company_id"), branch: Prisma.raw("ad.branch_id"), department: Prisma.raw("p.department_id") };
+    const dayOrg: OrgCols = {
+      company: Prisma.raw("ad.company_id"),
+      branch: Prisma.raw("ad.branch_id"),
+      department: Prisma.raw("p.department_id"),
+    };
     const att = await tx.$queryRaw<{ month: string; present: number; scheduled: number }[]>`
       SELECT to_char(ad.work_date, 'YYYY-MM') AS month,
              count(*) FILTER (WHERE ad.status IN ('present', 'partial'))::int AS present,
@@ -134,7 +141,11 @@ export async function workforceAnalytics(
   }
   if (shows.payroll) {
     const moneyReach = await reachFor(tx, tenantId, access, ["report.payroll.view"]);
-    const runOrg: OrgCols = { company: Prisma.raw("r.company_id"), branch: Prisma.raw("pre.branch_id"), department: Prisma.raw("pre.department_id") };
+    const runOrg: OrgCols = {
+      company: Prisma.raw("r.company_id"),
+      branch: Prisma.raw("pre.branch_id"),
+      department: Prisma.raw("pre.department_id"),
+    };
     const pay = await tx.$queryRaw<{ month: string; cost: string }[]>`
       SELECT to_char(pp.end_date, 'YYYY-MM') AS month, sum(pre.gross + pre.employer_cost)::numeric(16,2)::text AS cost
         FROM payroll_run r

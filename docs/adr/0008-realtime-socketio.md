@@ -21,3 +21,6 @@ The handshake carries a signed ticket instead of the session itself:
 - The realtime server verifies the signature and expiry only. It needs no access to identity tables, and the session cookie never goes to a second origin.
 - A ticket that is still valid can't outlive a revocation for long: on `session_revoked` the server disconnects the user's (or the membership's) sockets, and reconnecting needs a new ticket, which the web app refuses once the session or membership is gone.
 - The realtime server `LISTEN`s as the app role (no BYPASSRLS) on the direct host of `DATABASE_URL_APP`.
+
+## Amendment (Phase 17, approved 2026-12-13)
+Horizontal scaling needs no Socket.IO adapter (D84). Events come only from Postgres `NOTIFY`, which every instance receives, and each instance emits to its own rooms; revocations disconnect each instance's own sockets the same way. Clients use the WebSocket transport only, so no sticky sessions.

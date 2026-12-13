@@ -24,7 +24,9 @@ export function formatTime(value: string | Date | null | undefined): string {
 }
 
 export function formatNumber(value: number | string, digits = 0): string {
-  return new Intl.NumberFormat(tag(), { minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(Number(value));
+  return new Intl.NumberFormat(tag(), { minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(
+    Number(value),
+  );
 }
 
 /** SAR amounts as the payslip shows them. */

@@ -97,7 +97,10 @@ export async function handleExport(
       const params = paramsSchema.parse(e.params);
       const result = await runReport(tx, { tenantId, access, locale, today: today(now()), def, params });
       const company = params.companyId
-        ? await tx.company.findFirst({ where: { tenantId, id: params.companyId }, select: { nameAr: true, nameEn: true } })
+        ? await tx.company.findFirst({
+            where: { tenantId, id: params.companyId },
+            select: { nameAr: true, nameEn: true },
+          })
         : null;
       const meta: ExportMeta = {
         title: def.title,
@@ -151,7 +154,11 @@ export async function handleExport(
   } catch (error) {
     const reason = error instanceof ExportRefused ? error.message : "error";
     if (!(error instanceof ExportRefused))
-      log("error", "report export failed", { tenantId, exportId, error: error instanceof Error ? error.message : String(error) });
+      log("error", "report export failed", {
+        tenantId,
+        exportId,
+        error: error instanceof Error ? error.message : String(error),
+      });
     await asMember(app, tenantId, userId, async (tx) => {
       const e = await tx.reportExport.update({
         where: { id: exportId },
@@ -228,7 +235,11 @@ export async function expireExports(platform: DbClient, now = new Date()): Promi
 
 /** Report exports (Phase 16): building files from the outbox and the hourly expiry. */
 export async function startReports(boss: PgBoss, env: WorkerEnv): Promise<() => Promise<void>> {
-  const platform = createClient({ connectionString: env.DATABASE_URL_PLATFORM, applicationName: "dmhr-worker-reports", max: 2 });
+  const platform = createClient({
+    connectionString: env.DATABASE_URL_PLATFORM,
+    applicationName: "dmhr-worker-reports",
+    max: 2,
+  });
   const app = createClient({ connectionString: env.DATABASE_URL_APP, applicationName: "dmhr-worker-exports", max: 2 });
   const storage = createStorage({
     endpoint: env.S3_ENDPOINT,

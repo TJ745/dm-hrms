@@ -28,11 +28,7 @@ function closing(text: string, open: number): number {
  * The ICU MessageFormat subset the catalogue uses: `{name}`, and `{n, plural, …}` and
  * `{x, select, …}` with `=N`, plural categories and `other`, `#` standing for the number.
  */
-export function formatMessage(
-  text: string,
-  params: Readonly<Record<string, string | number>>,
-  locale: string,
-): string {
+export function formatMessage(text: string, params: Readonly<Record<string, string | number>>, locale: string): string {
   let out = "";
   let i = 0;
   while (i < text.length) {
@@ -88,4 +84,3 @@ export function formatMessage(
   }
   return out;
 }
-

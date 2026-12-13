@@ -1,7 +1,18 @@
 "use client";
 
 import type { AnalyticsMonth } from "@dmhr/reports";
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 /**
  * The workforce dashboard charts (DESIGN_SYSTEM §2.3): fixed categorical order, at most two
@@ -9,7 +20,13 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
  * in Arabic too. The table view on the page carries the same numbers.
  */
 type Series = { key: keyof AnalyticsMonth; label: string; slot: 1 | 2 };
-export type ChartSpec = { id: string; title: string; kind: "bar" | "line" | "stacked"; series: Series[]; unit?: string };
+export type ChartSpec = {
+  id: string;
+  title: string;
+  kind: "bar" | "line" | "stacked";
+  series: Series[];
+  unit?: string;
+};
 
 const AXIS = { fontSize: 12, fill: "var(--muted-foreground)" };
 

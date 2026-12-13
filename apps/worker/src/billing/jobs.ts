@@ -8,6 +8,7 @@ import { log } from "../log";
 import { launchPdfBrowser } from "../pdf/render";
 import { QUEUES, SYSTEM_TZ } from "../queues";
 import { cleanupFiles } from "../files/cleanup";
+import { purgeDueTenants } from "../tenants/purge";
 import { handleDocumentCleared } from "./document";
 
 /** How many documents one ZATCA job clears before handing the queue back. */
@@ -17,7 +18,8 @@ const ZATCA_BATCH = 50;
  * Billing jobs (Phase 6): the hourly billing run, daily usage snapshots, ZATCA clearance and
  * invoice PDFs. Billing and ZATCA work runs on singleton queues, so only one job of each is
  * active across all worker processes; the database locks guard the rest. The daily files
- * cleanup (Phase 7) runs here too, sharing the platform client and storage.
+ * cleanup (Phase 7) and tenant purge (Phase 17) run here too, sharing the platform client and
+ * storage.
  */
 export async function startBilling(boss: PgBoss, env: WorkerEnv): Promise<() => Promise<void>> {
   const db = createClient({
@@ -62,9 +64,11 @@ export async function startBilling(boss: PgBoss, env: WorkerEnv): Promise<() => 
   });
 
   await boss.createQueue(QUEUES.filesCleanup, { policy: "singleton", retryLimit: 2, deleteAfterSeconds: 7 * 86_400 });
+  await boss.createQueue(QUEUES.tenantPurge, { policy: "singleton", retryLimit: 0, deleteAfterSeconds: 30 * 86_400 });
 
   await boss.schedule(QUEUES.billingTick, "5 * * * *", null, { tz: SYSTEM_TZ });
   await boss.schedule(QUEUES.filesCleanup, "15 3 * * *", null, { tz: SYSTEM_TZ });
+  await boss.schedule(QUEUES.tenantPurge, "45 3 * * *", null, { tz: SYSTEM_TZ });
   await boss.schedule(QUEUES.billingUsage, "30 0 * * *", null, { tz: SYSTEM_TZ });
   // A sweep as well as the outbox trigger, so documents waiting on an outage are retried.
   await boss.schedule(QUEUES.zatca, "*/10 * * * *", null, { tz: SYSTEM_TZ });
@@ -83,6 +87,11 @@ export async function startBilling(boss: PgBoss, env: WorkerEnv): Promise<() => 
   await boss.work(QUEUES.filesCleanup, async () => {
     const summary = await cleanupFiles(db, storage);
     log(summary.failed > 0 ? "error" : "info", "files cleanup", summary);
+  });
+  await boss.work(QUEUES.tenantPurge, async () => {
+    const summary = await purgeDueTenants(db, storage);
+    if (summary.purged.length > 0 || summary.failed.length > 0)
+      log(summary.failed.length > 0 ? "error" : "info", "tenant purge", summary);
   });
   await boss.work(QUEUES.zatca, { pollingIntervalSeconds: 2 }, async () => {
     for (let i = 0; i < ZATCA_BATCH; i++) {

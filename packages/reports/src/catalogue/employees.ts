@@ -253,7 +253,10 @@ export const employeeReports: ReportDefinition[] = [
       >`
         SELECT e.gender::text AS gender, e.nationality, e.birth_date AS "birthDate", e.marital_status::text AS marital
           FROM ${employedFrom(c, p.to)}`;
-      return demographics(people.map((x) => ({ ...x, birthDate: iso(x.birthDate) })), p.to);
+      return demographics(
+        people.map((x) => ({ ...x, birthDate: iso(x.birthDate) })),
+        p.to,
+      );
     },
   },
 ];
