@@ -52,20 +52,20 @@ describe("test payment provider", () => {
     });
     expect(checkout.redirectUrl).toMatch(/^http:\/\/localhost:3000\/test-gateway\/tc_/);
     const { body, headers } = provider.signedEvent(checkout.providerRef, "success");
-    const event = provider.parseWebhook(body, new Headers(headers));
+    const event = await provider.parseWebhook(body, new Headers(headers));
     expect(event).toMatchObject({ type: "checkout.completed", checkoutRef: checkout.providerRef });
   });
 
-  it("refuses a forged, altered or stale webhook", () => {
+  it("refuses a forged, altered or stale webhook", async () => {
     const { body, headers } = provider.signedEvent("tc_x", "success");
-    expect(() => provider.parseWebhook(body.replace("1111", "2222"), new Headers(headers))).toThrow(
+    await expect(provider.parseWebhook(body.replace("1111", "2222"), new Headers(headers))).rejects.toThrow(
       WebhookSignatureError,
     );
-    expect(() => provider.parseWebhook(body, new Headers())).toThrow(WebhookSignatureError);
+    await expect(provider.parseWebhook(body, new Headers())).rejects.toThrow(WebhookSignatureError);
     const other = new TestPaymentProvider({ secret: "t".repeat(40), appUrl: "http://x", now: () => clock });
-    expect(() => other.parseWebhook(body, new Headers(headers))).toThrow(WebhookSignatureError);
+    await expect(other.parseWebhook(body, new Headers(headers))).rejects.toThrow(WebhookSignatureError);
     clock = new Date(clock.getTime() + 10 * 60_000);
-    expect(() => provider.parseWebhook(body, new Headers(headers))).toThrow(/tolerance/);
+    await expect(provider.parseWebhook(body, new Headers(headers))).rejects.toThrow(/tolerance/);
     expect(headers[TEST_SIGNATURE_HEADER]).toMatch(/^t=\d+,v1=[0-9a-f]{64}$/);
   });
 

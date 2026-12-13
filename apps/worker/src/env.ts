@@ -36,9 +36,23 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
-  // Billing (Phase 6). The test provider is the only one until a gateway is chosen (D34).
-  PAYMENT_PROVIDER: z.enum(["test"]).default("test"),
+  // Billing (Phase 6): the test provider in development and CI, Moyasar in production (D88).
+  PAYMENT_PROVIDER: z.enum(["test", "moyasar"]).default("test"),
   PAYMENT_WEBHOOK_SECRET: z.string().min(32, "must be at least 32 characters"),
+  MOYASAR_SECRET_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  MOYASAR_PUBLISHABLE_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  /** Error tracking and cron monitors (D16, D89). Unset means off. */
+  SENTRY_DSN: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  SENTRY_ENVIRONMENT: z.string().default("development"),
   /** AES-256-GCM key for the ZATCA signing key and CSID secrets: 32 bytes, base64. */
   BILLING_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64"),
   // Generated PDFs (ADR-0011).

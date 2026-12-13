@@ -5,6 +5,7 @@
   "dependencies": {
     "@better-auth/expo": "1.7.30",
     "@dmhr/i18n": "workspace:*",
+    "@sentry/react-native": "8.28.1",
     "better-auth": "1.7.30",
     "expo": "~58.1.3",
     "expo-camera": "~58.0.15",

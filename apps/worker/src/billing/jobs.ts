@@ -31,6 +31,7 @@ export async function startBilling(boss: PgBoss, env: WorkerEnv): Promise<() => 
     provider: env.PAYMENT_PROVIDER,
     webhookSecret: env.PAYMENT_WEBHOOK_SECRET,
     appUrl: env.APP_URL,
+    moyasar: { secretKey: env.MOYASAR_SECRET_KEY, publishableKey: env.MOYASAR_PUBLISHABLE_KEY },
   });
   const billing = new BillingService({ db, provider, appUrl: env.APP_URL });
   const zatca = new ZatcaService({ db, encryptionKey: parseEncryptionKey(env.BILLING_ENCRYPTION_KEY) });

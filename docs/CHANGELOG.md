@@ -5,6 +5,12 @@ All notable changes to Dm HR are recorded here. The format is based on [Keep a C
 ## [Unreleased]
 
 ### Added
+- 2026-12-13 — Phase 18: production deployment and commercial launch (approved; decisions D86–D89):
+  - **Moyasar payments (D88).** Cards (mada, Visa, Mastercard) are saved with Moyasar's card form: a 1.00 SAR check, cancelled straight away; invoices are then charged to the saved card. Each payment is confirmed with Moyasar before it counts, and repeated attempts can't charge or refund twice. The test provider stays for development.
+  - **Error tracking (D89).** Sentry (EU region) in the web app, worker, realtime server and mobile app, with personal data removed. Every scheduled job is monitored and missed or failed runs raise an alert. A new operations health check reports stuck background work.
+  - **Hosting (D86, D87).** `render.yaml` for Render in Frankfurt (web, realtime, worker, ClamAV); S3 and SES in Frankfurt with the bucket rules in `infra/aws/`; a deploy workflow that migrates the database before the new version starts.
+  - **Backups.** A restore-drill script that restores the database to a past moment on a temporary copy and checks it.
+  - **Runbooks.** DEPLOYMENT.md (first deploy, secrets and rotation, releases, rollback, backups and restore, monitoring, incidents, ZATCA and Moyasar go-live) and LAUNCH_CHECKLIST.md.
 - 2026-12-13 — Phase 17: testing, security and optimization (approved; decisions D81–D85):
   - **Malware scanning (D81).** Every upload (documents, photos, logos, attachments, imports) is scanned by ClamAV before it can be used. An infected file is refused, deleted and audited; if the scanner is down, the upload waits and the member tries again. A ClamAV container joins docker-compose and CI; `CLAMAV_URL` is required in production.
   - **Payroll speed.** Results are saved 100 employees at a time; a new test calculates 1,000 employees and checks the 60-second target of PRD §12.4.

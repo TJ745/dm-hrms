@@ -13,6 +13,7 @@ const transformed = [
   "better-auth",
   "@better-auth",
   "@dmhr",
+  "@sentry",
 ].join("|");
 
 export default {

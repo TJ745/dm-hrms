@@ -1,9 +1,10 @@
 import { loadEnv } from "./env";
 import { listen } from "./listener";
-import { log } from "./log";
+import { log, startSentry } from "./log";
 import { createRealtimeServer } from "./server";
 
 const env = loadEnv();
+startSentry(env.SENTRY_DSN, env.SENTRY_ENVIRONMENT);
 let listener: ReturnType<typeof listen> | null = null;
 const server = createRealtimeServer({
   allowedOrigin: new URL(env.APP_URL).origin,

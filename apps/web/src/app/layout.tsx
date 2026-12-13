@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
+import { serverEnv } from "@/env";
 import "./globals.css";
 
 // D23: IBM Plex, self-hosted by next/font (downloaded at build time, served from our domain).
@@ -41,9 +42,17 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const raw = await getLocale();
   const locale = isLocale(raw) ? raw : defaultLocale;
   const dir = directions[locale];
+  const { SENTRY_DSN, SENTRY_ENVIRONMENT } = serverEnv();
 
   return (
     <html lang={locale} dir={dir} className={`${plexSans.variable} ${plexArabic.variable} ${plexMono.variable}`}>
+      {SENTRY_DSN ? (
+        <head>
+          {/* Read by instrumentation-client.ts (D89); a DSN is public by design. */}
+          <meta name="sentry-dsn" content={SENTRY_DSN} />
+          <meta name="sentry-environment" content={SENTRY_ENVIRONMENT} />
+        </head>
+      ) : null}
       <body>
         <NextIntlClientProvider>
           <DirectionProvider dir={dir}>

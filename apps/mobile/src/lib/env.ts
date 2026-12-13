@@ -10,9 +10,14 @@ const extra = (Constants.expoConfig?.extra ?? {}) as { apiUrl?: string };
 
 const schema = z.object({
   apiUrl: z.url({ protocol: /^https?$/ }),
+  /** Sentry (D89), set per EAS build environment; unset means off. */
+  sentryDsn: z.url().optional(),
+  sentryEnvironment: z.string().default("development"),
 });
 
 export const env = schema.parse({
   // Expo inlines EXPO_PUBLIC_ variables at build time only when written out in full.
   apiUrl: process.env.EXPO_PUBLIC_API_URL ?? extra.apiUrl ?? "http://localhost:3000",
+  sentryDsn: process.env.EXPO_PUBLIC_SENTRY_DSN || undefined,
+  sentryEnvironment: process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT || undefined,
 });

@@ -16,12 +16,14 @@ import { log } from "./log";
 import { handleEmail, handleRealtime } from "./outbox/handlers";
 import { relayBatch } from "./outbox/relay";
 import { QUEUES, SYSTEM_TZ } from "./queues";
+import { flushSentry, monitorJobs, startSentry } from "./sentry";
 
 /** How often the relay looks for new outbox events (API_AND_SERVER_ACTIONS §7: "every few seconds"). */
 const RELAY_INTERVAL_MS = 1_000;
 
 async function main() {
   const env = loadEnv();
+  startSentry(env);
 
   const boss = new PgBoss({
     connectionString: env.DATABASE_URL_JOBS,
@@ -57,8 +59,10 @@ async function main() {
     from: env.EMAIL_FROM,
   });
 
+  monitorJobs(boss);
   await boss.start();
   log("info", "worker started");
+  await grantQueueCounters(env.DATABASE_URL_JOBS);
 
   await boss.createQueue(QUEUES.deadLetter);
   await boss.createQueue(QUEUES.email, {
@@ -140,13 +144,35 @@ async function main() {
     await stopWorkflow();
     await platform.end();
     log("info", "worker stopped");
+    await flushSentry();
     process.exit(0);
   };
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
   process.on("SIGINT", () => void shutdown("SIGINT"));
 }
 
-main().catch((error: unknown) => {
+/**
+ * The ops health check (/api/health/ops, D89) reads pg-boss's queue counters on the platform
+ * role: these columns of pgboss.queue only, never the jobs. pg-boss owns the table, so the
+ * grant is made here, after it has created it, and is repeated harmlessly on every start.
+ */
+async function grantQueueCounters(jobsUrl: string): Promise<void> {
+  const client = new pg.Client({ connectionString: jobsUrl, application_name: "dmhr-worker-grants" });
+  try {
+    await client.connect();
+    await client.query("GRANT USAGE ON SCHEMA pgboss TO dmhr_platform");
+    await client.query(
+      "GRANT SELECT (name, queued_count, ready_count, active_count, failed_count, ready_oldest_seconds) ON pgboss.queue TO dmhr_platform",
+    );
+  } catch (error) {
+    log("warn", "queue counter grant failed", { error: error instanceof Error ? error.message : String(error) });
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
+main().catch(async (error: unknown) => {
   log("error", "worker failed to start", { error: error instanceof Error ? error.message : String(error) });
+  await flushSentry();
   process.exit(1);
 });

@@ -19,10 +19,31 @@ const serverSchema = z
      * that many entries from the right, so a forged header can't dodge per-IP rate limits.
      */
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
-    // Billing (Phase 6). The test provider is the only one until a gateway is chosen (D34).
-    PAYMENT_PROVIDER: z.enum(["test"]).default("test"),
-    /** Verifies payment webhooks (the test provider signs its own with it). */
+    // Billing (Phase 6): the test provider in development and CI, Moyasar in production (D88).
+    PAYMENT_PROVIDER: z.enum(["test", "moyasar"]).default("test"),
+    /** Verifies payment webhooks: the test provider's signing key, Moyasar's webhook secret_token. */
     PAYMENT_WEBHOOK_SECRET: z.string().min(32, "must be at least 32 characters"),
+    /** Moyasar API keys (sk_/pk_, test or live): the secret key stays on the server. */
+    MOYASAR_SECRET_KEY: z
+      .string()
+      .optional()
+      .transform((v) => v || undefined),
+    MOYASAR_PUBLISHABLE_KEY: z
+      .string()
+      .optional()
+      .transform((v) => v || undefined),
+    /** Error tracking (D16, D89): Sentry, EU region. Unset means off (development, CI). */
+    SENTRY_DSN: z
+      .string()
+      .optional()
+      .transform((v) => v || undefined),
+    SENTRY_ENVIRONMENT: z.string().default("development"),
+    /** Bearer token for /api/health/ops (queue depth, dead letters, outbox lag), for uptime checks. */
+    OPS_HEALTH_TOKEN: z
+      .string()
+      .optional()
+      .transform((v) => v || undefined)
+      .pipe(z.string().min(32, "must be at least 32 characters").optional()),
     /** AES-256-GCM key for the ZATCA signing key and CSID secrets: 32 bytes, base64. Shared with the worker. */
     BILLING_ENCRYPTION_KEY: z
       .string()
@@ -51,6 +72,10 @@ const serverSchema = z
   .refine((env) => env.NODE_ENV !== "production" || env.CLAMAV_URL !== undefined, {
     path: ["CLAMAV_URL"],
     message: 'required in production (tcp://host:3310, or "off" to run without malware scanning)',
+  })
+  .refine((env) => env.PAYMENT_PROVIDER !== "moyasar" || (!!env.MOYASAR_SECRET_KEY && !!env.MOYASAR_PUBLISHABLE_KEY), {
+    path: ["MOYASAR_SECRET_KEY"],
+    message: "required with PAYMENT_PROVIDER=moyasar (with MOYASAR_PUBLISHABLE_KEY)",
   });
 
 export type ServerEnv = z.infer<typeof serverSchema>;

@@ -28,18 +28,36 @@ function storageOrigin(env: ReturnType<typeof serverEnv>): string {
   return env.S3_FORCE_PATH_STYLE ? endpoint.origin : `${endpoint.protocol}//${env.S3_BUCKET}.${endpoint.host}`;
 }
 
-function contentSecurityPolicy(nonce: string, dev: boolean, realtime: string, storage: string): string {
+/**
+ * Moyasar Form (D88) on the card page only: its script and styles come from Moyasar's CDN, it
+ * posts the card to Moyasar's API, and 3-D Secure runs on Moyasar's pages.
+ */
+const MOYASAR_PAGE = "/pay/moyasar/";
+const MOYASAR_CDN = "https://cdn.moyasar.com";
+const MOYASAR_API = "https://api.moyasar.com";
+
+function contentSecurityPolicy(
+  nonce: string,
+  dev: boolean,
+  realtime: string,
+  storage: string,
+  moyasar: boolean,
+): string {
   const realtimeWs = realtime.replace(/^http/, "ws");
+  const m = (sources: string) => (moyasar ? ` ${sources}` : "");
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    // 'strict-dynamic' trusts scripts our nonce'd bundle inserts (Moyasar Form); the host is
+    // for browsers without it.
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${m(MOYASAR_CDN)}${dev ? " 'unsafe-eval'" : ""}`,
     // Radix and next/font set inline styles; styles can't run code.
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self'",
-    `connect-src 'self' ${realtime} ${realtimeWs} ${storage}${dev ? " ws:" : ""}`,
+    `style-src 'self' 'unsafe-inline'${m(MOYASAR_CDN)}`,
+    `img-src 'self' data: blob:${m(MOYASAR_CDN)}`,
+    `font-src 'self'${m(MOYASAR_CDN)}`,
+    `connect-src 'self' ${realtime} ${realtimeWs} ${storage}${m(MOYASAR_API)}${dev ? " ws:" : ""}`,
+    ...(moyasar ? [`frame-src ${MOYASAR_API} https://*.moyasar.com`] : []),
     "frame-ancestors 'none'",
-    "form-action 'self'",
+    `form-action 'self'${m(`${MOYASAR_API} https://*.moyasar.com`)}`,
     "base-uri 'self'",
     "object-src 'none'",
   ].join("; ");
@@ -58,7 +76,13 @@ export function proxy(request: NextRequest) {
   const env = serverEnv();
   const dev = env.NODE_ENV !== "production";
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const csp = contentSecurityPolicy(nonce, dev, new URL(env.NEXT_PUBLIC_REALTIME_URL).origin, storageOrigin(env));
+  const csp = contentSecurityPolicy(
+    nonce,
+    dev,
+    new URL(env.NEXT_PUBLIC_REALTIME_URL).origin,
+    storageOrigin(env),
+    pathname.startsWith(MOYASAR_PAGE),
+  );
   const requestId = crypto.randomUUID();
 
   const requestHeaders = new Headers(request.headers);

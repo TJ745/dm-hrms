@@ -8,6 +8,7 @@ import { I18nManager, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { currentLocale, i18next, initI18n } from "../lib/i18n";
 import { routeForLink } from "../lib/push";
+import { startSentry, wrapRoot } from "../lib/sentry";
 import { SessionProvider, useSession } from "../lib/session";
 import { colors, fonts } from "../lib/theme";
 import plexBold from "../../assets/fonts/IBMPlexSansArabic-Bold.ttf";
@@ -16,12 +17,15 @@ import plexRegular from "../../assets/fonts/IBMPlexSansArabic-Regular.ttf";
 import plexSemiBold from "../../assets/fonts/IBMPlexSansArabic-SemiBold.ttf";
 
 void SplashScreen.preventAutoHideAsync();
+startSentry();
 
 /**
  * The app's root: fonts, translations and the session. Arabic lays out right to left
  * (DESIGN_SYSTEM §5); the direction follows the chosen language without a restart.
  */
-export default function RootLayout() {
+export default wrapRoot(RootLayout);
+
+function RootLayout() {
   const [fontsLoaded] = useFonts({
     [fonts.regular]: plexRegular,
     [fonts.medium]: plexMedium,

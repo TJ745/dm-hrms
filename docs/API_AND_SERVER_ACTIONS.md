@@ -128,6 +128,7 @@ Reads use Server Components calling DAL functions directly. They are not actions
 | `/{tenantSlug}/support-access` | `decideSupportAction` (approve with or without sensitive data, or reject), `revokeSupportAction`. Account owners only |
 | `/platform` | `createTenantAction`, `suspendTenantAction`, `reactivateTenantAction`, `cancelTenantAction`, `extendTrialAction`, `featureOverrideAction`, `limitOverrideAction`, `requestSupportAction`, `openSupportSessionAction`, `retryZatcaAction`, `createPlanAction`, `createDraftAction`, `saveDraftAction`, `publishVersionAction`, `setPlanStatusAction`, `saveSellerAction`, `saveMaintenanceAction`, `onboardZatcaAction`, `addStaffAction`, `updateStaffAction`. Each re-checks platform staff, two-step sign-in and the permission (PERMISSIONS §4.7), and every change is written to `platform_audit_log` with its reason |
 | `/test-gateway/{ref}` | `payWithTestCard`: the test provider's hosted checkout (D34). Only the user who started the checkout can open it |
+| `/pay/moyasar/{checkout}` | Moyasar Form for saving a card (D88, Phase 18): a 1.00 SAR verification with `save_card`, voided once the card is saved. Only while Moyasar is configured and only for the user who started the checkout. Returns to `GET /pay/moyasar/{checkout}/done/{return}?id=<payment>`, which reads the payment back from Moyasar and applies it like the webhook (ARCHITECTURE §32 #3), then redirects to the same-origin return path |
 
 Data export is not an action: it's a download route (§5.3), so the browser saves the file directly.
 
@@ -240,13 +241,15 @@ Not built, because the app doesn't need them: `GET /team/attendance?date` (the t
 ### 5.3 Other endpoints
 | Endpoint | Purpose | Protection |
 |---|---|---|
-| `POST /api/webhooks/payments/{provider}` | Payment events | Signature check, idempotent through `payment_webhook_event.event_id`, raw body kept for verification. Built in Phase 6: 413 over 64 KB, 400 on a bad signature, 404 for a provider that isn't the configured one |
+| `POST /api/webhooks/payments/{provider}` | Payment events | Signature check, idempotent through `payment_webhook_event.event_id`, raw body kept for verification. Built in Phase 6: 413 over 64 KB, 400 on a bad signature, 404 for a provider that isn't the configured one. Moyasar (`/moyasar`, Phase 18): `secret_token` checked in constant time, then the payment is read back with the secret key; the token is not stored with the event |
 | `GET /{tenantSlug}/billing/invoices/{invoiceId}/pdf` | Invoice or credit-note PDF | `tenant.billing.manage`; the document must belong to the tenant; redirects (303) to a short-lived pre-signed link. Exists only once ZATCA has cleared the document |
 | `GET /{tenantSlug}/billing/invoices/{invoiceId}/xml` | The cleared ZATCA XML | As above |
 | `GET /{tenantSlug}/export/{dataset}` | Excel export of one dataset | `tenant.data.export` plus the dataset's own permission (PERMISSIONS §6); audited; at most 50,000 rows |
 | `GET /api/kiosk/token` | The current rotating QR token for the kiosk display | Kiosk device credential as `Authorization: Bearer dmk_…`, looked up by its SHA-256 hash. Built in Phase 9: returns `{ token, expiresAt, rotationSeconds, stationName, branchNameAr, branchNameEn }` with `cache-control: no-store`. 401 when the credential is unknown, or the station, its branch or the tenant isn't active, or the plan has no attendance module. The token is `dmq1.<station>.<window>.<HMAC>` (ARCHITECTURE §23 #8). The display page is `/kiosk` |
 | `GET /{tenantSlug}/reports/exports/{exportId}` | A report export file (Phase 16) | `report.export`; the member's own export, ready and not expired; redirects (303) to a 5-minute signed link; audited (`report.export_downloaded`) |
 | `GET /api/health`, `/api/health/ready` | Liveness and readiness | Public, no data |
+| `GET /api/health/ops` | Background-work health (D89, Phase 18): outbox lag, queue backlog, oldest ready job, dead letters; 200 or 503 with problem codes | `OPS_HEALTH_TOKEN` as a bearer header or `?key=`; 404 without it or when unset. Counts only |
+| `POST /api/monitoring` | The browser's Sentry tunnel (D89) | Forwards envelopes for the configured DSN only, without the request's cookies or headers |
 
 ---
 

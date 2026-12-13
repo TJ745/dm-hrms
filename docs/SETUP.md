@@ -123,6 +123,12 @@ How the images are built:
 
 Each run creates a temporary branch from the project's default branch and deletes it at the end, even when the run fails. The run generates its own `BETTER_AUTH_SECRET`, `REALTIME_TICKET_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `BILLING_ENCRYPTION_KEY` and `DATA_ENCRYPTION_KEY`, starts RustFS and creates the bucket with `pnpm storage:setup`, starts ClamAV (the storage suite scans the EICAR test file through it), runs `pnpm test:integration`, and starts the worker and a Mailpit service for the e2e flows.
 
+### 7.1 Deploying
+
+Production runs on Render (D86) and is deployed with the manual **Deploy** workflow (`.github/workflows/deploy.yml`): migrations first, then the services. Its secrets live in the GitHub environment `production`. Everything about production (accounts, first deploy, secrets, backups, monitoring, incidents) is in [DEPLOYMENT.md](DEPLOYMENT.md); the launch gate is [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md).
+
+Locally, Sentry stays off unless `SENTRY_DSN` is set, and payments use the test provider. To try Moyasar's test mode, set `PAYMENT_PROVIDER=moyasar` with `sk_test_`/`pk_test_` keys; webhooks then need a public URL (a tunnel), but the return page alone completes a checkout.
+
 ## 8. Mobile app
 
 The app talks to the web app's mobile API (API_AND_SERVER_ACTIONS §5.2) and signs in through BetterAuth.

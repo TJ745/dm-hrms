@@ -1,6 +1,6 @@
 /**
- * Payment-provider interface (D34). Card entry happens on the provider's hosted page
- * (redirect), so card data never reaches Dm HR: we keep only the provider's token and the
+ * Payment-provider interface (D34). Card entry happens on a provider-controlled form (a hosted
+ * page, or Moyasar Form posting straight to Moyasar, D88), so card data never reaches Dm HR: we keep only the provider's token and the
  * card's brand, last four digits and expiry. A gateway (Q3) is added by implementing this.
  */
 export interface CheckoutRequest {
@@ -29,7 +29,9 @@ export interface SavedCard {
 
 export type WebhookEvent =
   | { id: string; type: "checkout.completed"; checkoutRef: string; card: SavedCard }
-  | { id: string; type: "checkout.failed"; checkoutRef: string; reason: string };
+  | { id: string; type: "checkout.failed"; checkoutRef: string; reason: string }
+  /** Verified but not about a checkout (renewal charges, voids): recorded and acknowledged only. */
+  | { id: string; type: "ignored"; reason: string };
 
 export interface ChargeRequest {
   cardRef: string;
@@ -60,8 +62,11 @@ export interface PaymentProvider {
   createCheckout(request: CheckoutRequest): Promise<CheckoutResult>;
   charge(request: ChargeRequest): Promise<ChargeResult>;
   refund(request: RefundRequest): Promise<ChargeResult>;
-  /** Verifies the signature and parses the event. Throws WebhookSignatureError when it doesn't verify. */
-  parseWebhook(rawBody: string, headers: Headers): WebhookEvent;
+  /**
+   * Verifies and parses the event; a provider without signatures re-reads the payment from its
+   * API. Throws WebhookSignatureError when it doesn't verify.
+   */
+  parseWebhook(rawBody: string, headers: Headers): Promise<WebhookEvent>;
 }
 
 export class WebhookSignatureError extends Error {

@@ -5608,5 +5608,14 @@
       "payrollCost": "Payroll cost",
       "sar": "SAR"
     }
+  },
+  "moyasarPay": {
+    "title": "Save your card",
+    "notice": "Your card is checked with a {amount} verification that is cancelled straight away, then saved securely with Moyasar for your subscription invoices. Card details go to Moyasar only.",
+    "testNotice": "Moyasar test mode: use a Moyasar test card. No real money moves.",
+    "loading": "Loading the secure card form…",
+    "loadError": "The card form couldn't load. Check your connection and reload the page.",
+    "failed": "The card wasn't saved. Check the details or try another card.",
+    "pending": "The payment isn't complete yet. Finish the bank verification, or try again."
   }
 }

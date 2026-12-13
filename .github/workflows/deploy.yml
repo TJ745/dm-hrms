@@ -1,0 +1,90 @@
+# Dm HR production deploy (D86, DEPLOYMENT.md §5). Manual, from a commit CI has passed:
+#
+#   1. migrate:  `prisma migrate deploy` on the owner role. Migrations are expand-only in a
+#                release (contract steps ship one release later), so the running code keeps
+#                working against the new schema while services restart.
+#   2. deploy:   Render deploy hooks for worker, realtime and web, in that order.
+#   3. verify:   the public health checks answer 200 within ten minutes.
+#
+# Repository configuration (environment "production", with required reviewers):
+#   secret   DATABASE_URL_OWNER        Neon owner role, direct (non-pooled) endpoint
+#   secret   RENDER_DEPLOY_HOOK_WEB    Render → dmhr-web → Settings → Deploy hook
+#   secret   RENDER_DEPLOY_HOOK_REALTIME
+#   secret   RENDER_DEPLOY_HOOK_WORKER
+#   variable APP_URL                   https://app.<domain>
+#   variable REALTIME_URL              https://realtime.<domain>
+# The owner URL lives only here and in the offline vault: no running service has it.
+
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_migrations:
+        description: "Skip migrations (redeploying the same release)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 40
+    steps:
+      - name: Only from main, after CI passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "${GITHUB_REF}" = "refs/heads/main" || { echo "Deploy from main only"; exit 1; }
+          status=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs" \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | if length == 0 then "none" elif all(. == "success" or . == "skipped") then "success" else "failure" end')
+          echo "CI for ${GITHUB_SHA}: ${status}"
+          test "${status}" = "success" || { echo "CI has not passed for this commit"; exit 1; }
+
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Migrate (owner role)
+        if: ${{ !inputs.skip_migrations }}
+        env:
+          DATABASE_URL_OWNER: ${{ secrets.DATABASE_URL_OWNER }}
+        run: |
+          pnpm --filter @dmhr/database migrate:status || true
+          pnpm db:migrate
+
+      - name: Deploy worker, realtime, web
+        env:
+          HOOK_WORKER: ${{ secrets.RENDER_DEPLOY_HOOK_WORKER }}
+          HOOK_REALTIME: ${{ secrets.RENDER_DEPLOY_HOOK_REALTIME }}
+          HOOK_WEB: ${{ secrets.RENDER_DEPLOY_HOOK_WEB }}
+        run: |
+          for hook in "$HOOK_WORKER" "$HOOK_REALTIME" "$HOOK_WEB"; do
+            curl --fail --silent --show-error -X POST "${hook}&ref=${GITHUB_SHA}" > /dev/null
+          done
+
+      - name: Wait for health
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          REALTIME_URL: ${{ vars.REALTIME_URL }}
+        run: |
+          for i in $(seq 1 60); do
+            web=$(curl -s -o /dev/null -w '%{http_code}' "${APP_URL}/api/health" || true)
+            rt=$(curl -s -o /dev/null -w '%{http_code}' "${REALTIME_URL}/health/ready" || true)
+            echo "web ${web} realtime ${rt}"
+            if [ "$web" = 200 ] && [ "$rt" = 200 ]; then exit 0; fi
+            sleep 10
+          done
+          echo "Services not healthy after 10 minutes: see DEPLOYMENT.md §7 (rollback)"
+          exit 1

@@ -6,6 +6,7 @@ export { applyEvent, lockSubscription, RETENTION_DAYS } from "./lifecycle";
 export { BILLING_EVENTS, emailOwners, type BillingEmail } from "./notify";
 export { createPaymentProvider, PAYMENT_PROVIDERS, type PaymentProviderCode } from "./provider";
 export { TEST_CARDS, TEST_SIGNATURE_HEADER, TestPaymentProvider, type TestCard } from "./provider/test-provider";
+export { givenId, MOYASAR_VERIFY_AMOUNT, MoyasarApiError, MoyasarPaymentProvider, toHalalas } from "./provider/moyasar";
 export {
   type ChargeResult,
   type CheckoutRequest,

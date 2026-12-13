@@ -30,6 +30,7 @@
 | Mobile | jest-expo + React Native Testing Library (D22); Maestro or Detox smoke later (Phase 15 decision) | Mobile components, API client | Every PR touching `apps/mobile` |
 | Performance | Vitest + real Postgres (Phase 17) | Payroll for 1,000 employees under 60 s (`performance.integration.test.ts`) | Every PR (integration) |
 | Load | k6 (D22) (Phase 17): `load/` | Punch bursts and list pages at the D82 target load, p95 < 500 ms | On staging before launch, then monthly |
+| Payment gateway | Vitest with a fake Moyasar API (Phase 18): `packages/billing/test/moyasar.test.ts`: webhook secret and mode checks, the payment read back (amount, currency, checkout, status), token saved and verification voided or refunded, charges idempotent by `given_id`, outages rethrown, refunds not repeated | Every commit; then Moyasar's test mode on staging (DEPLOYMENT §15) | |
 | Security | Automated suites below; the tenant purge (payroll suite: protected rows go, every tenant table empty, other tenants untouched, the app role can't use the bypass); malware-scan tests (fake clamd unit tests, EICAR through real ClamAV in CI); `pnpm audit`; SECURITY_REVIEW.md; external penetration test before launch (D83) | | |
 
 ---

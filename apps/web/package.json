@@ -27,6 +27,7 @@
     "@dmhr/ui": "workspace:*",
     "@dmhr/validation": "workspace:*",
     "@dmhr/workflows": "workspace:*",
+    "@sentry/nextjs": "11.27.0",
     "exceljs": "4.4.0",
     "lucide-react": "1.89.0",
     "next": "16.5.1",

@@ -204,9 +204,19 @@ export class BillingService {
    * ignored), then applied. Throws WebhookSignatureError for a bad signature.
    */
   async handleWebhook(rawBody: string, headers: Headers): Promise<{ eventId: string; duplicate: boolean }> {
-    const event = this.provider.parseWebhook(rawBody, headers);
+    const event = await this.provider.parseWebhook(rawBody, headers);
+    // A shared secret in the body (Moyasar's secret_token) is never stored.
+    const { secret_token: _secret, ...payload } = JSON.parse(rawBody) as Record<string, unknown>;
+    return this.applyProviderEvent(event, payload);
+  }
+
+  /**
+   * Records and applies an event the provider has already verified: a webhook, or a payment
+   * read back from the provider's API when the payer returns (D88). Same event ID, same effect.
+   */
+  async applyProviderEvent(event: WebhookEvent, payload: object): Promise<{ eventId: string; duplicate: boolean }> {
     const recorded = await this.db.paymentWebhookEvent.createMany({
-      data: [{ provider: this.provider.code, eventId: event.id, type: event.type, payload: JSON.parse(rawBody) }],
+      data: [{ provider: this.provider.code, eventId: event.id, type: event.type, payload: payload as never }],
       skipDuplicates: true,
     });
     const row = await this.db.paymentWebhookEvent.findUniqueOrThrow({
@@ -231,6 +241,7 @@ export class BillingService {
   }
 
   private async applyWebhook(event: WebhookEvent): Promise<void> {
+    if (event.type === "ignored") return;
     const now = this.now();
     const followUp = await this.tx(async (tx) => {
       const checkout = await tx.checkoutSession.findUnique({

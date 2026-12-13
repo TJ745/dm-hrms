@@ -110,7 +110,7 @@ export class TestPaymentProvider implements PaymentProvider {
     return `t=${timestamp},v1=${mac}`;
   }
 
-  parseWebhook(rawBody: string, headers: Headers): WebhookEvent {
+  async parseWebhook(rawBody: string, headers: Headers): Promise<WebhookEvent> {
     const header = headers.get(TEST_SIGNATURE_HEADER) ?? "";
     const parts = Object.fromEntries(header.split(",").map((p) => p.split("=", 2) as [string, string]));
     const timestamp = Number(parts.t);

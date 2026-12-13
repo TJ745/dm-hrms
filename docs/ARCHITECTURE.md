@@ -70,10 +70,10 @@ flowchart LR
 |---|---|---|---|
 | **apps/web** | Next.js 16 (App Router, Server Components, Server Actions, Cache Components), React 19, Tailwind v4, shadcn/ui | All web UI (tenant app, self-service, manager portal, platform admin), Server Actions, BetterAuth endpoints, mobile API, payment webhooks, kiosk page | Stateless; horizontal behind a load balancer |
 | **apps/worker** | Node.js + pg-boss | Outbox relay, notifications (email, SMS, push), scheduled jobs (accruals, expiry reminders, escalations, dunning), payroll calculation, PDF and Excel generation (headless Chromium), purges | Horizontal: pg-boss distributes jobs safely (`SKIP LOCKED`) |
-| **apps/realtime** | Node.js + Socket.IO | Live delivery of in-app notifications and counters. **It isn't critical:** everything it delivers is also stored in the database. | One instance in v1. Multiple instances later through a Socket.IO adapter (ADR-0008) |
+| **apps/realtime** | Node.js + Socket.IO | Live delivery of in-app notifications and counters. **It isn't critical:** everything it delivers is also stored in the database. | Horizontal: every instance `LISTEN`s and delivers to its own sockets, WebSockets only, no adapter (D84) |
 | **apps/mobile** | Expo (React Native, TypeScript) | Employee and manager apps | Built and distributed with EAS |
 
-All three server units ship as Docker images to **one container platform** (D10) in the **same region as the database** (D19).
+All three server units ship as Docker images to **one container platform** (D10) in the **same region as the database** (D19): Render, Frankfurt (D86, `render.yaml`), with ClamAV as a fourth, private service.
 
 ---
 
@@ -357,10 +357,10 @@ flowchart LR
 
 ## 15. Observability and operations
 
-- **Errors:** Sentry in web, worker, realtime and mobile. Personal data is scrubbed before sending (request bodies, cookies and auth headers stripped).
+- **Errors:** Sentry (EU region, D89) in web, worker, realtime and mobile, on only when `SENTRY_DSN` is set. Personal data is scrubbed before sending: no user, cookies, headers, bodies, query strings, console breadcrumbs or mobile screenshots (§32).
 - **Logs:** structured JSON to stdout with a request ID and `tenantId`. No personal data in logs.
-- **Health:** `/api/health` (liveness) and `/api/health/ready` (database reachable). Worker and realtime expose equivalent endpoints.
-- **Metrics and alerts:** error rate, p95 latency, job queue depth, dead-letter count, outbox lag, database connection usage.
+- **Health:** `/api/health` (web and database), realtime `/health` and `/health/ready`, and `/api/health/ops` (token-protected: outbox lag, queue backlog, dead letters). The worker takes no traffic: its scheduled jobs are Sentry cron monitors.
+- **Metrics and alerts:** Sentry issue alerts (errors), uptime monitors on the three health URLs, cron monitors on every scheduled job, Render's CPU and memory, and Neon's connection and storage graphs. Alerts by email (DEPLOYMENT.md §9).
 - **Configuration:** each app validates its environment with Zod at boot. Secrets live in the platform's secret store, never in the repo.
 - **Environments:** `local` (developer's Neon branch), `staging`, `production`. Migrations run in CI/CD with `prisma migrate deploy` using the owner role before the new version rolls out. Migrations must be backward compatible with the version still running (expand → migrate → contract).
 
@@ -738,7 +738,28 @@ Technical choices made in Phase 17 (testing, security and optimization). None ch
 
 ---
 
-## 32. Architecture decision records
+## 32. Phase 18 implementation decisions (approved 2026-12-13)
+
+Technical choices made in Phase 18 (production deployment). Added packages, approved with D88 and D89: `@sentry/nextjs`, `@sentry/node` and `@sentry/react-native` (Sentry is in D16). Product decisions are D86–D89 in the PRD; the runbooks are in DEPLOYMENT.md.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **Moyasar Form on our page, not a hosted checkout (D88).** Moyasar's hosted checkout documents no way to save a card. `MoyasarPaymentProvider.createCheckout` returns `/pay/moyasar/<checkout>`, which loads Moyasar Form 1.15.0 for a 100-halala payment with `save_card`, `metadata.checkout` and mada, Visa and Mastercard. The card goes from the browser to Moyasar only. The CSP admits `cdn.moyasar.com` and `api.moyasar.com` on that path alone | The only Moyasar flow that returns a reusable token. Keeping the card form on Moyasar's script and origin keeps Dm HR out of card data |
+| 2 | **A webhook is a hint; the API is the truth.** Moyasar signs nothing: the body carries a shared `secret_token`. It is compared in constant time with `PAYMENT_WEBHOOK_SECRET`, `live` must match the key mode, and then the payment is fetched again with the secret key. It must be 100 halalas in SAR, carry this checkout's metadata, and be paid with an active token. Only then is the card saved and the 1.00 SAR voided (refunded if it has already settled). `secret_token` is removed before the event is stored | A leaked secret or a forged body can't complete a checkout or plant a card |
+| 3 | **The return page applies the same event.** When the payer comes back to `/pay/moyasar/<checkout>/done/<return>?id=<payment>`, the server runs the same check and applies it through `BillingService.applyProviderEvent` with the same event ID (`moyasar:payment:<id>`). Whichever of the return and the webhook arrives second is a no-op. The return address is in the path, so Moyasar's own `?id=` can't clash with it | The subscription starts when the payer returns, without waiting for the webhook, and is still applied if the payer closes the tab |
+| 4 | **`parseWebhook` is async.** Verifying a Moyasar event needs API calls. The interface gains an `ignored` event (renewal charges, failed card attempts, our own voids), which is recorded and acknowledged | The test provider only gained `async` |
+| 5 | **Charges are idempotent through `given_id`.** The payment row's UUID (or a UUID hashed from the key) is Moyasar's `given_id`. A retry that gets `used_given_id` reads the first result back. Outages throw, so the payment stays pending and is retried with the same ID. A 4xx is a failure with Moyasar's error type. `initiated` (3-D Secure demanded off-session) is a failure, `3ds_required`. Moyasar has no refund idempotency, so a refund reads the payment first and treats an already-refunded amount as done | No double charge or double refund on retries |
+| 6 | **Sentry without personal data (D89).** Browser, server, worker, realtime and mobile all use `dataCollection` with user info, cookies, headers, bodies and query strings off. `beforeSend` removes the user and request again, and console and input breadcrumbs are dropped. Errors only: `tracesSampleRate: 0`, no replay. On mobile, screenshots and the view hierarchy are off, since screens show salaries | Error reports must never be a copy of tenant data |
+| 7 | **One image for every environment.** The browser's DSN comes from a `<meta>` tag the root layout renders from `SENTRY_DSN`, not from a build-time variable. The browser sends through `/api/monitoring` (Sentry's own tunnel handler, this DSN only), so the CSP is unchanged. Source maps upload during the build only when `SENTRY_AUTH_TOKEN` is set, and are deleted after upload | Staging and production run the same image. Ad blockers don't hide errors |
+| 8 | **Cron monitors without touching the jobs.** The worker wraps `boss.schedule` and `boss.work` at startup: every scheduled queue becomes the monitor `worker-<queue>` with its crontab, in Riyadh time with a 5-minute margin. A missed or failed run raises an alert. Every job error is captured with its queue tag and rethrown for pg-boss to retry. `log("error")` also goes to Sentry | The 14 schedules are declared in 9 modules, and a new one is monitored automatically |
+| 9 | **`/api/health/ops` reads counters, not jobs.** At startup the worker (as `dmhr_jobs`, the owner of pg-boss's tables) grants `dmhr_platform` USAGE on the `pgboss` schema and SELECT on six counter columns of `pgboss.queue`. The endpoint, behind `OPS_HEALTH_TOKEN` (a bearer header or `?key=`), returns 503 with problem codes when an outbox event has waited more than 5 minutes, more than 1,000 jobs are ready, a ready job is older than 15 minutes, or a dead letter exists | Sentry uptime monitors alert on non-2xx. The worker has no inbound port on Render. Column-level grants keep job payloads unreadable |
+| 10 | **Migrations before deploys, from GitHub.** `deploy.yml` (manual, `production` environment, only for a `main` commit whose CI passed) runs `prisma migrate deploy` with the owner URL, then calls the Render deploy hooks for worker, realtime and web, then waits for health. Render's auto-deploy is off. The owner URL is a GitHub environment secret and is in no running service | New code never meets an old schema, and runtime services never hold DDL rights |
+| 11 | **Restore drill as a script.** `pnpm --filter @dmhr/database restore-drill --at <time>` branches production at a past moment through the Neon API (read-only compute). It checks the migrations and the platform tables as the production roles, prints a report and deletes the branch | Proves the restore path (Neon point-in-time) end to end without touching production |
+| 12 | **S3 set up from versioned JSON.** `infra/aws/` holds the lifecycle rule (noncurrent versions expire after 35 days; incomplete uploads after 1 day), the CORS rule (the app origin; PUT, GET and HEAD), a bucket policy that denies non-TLS access, and the app user's IAM policy (Get, Put and DeleteObject, and ListBucket for the purge) | Reviewable, repeatable setup. 35 days covers the backup window, and a purged tenant's files are really gone after it |
+
+---
+
+## 33. Architecture decision records
 
 | ADR | Title |
 |---|---|

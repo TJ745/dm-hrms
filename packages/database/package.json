@@ -13,6 +13,7 @@
     "migrate:status": "prisma migrate status",
     "bootstrap": "tsx scripts/bootstrap-roles.ts",
     "grant-admin": "tsx scripts/grant-admin.ts",
+    "restore-drill": "tsx scripts/restore-drill.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

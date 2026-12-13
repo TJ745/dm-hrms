@@ -1,0 +1,143 @@
+# Dm HR production on Render, Frankfurt (D86). docs/DEPLOYMENT.md is the runbook.
+#
+#   dmhr-web       Next.js app and the mobile API      (web service, public, /api/health)
+#   dmhr-realtime  Socket.IO notifications (ADR-0008)  (web service, public, /health/ready)
+#   dmhr-worker    pg-boss jobs, PDFs, email, billing  (background worker, no inbound traffic)
+#   dmhr-clamav    clamd for upload scanning (Phase 17) (private service, port 3310, disk)
+#
+# Postgres is Neon (Frankfurt, D19), files are S3 and mail is SES in eu-central-1 (D87), so
+# none of them are Render resources. Secrets are `sync: false`: Render asks for them when the
+# blueprint is first applied and never stores them in this file.
+#
+# Deploys don't follow pushes: .github/workflows/deploy.yml migrates the database first (expand
+# migrations only, DEPLOYMENT.md §5) and then calls each service's deploy hook, so new code
+# never runs against an old schema. Validate changes with `render blueprints validate`.
+
+envVarGroups:
+  - name: dmhr-shared
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_URL
+        sync: false # https://app.<domain>, the public address of dmhr-web
+      - key: SENTRY_ENVIRONMENT
+        value: production
+      - key: SENTRY_DSN
+        sync: false # Sentry EU project DSN (D89)
+      # Database roles (ARCHITECTURE §6): each service gets only the URLs it uses, below.
+      - key: REALTIME_TICKET_SECRET
+        sync: false
+  - name: dmhr-app-secrets # web and worker
+    envVars:
+      - key: DATABASE_URL_APP
+        sync: false
+      - key: DATABASE_URL_PLATFORM
+        sync: false
+      - key: BILLING_ENCRYPTION_KEY
+        sync: false # 32 bytes base64; also kept in the offline vault (DEPLOYMENT.md §4)
+      - key: DATA_ENCRYPTION_KEY
+        sync: false # 32 bytes base64; also kept in the offline vault
+      - key: PAYMENT_PROVIDER
+        value: moyasar
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false # the secret_token set on the Moyasar webhook
+      - key: MOYASAR_SECRET_KEY
+        sync: false
+      - key: MOYASAR_PUBLISHABLE_KEY
+        sync: false
+      - key: S3_REGION
+        value: eu-central-1
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_FORCE_PATH_STYLE
+        value: "false"
+      - key: SMTP_HOST
+        value: email-smtp.eu-central-1.amazonaws.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false" # STARTTLS on 587
+      - key: SMTP_USER
+        sync: false # SES SMTP credentials (not the IAM access key)
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: EMAIL_FROM
+        sync: false # "Dm HR <no-reply@<domain>>", a verified SES identity
+
+services:
+  - type: web
+    name: dmhr-web
+    runtime: docker
+    region: frankfurt
+    plan: standard
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    numInstances: 2
+    envVars:
+      - fromGroup: dmhr-shared
+      - fromGroup: dmhr-app-secrets
+      - key: PORT
+        value: "3000"
+      - key: BETTER_AUTH_SECRET
+        sync: false
+      - key: NEXT_PUBLIC_REALTIME_URL
+        sync: false # https://realtime.<domain>
+      - key: TRUSTED_PROXY_HOPS
+        value: "1" # Render's proxy appends one X-Forwarded-For entry
+      - key: CLAMAV_URL
+        sync: false # tcp://<dmhr-clamav internal host>:3310, from the service's Connect tab
+      - key: OPS_HEALTH_TOKEN
+        sync: false # for the /api/health/ops uptime check (D89)
+
+  - type: web
+    name: dmhr-realtime
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./apps/realtime/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    autoDeployTrigger: "off"
+    numInstances: 2 # D84: instances share nothing; each listens to Postgres
+    envVars:
+      - fromGroup: dmhr-shared
+      - key: PORT
+        value: "4001"
+      - key: REALTIME_PORT
+        value: "4001"
+      - key: DATABASE_URL_APP
+        sync: false
+
+  - type: worker
+    name: dmhr-worker
+    runtime: docker
+    region: frankfurt
+    plan: standard # Chromium renders PDFs
+    dockerfilePath: ./apps/worker/Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    numInstances: 1
+    envVars:
+      - fromGroup: dmhr-shared
+      - fromGroup: dmhr-app-secrets
+      - key: DATABASE_URL_JOBS
+        sync: false
+
+  - type: pserv
+    name: dmhr-clamav
+    runtime: image
+    image:
+      url: docker.io/clamav/clamav:1.4
+    region: frankfurt
+    plan: pro # clamd holds the signature set twice while it reloads: needs 4 GB
+    autoDeployTrigger: "off"
+    disk:
+      name: clamav-db
+      mountPath: /var/lib/clamav
+      sizeGB: 5

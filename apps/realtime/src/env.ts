@@ -10,6 +10,12 @@ const schema = z.object({
   REALTIME_TICKET_SECRET: z.string().min(32, "must be at least 32 characters"),
   // The app role (no BYPASSRLS). Realtime only LISTENs; it never reads tables.
   DATABASE_URL_APP: z.url(),
+  /** Error tracking (D16, D89). Unset means off. */
+  SENTRY_DSN: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  SENTRY_ENVIRONMENT: z.string().default("development"),
 });
 
 export type RealtimeEnv = z.infer<typeof schema>;

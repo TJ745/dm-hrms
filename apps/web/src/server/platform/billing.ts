@@ -2,6 +2,7 @@ import "server-only";
 import {
   BillingService,
   createPaymentProvider,
+  MoyasarPaymentProvider,
   parseEncryptionKey,
   type PaymentProvider,
   TestPaymentProvider,
@@ -26,6 +27,7 @@ export function paymentProvider(): PaymentProvider {
     provider: env.PAYMENT_PROVIDER,
     webhookSecret: env.PAYMENT_WEBHOOK_SECRET,
     appUrl: env.APP_URL,
+    moyasar: { secretKey: env.MOYASAR_SECRET_KEY, publishableKey: env.MOYASAR_PUBLISHABLE_KEY },
   });
   return g.dmhrProvider;
 }
@@ -34,6 +36,12 @@ export function paymentProvider(): PaymentProvider {
 export function testProvider(): TestPaymentProvider | null {
   const p = paymentProvider();
   return p instanceof TestPaymentProvider ? p : null;
+}
+
+/** Moyasar, when it is the configured provider (its card form is hosted in this app, D88). */
+export function moyasarProvider(): MoyasarPaymentProvider | null {
+  const p = paymentProvider();
+  return p instanceof MoyasarPaymentProvider ? p : null;
 }
 
 /**
@@ -58,10 +66,10 @@ export function zatcaService(): ZatcaService {
  * A test-provider checkout by its reference (the hosted test page, D34). Cross-tenant by
  * reference, so on the platform role; the caller checks the signed-in user started it.
  */
-export async function testCheckout(providerRef: string) {
+export async function testCheckout(providerRef: string, provider: "test" | "moyasar" = "test") {
   const db = platformDb();
   const row = await db.checkoutSession.findUnique({
-    where: { provider_providerRef: { provider: "test", providerRef } },
+    where: { provider_providerRef: { provider, providerRef } },
     select: {
       status: true,
       purpose: true,

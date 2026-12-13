@@ -1,7 +1,7 @@
 import "server-only";
 import { TEST_CARDS, type TestCard, WebhookSignatureError } from "@dmhr/billing";
 import { log } from "../log";
-import { billingService, paymentProvider, testCheckout, testProvider } from "../platform/billing";
+import { billingService, moyasarProvider, paymentProvider, testCheckout, testProvider } from "../platform/billing";
 import { DomainError } from "../result";
 
 /**
@@ -56,4 +56,57 @@ export async function completeTestCheckout(ref: string, card: string, userId: st
   if (!view.open) throw new DomainError("BUSINESS_RULE", "errors.billing.checkoutClosed");
   const { body, headers } = provider.signedEvent(ref, card as TestCard);
   await billingService().handleWebhook(body, new Headers(headers));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type MoyasarCheckoutView = TestCheckoutView & { publishableKey: string; testMode: boolean };
+
+/**
+ * The Moyasar card form (D88): only while Moyasar is configured, and only for the user who
+ * started the checkout. Anyone else sees a 404.
+ */
+export async function openMoyasarCheckout(ref: string, userId: string, now = new Date()): Promise<MoyasarCheckoutView> {
+  const provider = moyasarProvider();
+  if (!provider || !UUID.test(ref)) throw new DomainError("NOT_FOUND");
+  const c = await testCheckout(ref, "moyasar");
+  if (!c || c.userId !== userId) throw new DomainError("NOT_FOUND");
+  return {
+    tenantName: c.tenantName,
+    purpose: c.purpose,
+    interval: c.interval,
+    plan: c.plan,
+    open: c.status === "open" && c.expiresAt > now,
+    publishableKey: provider.publishableKey,
+    testMode: provider.testMode,
+  };
+}
+
+/**
+ * The payer is back from Moyasar Form with a payment ID. The payment is read back from
+ * Moyasar with the secret key (the query string proves nothing) and applied like its webhook,
+ * under the same event ID, so whichever arrives second is a no-op.
+ */
+export async function confirmMoyasarReturn(
+  ref: string,
+  paymentId: string,
+  userId: string,
+): Promise<"completed" | "failed" | "pending"> {
+  const provider = moyasarProvider();
+  if (!provider || !UUID.test(ref) || !UUID.test(paymentId)) throw new DomainError("NOT_FOUND");
+  const c = await testCheckout(ref, "moyasar");
+  if (!c || c.userId !== userId) throw new DomainError("NOT_FOUND");
+  let event;
+  try {
+    event = await provider.verifyCheckoutPayment(paymentId, ref);
+  } catch (error) {
+    if (error instanceof WebhookSignatureError) {
+      log("warn", "moyasar return refused", { reason: error.message });
+      return "failed";
+    }
+    throw error;
+  }
+  if (event.type === "ignored") return "pending";
+  await billingService().applyProviderEvent(event, { source: "return", paymentId });
+  return event.type === "checkout.completed" ? "completed" : "failed";
 }
